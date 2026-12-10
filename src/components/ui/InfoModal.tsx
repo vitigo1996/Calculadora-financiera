@@ -1,4 +1,5 @@
 import React from 'react';
+import { Lightbulb } from 'lucide-react';
 
 interface InfoModalProps {
   isOpen: boolean;
@@ -6,39 +7,141 @@ interface InfoModalProps {
   onClose: () => void;
 }
 
-export const INFO_DESCRIPTIONS: Record<string, string> = {
-  'Billetera': 'Sección para registrar tus billeteras y los lugares donde guardas tu dinero.',
-  'Registro': 'Sección para registrar los movimientos que haces en tus billeteras, portafolio y deudas.',
-  'Deudas': 'Sección para registrar y controlar tus deudas activas, tanto las que debes como las que te deben.',
-  'Tarjetas': 'Sección para registrar únicamente los gastos hechos con tus tarjetas de crédito. Se tiene en cuenta en el presupuesto mensual.',
-  'Vivienda': 'Sección para registrar los gastos de tu vivienda, como arriendo, crédito hipotecario, administración y servicios. Se tiene en cuenta en el presupuesto mensual.',
-  'Obligaciones': 'Sección para registrar la cuota mensual de tus obligaciones financieras, como créditos y mensualidades. Se tiene en cuenta en el presupuesto mensual. Si quieres controlar el total de la deuda, regístralo en Deudas.',
-  'Suscripciones': 'Sección para controlar tus gastos recurrentes mensuales y ser consciente de ellos. No se incluye en el presupuesto porque normalmente se pagan con tarjeta de crédito y ya se cuentan en Tarjetas. Si no los pagas con tarjeta, regístralos en Obligaciones.',
-  'Portafolio': 'Sección para registrar tus activos financieros, ahorros e inversiones.',
-  'Análisis': 'Sección donde ves un resumen de tu estado financiero: tu dinero disponible y tus activos.',
+/** Contenido de ayuda de una sección: idea principal, cómo funciona y un consejo opcional. */
+interface InfoContent {
+  resumen: string;
+  puntos: string[];
+  consejo?: string;
+}
+
+/** Textos de ayuda por sección (clave = título que se pasa al modal). */
+export const INFO_CONTENT: Record<string, InfoContent> = {
+  'Billetera': {
+    resumen: 'Tus cuentas: donde tienes el dinero.',
+    puntos: [
+      'Crea una por cada lugar: efectivo, banco o app.',
+      'Puede estar en pesos (COP) o dólares (USD).',
+      'El saldo sube o baja con lo que anotes en Registro.',
+    ],
+  },
+  'Registro': {
+    resumen: 'Anota aquí cada movimiento de dinero.',
+    puntos: [
+      'Gasto: sale dinero de una cuenta.',
+      'Ingreso: entra dinero a una cuenta.',
+      'Transferencia: pasa dinero entre cuentas o al portafolio.',
+      'Para pagar una tarjeta o deuda, regístralo como gasto y elígela como destino.',
+    ],
+    consejo: 'Si eliminas un registro, el dinero vuelve a como estaba.',
+  },
+  'Deudas': {
+    resumen: 'Controla el total de lo que debes y de lo que te deben.',
+    puntos: [
+      'Por pagar: dinero que tú debes.',
+      'Por cobrar: dinero que te deben.',
+      'El saldo baja con los pagos o cobros que anotes en Registro.',
+    ],
+  },
+  'Tarjetas': {
+    resumen: 'Las compras hechas con tus tarjetas de crédito.',
+    puntos: [
+      'Elige las cuotas de cada compra (1 = contado).',
+      'Al presupuesto mensual solo va la cuota del mes, no el total.',
+      'La deuda y la cuota solo avanzan cuando pagas desde Registro.',
+    ],
+    consejo: 'Cada compra lleva su propio conteo de cuotas.',
+  },
+  'Vivienda': {
+    resumen: 'Los gastos fijos de tu casa.',
+    puntos: [
+      'Arriendo o hipoteca, administración y servicios.',
+      'Suma al presupuesto mensual.',
+    ],
+  },
+  'Obligaciones': {
+    resumen: 'Las cuotas fijas que pagas cada mes.',
+    puntos: [
+      'Créditos, colegios, seguros y mensualidades.',
+      'Registra solo la cuota mensual; suma al presupuesto.',
+    ],
+    consejo: 'Para controlar el total de un crédito, regístralo también en Deudas.',
+  },
+  'Suscripciones': {
+    resumen: 'Tus pagos recurrentes: plataformas, apps, membresías.',
+    puntos: [
+      'Sirve para verlos juntos y saber cuánto suman.',
+      'No suma al presupuesto: normalmente se pagan con tarjeta y ya cuentan en Tarjetas.',
+    ],
+    consejo: 'Si no la pagas con tarjeta, regístrala en Obligaciones.',
+  },
+  'Portafolio': {
+    resumen: 'Tus ahorros e inversiones.',
+    puntos: [
+      'Crea un activo por cada ahorro o inversión.',
+      'Puede estar en pesos o dólares.',
+      'Para mover dinero aquí, usa una transferencia en Registro.',
+    ],
+  },
+  'Análisis': {
+    resumen: 'Un resumen gráfico de tu dinero.',
+    puntos: [
+      'Disponible: lo que tienes en tus cuentas.',
+      'Activos: cómo se reparten tus ahorros e inversiones.',
+    ],
+  },
 };
 
 export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, title, onClose }) => {
   if (!isOpen || !title) return null;
+  const info = INFO_CONTENT[title];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn modal-backdrop-scroll">
-      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-scaleUp text-center space-y-4 modal-card-scroll">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl font-black font-mono border border-blue-200 dark:border-blue-800/60 shadow-xs">
-          ?
+    // Fondo oscuro: tocar fuera del recuadro también cierra la ayuda
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn modal-backdrop-scroll"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-scaleUp space-y-4 modal-card-scroll"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Encabezado: ícono + título + idea principal */}
+        <div className="text-center">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl font-black border border-blue-200 dark:border-blue-800/60">
+            ?
+          </div>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-3">{title}</h3>
+          {info && (
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-snug">{info.resumen}</p>
+          )}
         </div>
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            {title}
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            {INFO_DESCRIPTIONS[title] ?? ''}
-          </p>
-        </div>
+
+        {/* Cómo funciona: lista numerada corta */}
+        {info && info.puntos.length > 0 && (
+          <ul className="space-y-2.5">
+            {info.puntos.map((punto, i) => (
+              <li key={i} className="flex items-start gap-3">
+                <span className="w-6 h-6 flex-shrink-0 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">
+                  {i + 1}
+                </span>
+                <span className="text-sm text-slate-700 dark:text-slate-200 leading-snug pt-0.5">{punto}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Consejo opcional resaltado */}
+        {info?.consejo && (
+          <div className="flex items-start gap-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-3">
+            <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-900 dark:text-amber-200 leading-snug">{info.consejo}</p>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-2xl transition-all shadow-sm"
+          className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm"
         >
           Entendido
         </button>
