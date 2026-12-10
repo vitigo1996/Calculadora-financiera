@@ -28,7 +28,7 @@ interface Props {
 
 const GAP = 4;        // separación entre burbujas
 const MAX_R = 70;     // radio de la burbuja mayor (antes de escalar)
-const MIN_R = 20;     // radio mínimo para que el ícono quepa
+const MIN_R = 30;     // radio mínimo para que ícono y valor quepan
 
 /** Empaca círculos de forma voraz: cada uno se ubica tangente a otro, lo más cerca posible del centro. */
 function pack(items: Bubble[]): Placed[] {
@@ -81,8 +81,7 @@ export const BubbleChart: React.FC<Props> = ({ items, selectedId, onSelect, form
         const Icon = getIconComponent(p.id);
         const isSel = selectedId === p.id;
         const dim = selectedId !== null && !isSel;
-        const iconSize = Math.min(26, p.r * 0.7);
-        const showValue = p.r >= 30;
+        const iconSize = Math.min(26, p.r * 0.55);
         return (
           <g
             key={p.id}
@@ -97,7 +96,7 @@ export const BubbleChart: React.FC<Props> = ({ items, selectedId, onSelect, form
             {/* Ícono de la categoría */}
             <foreignObject
               x={p.x - iconSize / 2}
-              y={showValue ? p.y - iconSize - 1 : p.y - iconSize / 2}
+              y={p.y - iconSize - 1}
               width={iconSize}
               height={iconSize}
               pointerEvents="none"
@@ -105,19 +104,17 @@ export const BubbleChart: React.FC<Props> = ({ items, selectedId, onSelect, form
               <Icon className="w-full h-full text-white" />
             </foreignObject>
             {/* Valor corto dentro de la burbuja */}
-            {showValue && (
-              <text
-                x={p.x}
-                y={p.y + 14}
-                textAnchor="middle"
-                fontSize={Math.min(15, p.r * 0.32)}
-                fontWeight={800}
-                fill="#ffffff"
-                pointerEvents="none"
-              >
-                {formatShort(p.value)}
-              </text>
-            )}
+            <text
+              x={p.x}
+              y={p.y + Math.min(14, p.r * 0.42)}
+              textAnchor="middle"
+              fontSize={Math.min(15, p.r * 0.36)}
+              fontWeight={800}
+              fill="#ffffff"
+              pointerEvents="none"
+            >
+              {formatShort(p.value)}
+            </text>
           </g>
         );
       })}

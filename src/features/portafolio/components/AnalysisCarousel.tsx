@@ -3,8 +3,9 @@
 //  1. Tendencia del saldo en billeteras (último mes)
 //  2. Gastos por categoría (burbujas, 7 principales, últimos 30 días)
 //  3. Proporción del portafolio (torta isométrica)
+// El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
     ResponsiveContainer, Tooltip
@@ -78,21 +79,156 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   );
   const selectedCat = bubbles.find(c => c.id === selectedCategory) || null;
 
-  // Actualiza el indicador según la tarjeta visible
-  const onScroll = () => {
+  // ----- Desplazamiento infinito -----
+  // La pista tiene un clon a cada extremo; al llegar a un clon se salta
+  // sin animación a la tarjeta real equivalente.
+  const N = SLIDES.length;
+  const settleTimer = useRef<number | undefined>(undefined);
+
+  // Coloca la pista en una posición sin animación
+  const jumpTo = (pos: number) => {
     const el = scrollRef.current;
     if (!el) return;
-    setActive(Math.round(el.scrollLeft / el.clientWidth));
+    el.style.scrollSnapType = 'none';
+    el.scrollLeft = pos * el.clientWidth;
+    // Se restaura el ajuste en el siguiente cuadro
+    requestAnimationFrame(() => { el.style.scrollSnapType = ''; });
   };
+
+  // Al montar (y al cambiar el tamaño) se ubica en la primera tarjeta real
+  useLayoutEffect(() => {
+    jumpTo(1);
+    const onResize = () => jumpTo(activeRef.current + 1);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const activeRef = useRef(0);
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const pos = Math.round(el.scrollLeft / el.clientWidth);
+    const real = (pos - 1 + N) % N;
+    activeRef.current = real;
+    setActive(real);
+    // Cuando el deslizamiento termina sobre un clon, salta a la tarjeta real
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      const p = Math.round(el.scrollLeft / el.clientWidth);
+      if (p === 0) jumpTo(N);
+      else if (p === N + 1) jumpTo(1);
+    }, 120);
+  };
+
   // Salta a una tarjeta al tocar su punto
   const goTo = (i: number) => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+    if (el) el.scrollTo({ left: (i + 1) * el.clientWidth, behavior: 'smooth' });
   };
 
   const empty = (text: string) => (
     <div className="h-48 flex items-center justify-center text-center text-xs text-slate-400 dark:text-slate-500 px-6">{text}</div>
   );
+
+  // ---------- Tendencia del saldo en billeteras ----------
+  const slideSaldo = (
+    <>
+      <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-3 flex items-center gap-3">
+        <Wallet className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+        <div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Total en billeteras hoy</p>
+          <p className="text-base font-extrabold text-slate-900 dark:text-white font-mono">{money(totalDisponible)}</p>
+        </div>
+      </div>
+
+      {/* Línea de tendencia del saldo: sube con entradas y baja con salidas */}
+      <div className="h-52">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+            <defs>
+              <linearGradient id="saldoFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval={Math.max(0, Math.floor(trend.length / 4) - 1)} minTickGap={12} />
+            <YAxis tickFormatter={short} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+            <Tooltip content={<TrendTooltip money={money} />} />
+            <Area type="monotone" dataKey="saldo" stroke="#2563eb" strokeWidth={2.5} fill="url(#saldoFill)" dot={<FlowDot />} activeDot={{ r: 5 }} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </>
+  );
+
+  // ---------- Gastos por categoría (burbujas) ----------
+  const slideCategorias = (
+    <>
+      {categories.length === 0 ? (
+        empty('Sin gastos en los últimos 30 días.')
+      ) : (
+        <div>
+          {/* Valor de la categoría tocada */}
+          <div className="h-9 flex items-center justify-center">
+            {selectedCat ? (
+              <div className="flex items-center gap-2 rounded-full text-white px-3 py-1.5 text-xs font-bold shadow-sm animate-fadeIn" style={{ backgroundColor: selectedCat.color }}>
+                {React.createElement(getIconComponent(selectedCat.id), { className: 'w-4 h-4' })}
+                <span>{selectedCat.label}</span>
+                <span className="font-mono">{money(selectedCat.value)}</span>
+              </div>
+            ) : (
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">Toca una burbuja para ver la categoría</span>
+            )}
+          </div>
+          <div className="h-72">
+            <BubbleChart items={bubbles} selectedId={selectedCategory} onSelect={setSelectedCategory} formatShort={short} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  // ---------- Proporción del portafolio (torta isométrica) ----------
+  const slidePortafolio = (
+    <>
+      {port.items.length === 0 ? (
+        empty('Agrega activos en Portafolio para ver su proporción.')
+      ) : (
+        <>
+          <Pie3D
+            slices={port.items.map((it: { label: string; valorCOP: number; color: string }) => ({ label: it.label, value: it.valorCOP, color: it.color }))}
+            selected={selectedSlice}
+            onSelect={setSelectedSlice}
+          />
+          <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
+            Total <span className="font-bold font-mono text-slate-900 dark:text-white">{money(port.totalPortafolio)}</span>
+          </p>
+          <div className="space-y-1.5">
+            {port.items.map((item: { id?: string; color: string; label: string; valorCOP: number; percentage: number }, i: number) => (
+              <button
+                type="button"
+                key={item.id || i}
+                onClick={() => setSelectedSlice(selectedSlice === i ? null : i)}
+                className={`w-full flex items-center justify-between text-xs rounded-xl px-2 py-1.5 transition-colors ${selectedSlice === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-3 h-3 rounded-md flex-shrink-0" style={{ backgroundColor: item.color }} />
+                  <span className="font-bold text-slate-800 dark:text-white truncate">{item.label}</span>
+                </span>
+                <span className="font-mono text-slate-600 dark:text-slate-300 flex-shrink-0">
+                  {money(item.valorCOP)} · {item.percentage.toFixed(1)}%
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  const slides = [slideSaldo, slideCategorias, slidePortafolio];
+  const track = [slides[N - 1], ...slides, slides[0]];
 
   return (
     <div>
@@ -105,98 +241,14 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {/* ---------- 1. Tendencia del saldo ---------- */}
-        <section className="w-full flex-shrink-0 snap-center p-4 space-y-3">
-          <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-3 flex items-center gap-3">
-            <Wallet className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-            <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Total en billeteras hoy</p>
-              <p className="text-base font-extrabold text-slate-900 dark:text-white font-mono">{money(totalDisponible)}</p>
-            </div>
-          </div>
-
-          {/* Línea de tendencia del saldo: sube con entradas y baja con salidas */}
-          <div className="h-52">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="saldoFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval={Math.max(0, Math.floor(trend.length / 4) - 1)} minTickGap={12} />
-                <YAxis tickFormatter={short} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
-                <Tooltip content={<TrendTooltip money={money} />} />
-                <Area type="monotone" dataKey="saldo" stroke="#2563eb" strokeWidth={2.5} fill="url(#saldoFill)" dot={<FlowDot />} activeDot={{ r: 5 }} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        {/* ---------- 2. Gastos por categoría ---------- */}
-        <section className="w-full flex-shrink-0 snap-center p-4 space-y-3">
-          {categories.length === 0 ? (
-            empty('Sin gastos en los últimos 30 días.')
-          ) : (
-            <div>
-              {/* Valor de la categoría tocada */}
-              <div className="h-9 flex items-center justify-center">
-                {selectedCat ? (
-                  <div className="flex items-center gap-2 rounded-full text-white px-3 py-1.5 text-xs font-bold shadow-sm animate-fadeIn" style={{ backgroundColor: selectedCat.color }}>
-                    {React.createElement(getIconComponent(selectedCat.id), { className: 'w-4 h-4' })}
-                    <span>{selectedCat.label}</span>
-                    <span className="font-mono">{money(selectedCat.value)}</span>
-                  </div>
-                ) : (
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">Toca una burbuja para ver la categoría</span>
-                )}
-              </div>
-              <div className="h-72">
-                <BubbleChart items={bubbles} selectedId={selectedCategory} onSelect={setSelectedCategory} formatShort={short} />
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* ---------- 3. Proporción del portafolio ---------- */}
-        <section className="w-full flex-shrink-0 snap-center p-4 space-y-3">
-          {port.items.length === 0 ? (
-            empty('Agrega activos en Portafolio para ver su proporción.')
-          ) : (
-            <>
-              <Pie3D
-                slices={port.items.map((it: { label: string; valorCOP: number; color: string }) => ({ label: it.label, value: it.valorCOP, color: it.color }))}
-                selected={selectedSlice}
-                onSelect={setSelectedSlice}
-              />
-              <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
-                Total <span className="font-bold font-mono text-slate-900 dark:text-white">{money(port.totalPortafolio)}</span>
-              </p>
-              <div className="space-y-1.5">
-                {port.items.map((item: { id?: string; color: string; label: string; valorCOP: number; percentage: number }, i: number) => (
-                  <button
-                    type="button"
-                    key={item.id || i}
-                    onClick={() => setSelectedSlice(selectedSlice === i ? null : i)}
-                    className={`w-full flex items-center justify-between text-xs rounded-xl px-2 py-1.5 transition-colors ${selectedSlice === i ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="w-3 h-3 rounded-md flex-shrink-0" style={{ backgroundColor: item.color }} />
-                      <span className="font-bold text-slate-800 dark:text-white truncate">{item.label}</span>
-                    </span>
-                    <span className="font-mono text-slate-600 dark:text-slate-300 flex-shrink-0">
-                      {money(item.valorCOP)} · {item.percentage.toFixed(1)}%
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
+        {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
+        {track.map((slide, i) => (
+          <section key={i} className="w-full flex-shrink-0 snap-center p-4 space-y-3">
+            {slide}
+          </section>
+        ))}
       </div>
 
       {/* Indicador de tarjetas (puntos) */}
