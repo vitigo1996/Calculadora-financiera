@@ -28,8 +28,24 @@ import {
   X,
   Scissors,
   RotateCcw,
-  Check
+  Check,
+  CalendarDays
 } from 'lucide-react';
+
+/**
+ * Próxima fecha (desde hoy) para un día del mes; ajusta meses cortos.
+ * Devuelve p. ej. "15 dic" o "Sin definir" si no hay día configurado.
+ */
+function nextDayLabel(day?: number): string {
+  if (!day) return 'Sin definir';
+  const now = new Date();
+  const build = (y: number, m: number) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
+  let d = build(now.getFullYear(), now.getMonth());
+  if (d.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) {
+    d = build(now.getFullYear(), now.getMonth() + 1);
+  }
+  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
+}
 
 export const CreditosSuscripcionesView: React.FC = () => {
   const {
@@ -292,6 +308,16 @@ export const CreditosSuscripcionesView: React.FC = () => {
 
                       <span className="text-slate-500 dark:text-slate-400">
                         Cupo Disp.: <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{hideBalances ? '••••••' : formatCurrency(cupoDisponible)}</span>
+                      </span>
+                    </div>
+
+                    {/* Fechas de corte y de pago (próxima ocurrencia) */}
+                    <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                        <Scissors className="w-3 h-3" /> Corte: <span className="font-semibold text-slate-700 dark:text-slate-300">{nextDayLabel(cc.cutoffDay)}</span>
+                      </span>
+                      <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                        <CalendarDays className="w-3 h-3" /> Pago: <span className="font-semibold text-slate-700 dark:text-slate-300">{nextDayLabel(cc.paymentDay)}</span>
                       </span>
                     </div>
                   </div>
