@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, convertToBase } from '../../services/financeCalculations';
 import { PortfolioAccountItem } from '../../models/finance';
@@ -6,7 +6,7 @@ import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { CustomSelect } from '../../components/ui/CustomSelect';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { AnalysisCarousel } from './components/AnalysisCarousel';
 import {
   Briefcase,
   Edit2,
@@ -17,22 +17,12 @@ import {
   Globe,
   RefreshCw,
   GripVertical,
-  Wallet,
-  PieChart as PieChartIcon,
-  ChevronDown
+  PieChart as PieChartIcon
 } from 'lucide-react';
-
-// Colores predefinidos para la gráfica de barras de Disponible
-const PRESET_BAR_COLORS = [
-  '#2563eb', '#059669', '#d97706', '#9333ea',
-  '#0284c7', '#16a34a', '#ea580c', '#7c3aed',
-  '#06b6d4', '#65a30d', '#f43f5e', '#db2777'
-];
 
 export const PortafolioView: React.FC = () => {
   const {
     data,
-    summary,
     baseCurrency,
     isFetchingRate,
     refreshLiveDolarRate,
@@ -43,9 +33,6 @@ export const PortafolioView: React.FC = () => {
     hideBalances
   } = useFinance();
 
-  // Desplegable de Análisis y Pestañas
-  const [isAnalysisExpanded, setIsAnalysisExpanded] = useState(false);
-  const [activeAnalysisTab, setActiveAnalysisTab] = useState<'disponible' | 'activos'>('disponible');
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
   // Edit states
@@ -58,7 +45,6 @@ export const PortafolioView: React.FC = () => {
     (sum, b) => sum + convertToBase(b.saldo || 0, b.moneda || 'COP', baseCurrency, dolarRate),
     0
   );
-  const port = summary.portafolio;
 
   // Confirmation modal state
   const [confirmConfig, setConfirmConfig] = useState<{
@@ -270,173 +256,18 @@ export const PortafolioView: React.FC = () => {
         </div>
       </div>
 
-      {/* Botón Desplegable de Análisis */}
-      <div className={`bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors ${isAnalysisExpanded ? '' : 'overflow-hidden'}`}>
-        <button
-          type="button"
-          onClick={() => setIsAnalysisExpanded(!isAnalysisExpanded)}
-          className={`w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left ${isAnalysisExpanded ? 'rounded-t-3xl' : 'rounded-3xl'}`}
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-600 text-white border-2 border-indigo-400 dark:border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-              <PieChartIcon className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
-                ANÁLISIS
-              </span>
-              <InfoButton onClick={() => setInfoModalTitle('Análisis')} />
-            </div>
+      {/* Sección fija de Análisis: carrusel deslizable de gráficas */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
+        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
+            <PieChartIcon className="w-4 h-4" />
           </div>
-          <ChevronDown
-            className={`w-5 h-5 text-slate-400 transition-transform duration-300 ${
-              isAnalysisExpanded ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''
-            }`}
-          />
-        </button>
-
-        {/* Menú Desplegable con selector y contenido */}
-        {isAnalysisExpanded && (
-          <div className="border-t border-slate-200 dark:border-slate-800 p-4 space-y-4 animate-fadeIn">
-            {/* Selector Desplegable personalizado acorde al diseño de la aplicación */}
-            <CustomSelect
-              value={activeAnalysisTab}
-              onChange={(val) => setActiveAnalysisTab(val as 'disponible' | 'activos')}
-              options={[
-                { value: 'disponible', label: 'Disponible', icon: Wallet },
-                { value: 'activos', label: 'Activos', icon: PieChartIcon }
-              ]}
-            />
-
-            {/* Contenido según la opción seleccionada */}
-            {activeAnalysisTab === 'disponible' ? (
-              <div className="space-y-4 pt-1">
-                {billeteraList.length === 0 ? (
-                  <div className="p-6 text-center text-slate-400 dark:text-slate-500 text-xs">
-                    No tienes cuentas de billetera registradas.
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {billeteraList.map((item, idx) => {
-                      const valBase = convertToBase(item.saldo || 0, item.moneda || 'COP', baseCurrency, dolarRate);
-                      const percentage = totalDisponible > 0 ? (valBase / totalDisponible) * 100 : 0;
-                      const barColor = PRESET_BAR_COLORS[idx % PRESET_BAR_COLORS.length];
-
-                      return (
-                        <div key={item.id} className="space-y-1.5">
-                          {/* Fila Superior: Nombre y Porcentaje */}
-                          <div className="flex justify-between items-center text-xs">
-                            <span className="font-bold text-slate-800 dark:text-white truncate max-w-[70%]">
-                              {item.nombre}
-                            </span>
-                            <span
-                              className="font-bold text-[11px] font-mono px-2 py-0.5 rounded-lg text-white whitespace-nowrap shadow-xs min-w-[46px] text-center"
-                              style={{ backgroundColor: barColor }}
-                            >
-                              {percentage.toFixed(1)}%
-                            </span>
-                          </div>
-
-                          {/* Barra Horizontal Proporcional */}
-                          <div className="h-3.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden p-0.5">
-                            <div
-                              className="h-full rounded-full transition-all duration-500 shadow-xs"
-                              style={{
-                                width: `${Math.max(percentage, 2)}%`,
-                                backgroundColor: barColor
-                              }}
-                            />
-                          </div>
-
-                          {/* Texto pequeño debajo de la barra horizontal con el valor */}
-                          <div className="flex justify-between items-center text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            <span>{hideBalances ? '••••••' : formatCurrency(item.saldo, item.moneda || 'COP')}</span>
-                            {item.moneda !== baseCurrency && (
-                              <span className="text-[10px]">{hideBalances ? '≈ ••••••' : `≈ ${formatCurrency(valBase, baseCurrency)}`}</span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* Distribución de Activos */
-              port.items.length === 0 ? (
-                <div className="p-6 text-center text-slate-400 dark:text-slate-500 text-xs">
-                  No hay datos para mostrar activos. Agrega activos en la lista superior.
-                </div>
-              ) : (
-                <div className="space-y-4 pt-1">
-                  {/* Gráfica Donut */}
-                  <div className="h-52 flex items-center justify-center">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={port.items}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={55}
-                          outerRadius={85}
-                          paddingAngle={3}
-                          dataKey="valorCOP"
-                          nameKey="label"
-                        >
-                          {port.items.map((entry: any, index: number) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} stroke="#ffffff" strokeWidth={1.5} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          formatter={(value: any, name: any) => [hideBalances ? '••••••' : `${formatCurrency(Number(value), baseCurrency)}`, `${name}`]}
-                          contentStyle={{
-                            backgroundColor: '#0f172a',
-                            borderColor: '#334155',
-                            borderRadius: '16px',
-                            padding: '10px 14px',
-                            color: '#ffffff',
-                            fontWeight: 'bold',
-                            boxShadow: '0 12px 30px -4px rgba(0, 0, 0, 0.4)'
-                          }}
-                          itemStyle={{ color: '#60a5fa', fontSize: '13px', fontWeight: 'bold' }}
-                          labelStyle={{ color: '#f8fafc', fontSize: '13px', fontWeight: 'bold' }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {/* Lista de Leyenda de Activos */}
-                  <div className="space-y-2 pt-1">
-                    {port.items.map((item: any, i: number) => (
-                      <div
-                        key={item.id || i}
-                        className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 text-xs"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className="w-3.5 h-3.5 rounded-lg shadow-xs flex-shrink-0"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          <span className="font-bold text-slate-800 dark:text-white truncate">
-                            {item.label}
-                          </span>
-                        </div>
-                        <div className="text-right font-mono flex-shrink-0">
-                          <span className="font-bold text-slate-900 dark:text-white block">
-                            {hideBalances ? '••••••' : formatCurrency(item.valorCOP, baseCurrency)}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {item.percentage.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            )}
-          </div>
-        )}
+          <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
+            ANÁLISIS
+          </span>
+          <InfoButton onClick={() => setInfoModalTitle('Análisis')} />
+        </div>
+        <AnalysisCarousel totalDisponible={totalDisponible} />
       </div>
 
       {/* Modal: Crear / Editar Item de Portafolio */}

@@ -83,11 +83,13 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Análisis': {
-    resumen: 'Un resumen gráfico de tu dinero.',
+    resumen: 'Gráficas de tu dinero. Desliza a los lados para cambiar.',
     puntos: [
-      'Disponible: lo que tienes en tus cuentas.',
-      'Activos: cómo se reparten tus ahorros e inversiones.',
+      'Flujo: entradas y salidas de los últimos 3 meses y total en billeteras.',
+      'Categorías: en qué gastaste más en los últimos 30 días (incluye compras con tarjeta).',
+      'Portafolio: proporción de cada ahorro o inversión.',
     ],
+    consejo: 'Las transferencias entre tus cuentas no cuentan como entrada ni salida.',
   },
 };
 
