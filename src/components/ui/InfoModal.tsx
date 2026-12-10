@@ -25,12 +25,12 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Registro': {
-    resumen: 'Anota aquí cada movimiento de dinero.',
+    resumen: 'Anota aquí todos tus movimientos, incluidas las compras con tarjeta.',
     puntos: [
-      'Gasto: sale dinero de una cuenta.',
+      'Gasto: sale dinero de una cuenta. Si eliges una tarjeta como origen, queda como compra en esa tarjeta y eliges las cuotas.',
       'Ingreso: entra dinero a una cuenta.',
       'Transferencia: pasa dinero entre cuentas o al portafolio.',
-      'Para pagar una tarjeta o deuda, regístralo como gasto y elígela como destino.',
+      'Para pagar una tarjeta o deuda, registra un gasto desde una billetera y elígela como destino.',
     ],
     consejo: 'Si eliminas un registro, el dinero vuelve a como estaba.',
   },
@@ -43,13 +43,13 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Tarjetas': {
-    resumen: 'Las compras hechas con tus tarjetas de crédito.',
+    resumen: 'El estado de tus tarjetas de crédito.',
     puntos: [
-      'Elige las cuotas de cada compra (1 = contado).',
+      'Las compras se registran en Movimientos → Registro, eligiendo la tarjeta como origen.',
       'Al presupuesto mensual solo va la cuota del mes, no el total.',
-      'La deuda y la cuota solo avanzan cuando pagas desde Registro.',
+      'La deuda y las cuotas avanzan cuando pagas la tarjeta desde Registro.',
     ],
-    consejo: 'Cada compra lleva su propio conteo de cuotas.',
+    consejo: 'Usa el botón de tijera para hacer el corte de facturación.',
   },
   'Vivienda': {
     resumen: 'Los gastos fijos de tu casa.',
