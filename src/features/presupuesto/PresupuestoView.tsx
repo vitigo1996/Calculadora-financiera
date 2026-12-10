@@ -3,6 +3,8 @@ import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency as formatCurrencyRaw, calculateCardPaymentDue, toBaseCurrency } from '../../services/financeCalculations';
 import { PortafolioView } from '../portafolio/PortafolioView';
 import { GastosFijosView } from '../gastos_fijos/GastosFijosView';
+import { SuscripcionesView } from '../suscripciones/SuscripcionesView';
+import { CreditosSuscripcionesView } from '../creditos_suscripciones/CreditosSuscripcionesView';
 import {
   Receipt,
   Home,
@@ -10,8 +12,14 @@ import {
   Layers,
   Eye,
   X,
-  Check
+  Check,
+  Tv,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+type BudgetSection = 'vivienda' | 'obligaciones' | 'suscripciones' | 'tarjetas';
 
 export const PresupuestoView: React.FC = () => {
   const { data, summary } = useFinance();
@@ -20,8 +28,10 @@ export const PresupuestoView: React.FC = () => {
   const baseCurrency = data.baseCurrency || 'COP';
   const formatCurrency = (amount: number) => formatCurrencyRaw(amount, baseCurrency);
 
-  // Submenu: Presupuesto | Gastos
-  const [subView, setSubView] = useState<'presupuesto' | 'gastos'>('presupuesto');
+  // Submenú: Presupuesto | Portafolio
+  const [subView, setSubView] = useState<'presupuesto' | 'portafolio'>('presupuesto');
+  // Sección abierta desde una fila del presupuesto
+  const [detail, setDetail] = useState<BudgetSection | null>(null);
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
 
   // Estados para ítems pagados (resaltado en verde)
@@ -128,14 +138,22 @@ export const PresupuestoView: React.FC = () => {
     }
   };
 
+  // Filas del presupuesto (suscripciones se muestran pero no suman al total)
+  const budgetRows: { id: BudgetSection; label: string; icon: React.ComponentType<{ className?: string }>; amount: number; counts: boolean }[] = [
+    { id: 'vivienda', label: 'Vivienda', icon: Home, amount: pres.m4_vivienda, counts: true },
+    { id: 'obligaciones', label: 'Obligaciones', icon: Layers, amount: pres.m6_obligaciones, counts: true },
+    { id: 'suscripciones', label: 'Suscripciones', icon: Tv, amount: summary.suscripciones.totalMonthly, counts: false },
+    { id: 'tarjetas', label: 'Tarjetas', icon: CreditCard, amount: pres.m5_tarjetas, counts: true },
+  ];
+
   return (
     <div className="space-y-6 pb-2 animate-fadeIn">
-      {/* Menú Superior de 2 opciones: Presupuesto | Gastos */}
+      {/* Menú Superior de 2 opciones: Presupuesto | Portafolio */}
       <div className="sticky top-0 z-30 bg-slate-50 dark:bg-slate-900 pt-1 pb-2.5 -mx-3.5 px-3.5 flex items-center justify-center border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs">
         <div className="bg-slate-200/80 dark:bg-slate-800 p-1 rounded-2xl flex items-center gap-1 shadow-inner border border-slate-300/80 dark:border-slate-700/60 w-full sm:w-auto">
           <button
             type="button"
-            onClick={() => setSubView('presupuesto')}
+            onClick={() => { setSubView('presupuesto'); setDetail(null); }}
             className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               subView === 'presupuesto'
                 ? 'bg-blue-600 text-white shadow-sm'
@@ -146,71 +164,38 @@ export const PresupuestoView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setSubView('gastos')}
+            onClick={() => setSubView('portafolio')}
             className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              subView === 'gastos'
+              subView === 'portafolio'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <Home className="w-4 h-4" /> Gastos
+            <Briefcase className="w-4 h-4" /> Portafolio
           </button>
         </div>
       </div>
 
-      {subView === 'gastos' ? (
-        <GastosFijosView hideHeader={true} />
+      {subView === 'portafolio' ? (
+        <PortafolioView />
+      ) : detail !== null ? (
+        /* Sección abierta desde una fila del presupuesto */
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setDetail(null)}
+            className="flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400"
+          >
+            <ChevronLeft className="w-4 h-4" /> Presupuesto
+          </button>
+          {detail === 'vivienda' && <GastosFijosView hideHeader={true} only="vivienda" />}
+          {detail === 'obligaciones' && <GastosFijosView hideHeader={true} only="obligaciones" />}
+          {detail === 'suscripciones' && <SuscripcionesView />}
+          {detail === 'tarjetas' && <CreditosSuscripcionesView />}
+        </div>
       ) : (
         <div className="space-y-6">
-          {/* Primera Tabla: Gastos Presupuestados sin deducciones de ley */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-              {/* 1. Vivienda */}
-              <div className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Home className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                  <span className="font-bold text-slate-900 dark:text-white">Vivienda</span>
-                </div>
-                <span className="font-bold text-blue-700 dark:text-blue-400 font-mono">
-                  {formatCurrency(pres.m4_vivienda)}
-                </span>
-              </div>
-
-              {/* 2. Obligaciones */}
-              <div className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Layers className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                  <span className="font-bold text-slate-900 dark:text-white">Obligaciones</span>
-                </div>
-                <span className="font-bold text-blue-700 dark:text-blue-400 font-mono">
-                  {formatCurrency(pres.m6_obligaciones)}
-                </span>
-              </div>
-
-              {/* 3. Tarjetas */}
-              <div className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <CreditCard className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                  <span className="font-bold text-slate-900 dark:text-white">Tarjetas</span>
-                </div>
-                <span className="font-bold text-blue-700 dark:text-blue-400 font-mono">
-                  {formatCurrency(pres.m5_tarjetas)}
-                </span>
-              </div>
-            </div>
-
-            {/* Línea pequeña y discreta con el total del gasto */}
-            <div className="px-4 py-2.5 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60">
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Total gastos
-              </span>
-              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {formatCurrency(pres.m7_totalGastos)}
-              </span>
-            </div>
-          </div>
-
-          {/* Segunda Sección: Distribución en 2 bloques (Mitad de Mes y Fin de Mes) */}
+          {/* Mitad de Mes y Fin de Mes (lo primero que se ve) */}
           <div className="grid grid-cols-2 gap-3">
             {/* Bloque 1: Mitad de Mes */}
             <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex flex-col justify-between">
@@ -253,8 +238,48 @@ export const PresupuestoView: React.FC = () => {
             </div>
           </div>
 
-          {/* Sección Portafolio: ahorros e inversiones */}
-          <PortafolioView />
+          {/* Secciones del presupuesto: al tocarlas se abre su detalle para editar */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              {budgetRows.map(row => {
+                const Icon = row.icon;
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => setDetail(row.id)}
+                    className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 active:bg-slate-100 dark:active:bg-slate-800 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon className={`w-5 h-5 flex-shrink-0 ${row.counts ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} />
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-900 dark:text-white block">{row.label}</span>
+                        {!row.counts && (
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500">No suma al presupuesto</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <span className={`font-bold font-mono ${row.counts ? 'text-blue-700 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                        {formatCurrency(row.amount)}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Total del presupuesto (sin suscripciones) */}
+            <div className="px-4 py-2.5 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Total gastos
+              </span>
+              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {formatCurrency(pres.m7_totalGastos)}
+              </span>
+            </div>
+          </div>
         </div>
       )}
 

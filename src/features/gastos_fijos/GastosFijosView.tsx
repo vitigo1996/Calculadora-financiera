@@ -28,7 +28,13 @@ import {
   GripVertical
 } from 'lucide-react';
 
-export const GastosFijosView: React.FC<{ hideHeader?: boolean }> = ({ hideHeader = false }) => {
+/**
+ * Gastos fijos. `only` permite mostrar una sola sección
+ * (se usa al entrar desde una fila de Presupuesto).
+ */
+export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda' | 'obligaciones' }> = ({ hideHeader = false, only }) => {
+  // Indica si una sección debe mostrarse
+  const show = (section: 'vivienda' | 'obligaciones' | 'suscripciones') => !only || only === section;
   const {
     data,
     summary,
@@ -237,6 +243,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean }> = ({ hideHeader
       )}
 
       {/* SECCIÓN 1: VIVIENDA */}
+      {show('vivienda') && (
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
         <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -404,8 +411,10 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean }> = ({ hideHeader
           )}
         </div>
       </div>
+      )}
 
       {/* SECCIÓN 2: OBLIGACIONES */}
+      {show('obligaciones') && (
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
         <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -576,9 +585,10 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean }> = ({ hideHeader
           )}
         </div>
       </div>
+      )}
 
       {/* SECCIÓN 3: SUSCRIPCIONES (Al final de Gastos) */}
-      <SuscripcionesView />
+      {show('suscripciones') && <SuscripcionesView />}
 
       {/* Modal: Crear / Editar Vivienda */}
       {showHousingModal && (
