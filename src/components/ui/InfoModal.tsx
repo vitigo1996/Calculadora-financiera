@@ -85,7 +85,7 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Gráficas de tu dinero. Desliza a los lados para cambiar.',
     puntos: [
-      'Flujo: entradas y salidas de los últimos 3 meses y total en billeteras.',
+      'Saldo: línea de tus billeteras en 3 meses; sube cuando entra dinero y baja cuando sale.',
       'Categorías: en qué gastaste más en los últimos 30 días (incluye compras con tarjeta).',
       'Portafolio: proporción de cada ahorro o inversión.',
     ],
