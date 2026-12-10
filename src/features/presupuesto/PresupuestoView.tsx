@@ -142,8 +142,8 @@ export const PresupuestoView: React.FC = () => {
   const budgetRows: { id: BudgetSection; label: string; icon: React.ComponentType<{ className?: string }>; amount: number; counts: boolean }[] = [
     { id: 'vivienda', label: 'Vivienda', icon: Home, amount: pres.m4_vivienda, counts: true },
     { id: 'obligaciones', label: 'Obligaciones', icon: Layers, amount: pres.m6_obligaciones, counts: true },
-    { id: 'suscripciones', label: 'Suscripciones', icon: Tv, amount: summary.suscripciones.totalMonthly, counts: false },
     { id: 'tarjetas', label: 'Tarjetas', icon: CreditCard, amount: pres.m5_tarjetas, counts: true },
+    { id: 'suscripciones', label: 'Suscripciones', icon: Tv, amount: summary.suscripciones.totalMonthly, counts: false },
   ];
 
   return (
