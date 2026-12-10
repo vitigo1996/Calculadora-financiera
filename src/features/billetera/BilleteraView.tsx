@@ -8,7 +8,6 @@ import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { CustomSelect, CustomSelectOption } from '../../components/ui/CustomSelect';
-import { CreditosSuscripcionesView } from '../creditos_suscripciones/CreditosSuscripcionesView';
 import { DeudasSection } from '../deudas/DeudasView';
 import { MovementModal } from './components/MovementModal';
 import {
@@ -21,7 +20,6 @@ import {
   ArrowUpRight,
   ArrowLeftRight,
   History,
-  CreditCard,
   ShoppingBag,
   Calendar,
   Check,
@@ -67,7 +65,7 @@ export const BilleteraView: React.FC = () => {
   } | null>(null);
 
   // Submenu: Billetera | Deudas | Tarjetas
-  const [subView, setSubView] = useState<'billetera' | 'deudas' | 'tarjetas'>('billetera');
+  const [subView, setSubView] = useState<'billetera' | 'deudas'>('billetera');
 
   // Edit states for Billetera and Registro
   const [isEditingBilletera, setIsEditingBilletera] = useState(false);
@@ -236,23 +234,11 @@ export const BilleteraView: React.FC = () => {
           >
             <ArrowLeftRight className="w-4 h-4" /> Deudas
           </button>
-          <button
-            type="button"
-            onClick={() => setSubView('tarjetas')}
-            className={`flex-1 sm:px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              subView === 'tarjetas'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <CreditCard className="w-4 h-4" /> Tarjetas
-          </button>
         </div>
       </div>
 
-      {subView === 'tarjetas' ? (
-        <CreditosSuscripcionesView />
-      ) : subView === 'deudas' ? (
+      {/* Las tarjetas se gestionan desde Presupuesto → Tarjetas */}
+      {subView === 'deudas' ? (
         <DeudasSection />
       ) : (
         <>
