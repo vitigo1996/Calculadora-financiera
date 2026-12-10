@@ -1,6 +1,6 @@
 // Pruebas de los cálculos de la sección Análisis
 import { describe, it, expect } from 'vitest';
-import { getMonthlyFlow, getCategorySpending } from '../analyticsService';
+import { getMonthlyFlow, getCategorySpending, getBalanceTrend } from '../analyticsService';
 import { AppFinanceData } from '../../models/finance';
 
 // Datos mínimos de prueba (fecha de referencia: 15 de marzo de 2026)
@@ -46,5 +46,27 @@ describe('getCategorySpending', () => {
     const r = getCategorySpending(data, now);
     expect(r.map(c => [c.id, c.total])).toEqual([['restaurante', 600], ['mercado', 200]]);
     expect(Math.round(r[0].percentage)).toBe(75);
+  });
+});
+
+describe('getBalanceTrend', () => {
+  it('reconstruye el saldo diario hacia atrás desde el saldo actual', () => {
+    const data = { ...base,
+      billeteraItems: [{ id: 'a', nombre: 'A', moneda: 'COP', saldo: 1000 }],
+      expenseMovements: [
+        mov({ type: 'income', amount: 500, date: new Date(2026, 2, 10, 9).toISOString() }),
+        mov({ type: 'expense', amount: 200, date: new Date(2026, 2, 12, 9).toISOString() }),
+        mov({ type: 'transfer', amount: 100, destinationType: 'portfolio', date: new Date(2026, 2, 14, 9).toISOString() }),
+      ],
+    } as unknown as AppFinanceData;
+    const r = getBalanceTrend(data, 1000, now, 10);
+    const at = (day: number) => r.find(p => p.label === `${day} Mar`)!;
+    expect(r).toHaveLength(10);
+    expect(at(15).saldo).toBe(1000);
+    expect(at(14)).toMatchObject({ saldo: 1000, salidas: 100 });
+    expect(at(13).saldo).toBe(1100);
+    expect(at(12)).toMatchObject({ saldo: 1100, salidas: 200 });
+    expect(at(10)).toMatchObject({ saldo: 1300, entradas: 500 });
+    expect(at(9).saldo).toBe(800);
   });
 });

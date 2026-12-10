@@ -1,19 +1,19 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Flujo de dinero (ingresos vs gastos, últimos 3 meses)
+//  1. Tendencia del saldo en billeteras (últimos 3 meses)
 //  2. Gastos por categoría (radar, últimos 30 días)
 //  3. Proporción del portafolio (torta)
 // =============================================================
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid,
   RadarChart, PolarGrid, PolarAngleAxis, Radar,
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip
 } from 'recharts';
 import { ArrowDownCircle, ArrowUpCircle, Wallet } from 'lucide-react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
-import { getMonthlyFlow, getCategorySpending } from '../../../services/analyticsService';
+import { getCategorySpending, getBalanceTrend, BalancePoint } from '../../../services/analyticsService';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
 // Colores de las categorías (lista y radar)
@@ -26,7 +26,29 @@ const TOOLTIP_STYLE = {
   labelStyle: { color: '#f8fafc', fontSize: '12px', fontWeight: 'bold' },
 };
 
-const SLIDES = ['Flujo de dinero', 'Gastos por categoría', 'Portafolio'];
+const SLIDES = ['Saldo en billeteras · 3 meses', 'Gastos por categoría', 'Portafolio'];
+
+// Punto sobre la línea: verde si ese día entró más de lo que salió, rojo si salió más
+const FlowDot: React.FC<{ cx?: number; cy?: number; payload?: BalancePoint }> = ({ cx, cy, payload }) => {
+  if (cx == null || cy == null || !payload) return null;
+  const net = payload.entradas - payload.salidas;
+  if (payload.entradas === 0 && payload.salidas === 0) return null;
+  return <circle cx={cx} cy={cy} r={3.5} fill={net >= 0 ? '#10b981' : '#f43f5e'} stroke="#ffffff" strokeWidth={1} />;
+};
+
+// Tooltip del día: saldo y lo que entró / salió
+const TrendTooltip: React.FC<{ active?: boolean; payload?: { payload: BalancePoint }[]; money: (v: number) => string }> = ({ active, payload, money }) => {
+  if (!active || !payload || !payload.length) return null;
+  const p = payload[0].payload;
+  return (
+    <div className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-[11px] space-y-0.5">
+      <p className="font-bold text-white">{p.label}</p>
+      <p className="text-blue-300 font-bold">Saldo: {money(p.saldo)}</p>
+      {p.entradas > 0 && <p className="text-emerald-400">+ {money(p.entradas)}</p>}
+      {p.salidas > 0 && <p className="text-rose-400">− {money(p.salidas)}</p>}
+    </div>
+  );
+};
 
 interface Props {
   totalDisponible: number; // Saldo total de billeteras en moneda base
@@ -39,7 +61,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const flow = useMemo(() => getMonthlyFlow(data, now), [data, now.getMonth()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const trend = useMemo(() => getBalanceTrend(data, totalDisponible, now), [data, totalDisponible, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const categories = useMemo(() => getCategorySpending(data, now), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const port = summary.portafolio;
 
@@ -53,8 +75,8 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     return `${Math.round(v)}`;
   };
 
-  const totalIngresos = flow.reduce((s, m) => s + m.ingresos, 0);
-  const totalGastos = flow.reduce((s, m) => s + m.gastos, 0);
+  const totalIngresos = trend.reduce((s, m) => s + m.entradas, 0);
+  const totalGastos = trend.reduce((s, m) => s + m.salidas, 0);
   const totalCategorias = categories.reduce((s, c) => s + c.total, 0);
   // El radar necesita al menos 3 ejes; se muestran las 6 categorías principales
   const radarData = categories.slice(0, 6).map(c => ({ label: c.label, total: c.total }));
@@ -88,7 +110,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
         onScroll={onScroll}
         className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {/* ---------- 1. Flujo de dinero ---------- */}
+        {/* ---------- 1. Tendencia del saldo ---------- */}
         <section className="w-full flex-shrink-0 snap-center p-4 space-y-3">
           <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-3 flex items-center gap-3">
             <Wallet className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
@@ -98,18 +120,28 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
             </div>
           </div>
 
-          <div className="h-48">
+          {/* Línea de tendencia del saldo: sube con entradas y baja con salidas */}
+          <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={flow} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
+              <AreaChart data={trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="saldoFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis tickFormatter={short} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <Tooltip formatter={(v: number | string) => money(Number(v))} cursor={{ fill: '#94a3b822' }} {...TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={8} />
-                <Bar dataKey="ingresos" name="Entradas" fill="#059669" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="gastos" name="Salidas" fill="#f43f5e" radius={[6, 6, 0, 0]} />
-              </BarChart>
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval={Math.max(0, Math.floor(trend.length / 4) - 1)} minTickGap={12} />
+                <YAxis tickFormatter={short} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                <Tooltip content={<TrendTooltip money={money} />} />
+                <Area type="monotone" dataKey="saldo" stroke="#2563eb" strokeWidth={2.5} fill="url(#saldoFill)" dot={<FlowDot />} activeDot={{ r: 5 }} isAnimationActive={false} />
+              </AreaChart>
             </ResponsiveContainer>
+          </div>
+          {/* Leyenda de los puntos */}
+          <div className="flex justify-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Entró dinero</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" />Salió dinero</span>
           </div>
 
           {/* Totales de los 3 meses */}
