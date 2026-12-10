@@ -207,6 +207,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             type="button"
             onClick={() => {
               setMovementType('expense');
+              if (movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
               const pred = predictCategory(movementName);
               setMovementIcon(pred || 'compras');
             }}
@@ -348,11 +349,14 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                       label: b.nombre,
                       group: 'Billetera'
                     })),
-                    ...(data.portfolioItems || []).map(p => ({
-                      value: `portfolio:${p.id}`,
-                      label: p.nombre,
-                      group: 'Portafolio'
-                    })),
+                    // Portafolio solo como origen de transferencias (no de gastos)
+                    ...(movementType === 'transfer'
+                      ? (data.portfolioItems || []).map(p => ({
+                          value: `portfolio:${p.id}`,
+                          label: p.nombre,
+                          group: 'Portafolio'
+                        }))
+                      : []),
                     // Las tarjetas de crédito solo pueden ser origen de un gasto (compra)
                     ...(movementType === 'expense'
                       ? data.creditCards.map(c => ({
@@ -425,15 +429,11 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   value={movementIncomeDestId}
                   onChange={val => setMovementIncomeDestId(val)}
                   options={[
+                    // Los ingresos solo llegan a billeteras
                     ...data.billeteraItems.map(b => ({
                       value: `billetera:${b.id}`,
                       label: b.nombre,
                       group: 'Billetera'
-                    })),
-                    ...(data.portfolioItems || []).map(p => ({
-                      value: `portfolio:${p.id}`,
-                      label: p.nombre,
-                      group: 'Portafolio'
                     }))
                   ]}
                 />
