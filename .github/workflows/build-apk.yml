@@ -96,9 +96,14 @@ jobs:
         run: |
           VERSION=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
           cp android/app/build/outputs/apk/release/app-release.apk MisFinanzas.apk
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest MisFinanzas.apk \
-            --title "MisFinanzas ${VERSION}" \
-            --notes "APK firmado de la última versión de main (${GITHUB_SHA::7}). Se instala encima de la app sin perder datos." \
-            --target "${GITHUB_SHA}" \
-            --latest
+          NOTES="APK firmado de la última versión de main (${GITHUB_SHA::7}). Se instala encima de la app sin perder datos."
+          # Mueve la etiqueta apk-latest al commit actual (crea o actualiza)
+          git tag -f apk-latest "${GITHUB_SHA}"
+          git push -f origin refs/tags/apk-latest
+          if gh release view apk-latest >/dev/null 2>&1; then
+            # Ya existe: reemplaza el APK y actualiza título/notas (sin borrar la release)
+            gh release upload apk-latest MisFinanzas.apk --clobber
+            gh release edit apk-latest --title "MisFinanzas ${VERSION}" --notes "$NOTES" --latest
+          else
+            gh release create apk-latest MisFinanzas.apk --title "MisFinanzas ${VERSION}" --notes "$NOTES" --target "${GITHUB_SHA}" --latest
+          fi
