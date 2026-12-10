@@ -6,7 +6,6 @@ import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { CustomSelect } from '../../components/ui/CustomSelect';
-import { AnalysisCarousel } from './components/AnalysisCarousel';
 import {
   Briefcase,
   Edit2,
@@ -17,9 +16,9 @@ import {
   Globe,
   RefreshCw,
   GripVertical,
-  PieChart as PieChartIcon
 } from 'lucide-react';
 
+/** Sección Portafolio (ahorros e inversiones); se muestra dentro de Presupuesto. */
 export const PortafolioView: React.FC = () => {
   const {
     data,
@@ -40,11 +39,6 @@ export const PortafolioView: React.FC = () => {
   const [draggedPortfolioIdx, setDraggedPortfolioIdx] = useState<number | null>(null);
 
   const dolarRate = data.dolarRate || 3600;
-  const billeteraList = data.billeteraItems || [];
-  const totalDisponible = billeteraList.reduce(
-    (sum, b) => sum + convertToBase(b.saldo || 0, b.moneda || 'COP', baseCurrency, dolarRate),
-    0
-  );
 
   // Confirmation modal state
   const [confirmConfig, setConfirmConfig] = useState<{
@@ -108,7 +102,7 @@ export const PortafolioView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 pb-24 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn">
       {/* Recuadro Portafolio */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
         <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -254,20 +248,6 @@ export const PortafolioView: React.FC = () => {
             })
           )}
         </div>
-      </div>
-
-      {/* Sección fija de Análisis: carrusel deslizable de gráficas */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-            <PieChartIcon className="w-4 h-4" />
-          </div>
-          <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
-            ANÁLISIS
-          </span>
-          <InfoButton onClick={() => setInfoModalTitle('Análisis')} />
-        </div>
-        <AnalysisCarousel totalDisponible={totalDisponible} />
       </div>
 
       {/* Modal: Crear / Editar Item de Portafolio */}

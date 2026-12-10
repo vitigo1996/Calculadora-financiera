@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency as formatCurrencyRaw, calculateCardPaymentDue, toBaseCurrency } from '../../services/financeCalculations';
+import { PortafolioView } from '../portafolio/PortafolioView';
 import { GastosFijosView } from '../gastos_fijos/GastosFijosView';
 import {
   Receipt,
@@ -251,6 +252,9 @@ export const PresupuestoView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Sección Portafolio: ahorros e inversiones */}
+          <PortafolioView />
         </div>
       )}
 

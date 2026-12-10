@@ -86,7 +86,7 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     resumen: 'Gráficas de tu dinero. Desliza a los lados para cambiar.',
     puntos: [
       'Saldo: línea de tus billeteras en el último mes; sube cuando entra dinero y baja cuando sale.',
-      'Categorías: tus 10 categorías con más gasto en los últimos 30 días (incluye compras con tarjeta).',
+      'Categorías: tus 7 categorías con más gasto en los últimos 30 días; toca un nombre para ver el valor.',
       'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
     ],
     consejo: 'Las transferencias entre tus cuentas no cuentan como entrada ni salida.',

@@ -12,7 +12,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, setActiveTab })
   const tabs = [
     { id: 'billetera', label: 'Movimientos', icon: Wallet },
     { id: 'presupuesto', label: 'Presupuesto', icon: Receipt },
-    { id: 'portafolio', label: 'Portafolio', icon: PieChart },
+    { id: 'portafolio', label: 'Análisis', icon: PieChart }, // id se conserva por compatibilidad
     { id: 'ajustes', label: 'Ajustes', icon: Settings },
   ] as const;
 
