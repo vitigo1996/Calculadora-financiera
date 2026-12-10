@@ -1,21 +1,24 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Tendencia del saldo en billeteras (último mes)
-//  2. Gastos por categoría (radar, 7 principales, últimos 30 días)
+//  2. Gastos por categoría (burbujas, 7 principales, últimos 30 días)
 //  3. Proporción del portafolio (torta isométrica)
 // =============================================================
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
-  ResponsiveContainer, Tooltip
+    ResponsiveContainer, Tooltip
 } from 'recharts';
 import { Wallet } from 'lucide-react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { getCategorySpending, getBalanceTrend, BalancePoint } from '../../../services/analyticsService';
 import { Pie3D } from './Pie3D';
+import { BubbleChart } from './BubbleChart';
 import { getIconComponent } from '../../../components/ui/IconPicker';
+
+// Colores de las burbujas (uno por categoría)
+const BUBBLE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#f43f5e', '#84cc16'];
 
 const SLIDES = ['Saldo en billeteras · último mes', 'Gastos por categoría', 'Portafolio'];
 
@@ -68,10 +71,12 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     return `${Math.round(v)}`;
   };
 
-  // Radar con las 7 categorías con más gasto; se completa a 3 ejes si hay menos
-  const radarData = categories.slice(0, 7).map(c => ({ id: c.id, label: c.label, total: c.total }));
-  while (radarData.length > 0 && radarData.length < 3) radarData.push({ id: '', label: '', total: 0 });
-  const selectedCat = radarData.find(c => c.id && c.label === selectedCategory) || null;
+  // Burbujas con las 7 categorías con más gasto
+  const bubbles = useMemo(
+    () => categories.slice(0, 7).map((c, i) => ({ id: c.id, label: c.label, value: c.total, color: BUBBLE_COLORS[i % BUBBLE_COLORS.length] })),
+    [categories]
+  );
+  const selectedCat = bubbles.find(c => c.id === selectedCategory) || null;
 
   // Actualiza el indicador según la tarjeta visible
   const onScroll = () => {
@@ -137,59 +142,21 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
           {categories.length === 0 ? (
             empty('Sin gastos en los últimos 30 días.')
           ) : (
-            <div className="relative">
+            <div>
               {/* Valor de la categoría tocada */}
               <div className="h-9 flex items-center justify-center">
                 {selectedCat ? (
-                  <div className="flex items-center gap-2 rounded-full bg-blue-600 text-white px-3 py-1.5 text-xs font-bold shadow-sm animate-fadeIn">
+                  <div className="flex items-center gap-2 rounded-full text-white px-3 py-1.5 text-xs font-bold shadow-sm animate-fadeIn" style={{ backgroundColor: selectedCat.color }}>
                     {React.createElement(getIconComponent(selectedCat.id), { className: 'w-4 h-4' })}
                     <span>{selectedCat.label}</span>
-                    <span className="font-mono">{money(selectedCat.total)}</span>
+                    <span className="font-mono">{money(selectedCat.value)}</span>
                   </div>
                 ) : (
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">Toca una categoría para ver cuánto gastaste</span>
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">Toca una burbuja para ver la categoría</span>
                 )}
               </div>
               <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart data={radarData} outerRadius="70%">
-                    <PolarGrid stroke="#94a3b855" />
-                    {/* Nombres de categoría: al tocarlos se muestra su valor */}
-                    <PolarAngleAxis
-                      dataKey="label"
-                      tick={(props: { x: number; y: number; textAnchor: "start" | "middle" | "end"; payload: { value: string } }) => {
-                        const { x, y, textAnchor, payload } = props;
-                        const isSel = payload.value === selectedCategory;
-                        return (
-                          <text
-                            x={x}
-                            y={y}
-                            textAnchor={textAnchor}
-                            dominantBaseline="central"
-                            fontSize={11}
-                            fontWeight={800}
-                            fill={isSel ? '#3b82f6' : '#94a3b8'}
-                            style={{ cursor: 'pointer' }}
-                            onClick={() => payload.value && setSelectedCategory(isSel ? null : payload.value)}
-                          >
-                            {payload.value}
-                          </text>
-                        );
-                      }}
-                    />
-                    {/* Regla: escala de valores dentro de la gráfica */}
-                    <PolarRadiusAxis
-                      angle={90 - 180 / radarData.length} // entre los dos primeros ejes para no tapar nombres
-                      orientation="middle"
-                      tickCount={5}
-                      tickFormatter={(v: number) => (v > 0 ? short(v) : '')}
-                      tick={{ fontSize: 9, fill: '#94a3b8', fontWeight: 700 }}
-                      axisLine={{ stroke: '#64748b88' }}
-                      domain={[0, 'auto']}
-                    />
-                    <Radar dataKey="total" name="Gasto" stroke="#2563eb" strokeWidth={2} fill="#2563eb" fillOpacity={0.35} dot={{ r: 3, fill: '#2563eb' }} isAnimationActive={false} />
-                  </RadarChart>
-                </ResponsiveContainer>
+                <BubbleChart items={bubbles} selectedId={selectedCategory} onSelect={setSelectedCategory} formatShort={short} />
               </div>
             </div>
           )}
