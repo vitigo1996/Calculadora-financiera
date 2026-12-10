@@ -32,7 +32,15 @@ interface MovementModalProps {
     icon?: string;
   }) => void;
   setConfirmConfig: (config: any) => void;
+  // Registra una compra con tarjeta de crédito (origen = tarjeta)
+  onSaveCardPurchase: (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => void;
 }
+
+// Opciones de cuotas para compras con tarjeta (1 = contado)
+const INSTALLMENT_OPTIONS = Array.from({ length: 48 }, (_, i) => ({
+  value: (i + 1).toString(),
+  label: i === 0 ? '1 cuota (contado)' : `${i + 1} cuotas`
+}));
 
 export const MovementModal: React.FC<MovementModalProps> = ({
   isOpen,
@@ -41,7 +49,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   deudasPorCobrar,
   deudasPorPagar,
   onSave,
-  setConfirmConfig
+  setConfirmConfig,
+  onSaveCardPurchase
 }) => {
   const { hideBalances } = useFinance();
   const [movementType, setMovementType] = useState<'expense' | 'income' | 'transfer'>('expense');
@@ -60,12 +69,36 @@ export const MovementModal: React.FC<MovementModalProps> = ({
     data.billeteraItems[1] ? `billetera:${data.billeteraItems[1].id}` : ''
   );
 
+  // Cuotas de la compra cuando el origen es una tarjeta de crédito
+  const [movementInstallments, setMovementInstallments] = useState('1');
+
+  const defaultWalletSource = data.billeteraItems[0] ? `billetera:${data.billeteraItems[0].id}` : '';
+  // Origen tarjeta: solo aplica a gastos
+  const isCardSource = movementType === 'expense' && movementSourceId.startsWith('tarjeta:');
+
   if (!isOpen) return null;
 
   const handleSaveMovement = (e: React.FormEvent) => {
     e.preventDefault();
     const amount = parseFloat(movementAmount) || 0;
     if (amount <= 0) return;
+
+    // Compra con tarjeta de crédito: se registra en la tarjeta (no mueve dinero de billeteras)
+    if (isCardSource) {
+      const cardId = movementSourceId.replace('tarjeta:', '');
+      const card = data.creditCards.find(c => c.id === cardId);
+      if (!card) return;
+      const n = parseInt(movementInstallments, 10);
+      onSaveCardPurchase(cardId, {
+        concept: movementName.trim() || 'Compra',
+        amount,
+        moneda: card.moneda || 'COP',
+        icon: movementIcon,
+        installments: n > 1 ? n : undefined
+      });
+      onClose();
+      return;
+    }
 
     let destType: 'none' | 'card' | 'deuda' | 'portfolio' | 'account' = 'none';
     let destId: string | undefined = undefined;
@@ -191,6 +224,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             type="button"
             onClick={() => {
               setMovementType('income');
+              if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
               const pred = predictCategory(movementName);
               setMovementIcon(pred || 'pago');
             }}
@@ -208,6 +242,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             type="button"
             onClick={() => {
               setMovementType('transfer');
+              if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
               const pred = predictCategory(movementName);
               setMovementIcon(pred || 'transferencia');
             }}
@@ -317,13 +352,42 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                       value: `portfolio:${p.id}`,
                       label: p.nombre,
                       group: 'Portafolio'
-                    }))
+                    })),
+                    // Las tarjetas de crédito solo pueden ser origen de un gasto (compra)
+                    ...(movementType === 'expense'
+                      ? data.creditCards.map(c => ({
+                          value: `tarjeta:${c.id}`,
+                          label: c.name,
+                          group: 'Tarjetas de Crédito',
+                          icon: CreditCard
+                        }))
+                      : [])
                   ]}
                 />
               )}
             </div>
 
-            {/* 2. Destino */}
+            {/* Compra con tarjeta: número de cuotas en lugar de destino */}
+            {isCardSource && (
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Cuotas
+                </label>
+                <CustomSelect
+                  value={movementInstallments}
+                  onChange={val => setMovementInstallments(val)}
+                  options={INSTALLMENT_OPTIONS}
+                />
+                {parseInt(movementInstallments, 10) > 1 && (parseFloat(movementAmount) || 0) > 0 && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Cuota mensual: {formatCurrency((parseFloat(movementAmount) || 0) / parseInt(movementInstallments, 10))}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* 2. Destino (no aplica a compras con tarjeta) */}
+            {!isCardSource && (
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                 Destino
@@ -396,6 +460,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 />
               )}
             </div>
+
+            )}
 
             {/* Si es transferencia entre monedas distintas, mostrar conversión TRM */}
             {movementType === 'transfer' && (() => {

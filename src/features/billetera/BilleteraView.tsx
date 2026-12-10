@@ -1,7 +1,23 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency, calculateCardPurchasesTotal, isWithinMonths } from '../../services/financeCalculations';
-import { BilleteraAccountItem } from '../../models/finance';
+import { formatCurrency, isWithinMonths, parsePurchaseDate, getPurchaseInstallmentInfo, isInstallmentPurchase } from '../../services/financeCalculations';
+import { BilleteraAccountItem, ExpenseMovement, CreditCardItem, CreditCardPurchase } from '../../models/finance';
+
+// Entrada de la lista de Registro: movimiento de billetera o compra con tarjeta
+type RegistroEntry =
+  | { kind: 'mov'; mov: ExpenseMovement }
+  | { kind: 'card'; card: CreditCardItem; purchase: CreditCardPurchase };
+
+/** Categoría (ícono normalizado) de una entrada del Registro. */
+function entryCategory(e: RegistroEntry): string {
+  if (e.kind === 'card') return normalizeIconId(e.purchase.icon || 'compras');
+  const isInc = e.mov.type === 'income';
+  const isTrans = e.mov.type === 'transfer';
+  return normalizeIconId(e.mov.icon || (isInc ? 'pago' : isTrans ? 'transferencia' : 'compras'));
+}
+
+/** Fecha (texto) de una entrada del Registro. */
+const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 import { getIconComponent, getIconLabel, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
 import { predictCategory } from '../../services/categoryPredictor';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
@@ -40,7 +56,10 @@ export const BilleteraView: React.FC = () => {
     updateExpenseMovement,
     deleteExpenseMovement,
     reorderExpenseMovements,
-    clearExpenseMovements
+    clearExpenseMovements,
+    addCardPurchase,
+    updateCardPurchase,
+    deleteCardPurchaseRecord
   } = useFinance();
 
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
@@ -61,7 +80,8 @@ export const BilleteraView: React.FC = () => {
     targetId?: string;
     currentIcon: string;
     title: string;
-    type?: 'billetera_item' | 'billetera_form' | 'movement_item' | 'movement_form';
+    type?: 'billetera_item' | 'billetera_form' | 'movement_item' | 'movement_form' | 'card_purchase_item';
+    cardId?: string;
   } | null>(null);
 
   // Submenu: Billetera | Deudas | Tarjetas
@@ -169,22 +189,40 @@ export const BilleteraView: React.FC = () => {
     addExpenseMovement(movement);
   };
 
-  const movements = data.expenseMovements || [];
+  const movements = React.useMemo(() => data.expenseMovements || [], [data.expenseMovements]);
+
+  // Registro unificado: movimientos de billetera + compras con tarjeta.
+  // Las compras se intercalan por fecha respetando el orden de los movimientos.
+  const allEntries = React.useMemo<RegistroEntry[]>(() => {
+    const time = (d: Date | null) => (d ? d.getTime() : 0);
+    const purchases = (data.creditCards || [])
+      .flatMap(card => (card.purchases || [])
+        .filter(p => !p.hidden)
+        .map(purchase => ({ entry: { kind: 'card', card, purchase } as RegistroEntry, t: time(parsePurchaseDate(purchase.date, purchase.id)) })))
+      .sort((a, b) => b.t - a.t);
+    const out: RegistroEntry[] = [];
+    let j = 0;
+    for (const mov of movements) {
+      const t = new Date(mov.date).getTime() || 0;
+      while (j < purchases.length && purchases[j].t >= t) out.push(purchases[j++].entry);
+      out.push({ kind: 'mov', mov });
+    }
+    while (j < purchases.length) out.push(purchases[j++].entry);
+    return out;
+  }, [movements, data.creditCards]);
 
   // 1. Filtrar por tiempo (1 mes, 2 meses, 3 meses o todo)
   const timeFilteredMovements = React.useMemo(() => {
-    if (timeFilter === 'all') return movements;
+    if (timeFilter === 'all') return allEntries;
     const months = parseInt(timeFilter, 10);
-    return movements.filter(mov => isWithinMonths(mov.date, months));
-  }, [movements, timeFilter]);
+    return allEntries.filter(e => isWithinMonths(entryDateStr(e), months));
+  }, [allEntries, timeFilter]);
 
-  // 2. Conteo de categorías presentes en los movimientos del período seleccionado
+  // 2. Conteo de categorías presentes en el período seleccionado
   const categoryCounts = React.useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const mov of timeFilteredMovements) {
-      const isInc = mov.type === 'income';
-      const isTrans = mov.type === 'transfer';
-      const catId = normalizeIconId(mov.icon || (isInc ? 'pago' : isTrans ? 'transferencia' : 'compras'));
+    for (const e of timeFilteredMovements) {
+      const catId = entryCategory(e);
       counts[catId] = (counts[catId] || 0) + 1;
     }
     return ALL_ICON_ITEMS
@@ -196,15 +234,10 @@ export const BilleteraView: React.FC = () => {
       .sort((a, b) => b.count - a.count);
   }, [timeFilteredMovements]);
 
-  // 3. Filtrar por categoría sobre los movimientos del período
+  // 3. Filtrar por categoría sobre el período
   const filteredMovements = React.useMemo(() => {
     if (categoryFilter === 'all') return timeFilteredMovements;
-    return timeFilteredMovements.filter(mov => {
-      const isInc = mov.type === 'income';
-      const isTrans = mov.type === 'transfer';
-      const catId = normalizeIconId(mov.icon || (isInc ? 'pago' : isTrans ? 'transferencia' : 'compras'));
-      return catId === categoryFilter;
-    });
+    return timeFilteredMovements.filter(e => entryCategory(e) === categoryFilter);
   }, [timeFilteredMovements, categoryFilter]);
 
   return (
@@ -456,7 +489,7 @@ export const BilleteraView: React.FC = () => {
             )}
 
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {movements.length === 0 ? (
+              {allEntries.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
                   No hay movimientos registrados. Haz clic en <strong>+</strong> para añadir uno.
                 </div>
@@ -475,7 +508,82 @@ export const BilleteraView: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                filteredMovements.slice(0, visibleMovementsCount).map((mov, movIdx) => {
+                filteredMovements.slice(0, visibleMovementsCount).map((entry) => {
+                  // ----- Compra con tarjeta de crédito -----
+                  if (entry.kind === 'card') {
+                    const { card, purchase: p } = entry;
+                    const PIcon = getIconComponent(p.icon || 'compras');
+                    const pDate = parsePurchaseDate(p.date, p.id);
+                    const info = isInstallmentPurchase(p) ? getPurchaseInstallmentInfo(p) : null;
+                    return (
+                      <div key={`card-${card.id}-${p.id}`} className="p-4 flex items-center justify-between gap-3 bg-white dark:bg-slate-900">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => setIconPickerTarget({
+                              targetId: p.id,
+                              cardId: card.id,
+                              currentIcon: p.icon || 'compras',
+                              title: 'Cambiar Categoría',
+                              type: 'card_purchase_item'
+                            })}
+                            title="Click para cambiar categoría"
+                            className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5 border bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/50 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                          >
+                            <PIcon className="w-5 h-5" />
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-bold text-slate-800 dark:text-white text-sm truncate">{p.concept}</h4>
+                            <div className="flex flex-col gap-0.5 mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                              {pDate && (
+                                <span className="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500 font-medium">
+                                  <Calendar className="w-3 h-3 flex-shrink-0" /> {pDate.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                                </span>
+                              )}
+                              <span className="font-medium text-slate-600 dark:text-slate-300">
+                                De: <strong className="text-violet-600 dark:text-violet-400">Tarjeta {card.name}</strong>
+                              </span>
+                              {info && (
+                                <span className="font-medium text-slate-600 dark:text-slate-300">
+                                  {info.finished
+                                    ? `Pagada (${info.installments} cuotas)`
+                                    : `Cuota ${info.currentInstallment}/${info.installments} · ${hideBalances ? '••••' : formatCurrency(info.quota, p.moneda || card.moneda || 'COP')}/mes`}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <span className="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">
+                            {hideBalances ? '-••••••' : `-${formatCurrency(p.amount, p.moneda || card.moneda || 'COP')}`}
+                          </span>
+                          {isEditingMovements && (
+                            <button
+                              onClick={() => {
+                                setConfirmConfig({
+                                  isOpen: true,
+                                  title: 'Eliminar Compra',
+                                  message: `¿Estás seguro de eliminar la compra "${p.concept}" de la tarjeta ${card.name}?`,
+                                  confirmText: 'Sí, eliminar',
+                                  cancelText: 'Cancelar',
+                                  variant: 'danger',
+                                  onConfirm: () => deleteCardPurchaseRecord(card.id, p.id)
+                                });
+                              }}
+                              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                              title="Eliminar esta compra"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // ----- Movimiento de billetera -----
+                  const mov = entry.mov;
+                  const movIdx = movements.indexOf(mov); // índice real para reordenar
                   const isIncome = mov.type === 'income';
                   const isTransfer = mov.type === 'transfer';
                   const MovementIcon = getIconComponent(mov.icon || (isIncome ? 'banknote' : isTransfer ? 'layers' : 'shopping_bag'));
@@ -703,6 +811,7 @@ export const BilleteraView: React.FC = () => {
           deudasPorCobrar={deudasPorCobrar}
           deudasPorPagar={deudasPorPagar}
           onSave={handleSaveMovementFromModal}
+          onSaveCardPurchase={addCardPurchase}
           setConfirmConfig={setConfirmConfig}
         />
       )}
@@ -716,7 +825,14 @@ export const BilleteraView: React.FC = () => {
           title={iconPickerTarget.title}
           onSelectIcon={(newIcon) => {
             if (!iconPickerTarget) return;
-            if (iconPickerTarget.type === 'movement_item' && iconPickerTarget.targetId) {
+            if (iconPickerTarget.type === 'card_purchase_item' && iconPickerTarget.targetId && iconPickerTarget.cardId) {
+              // Cambia la categoría de una compra con tarjeta
+              const card = data.creditCards.find(c => c.id === iconPickerTarget.cardId);
+              const purchase = card?.purchases.find(x => x.id === iconPickerTarget.targetId);
+              if (card && purchase) {
+                updateCardPurchase(card.id, purchase.id, { concept: purchase.concept, amount: purchase.amount, moneda: purchase.moneda, icon: newIcon });
+              }
+            } else if (iconPickerTarget.type === 'movement_item' && iconPickerTarget.targetId) {
               updateExpenseMovement(iconPickerTarget.targetId, { icon: newIcon });
             } else if (iconPickerTarget.type === 'billetera_form') {
               setBilleteraIcon(newIcon);
