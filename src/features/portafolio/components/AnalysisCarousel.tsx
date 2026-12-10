@@ -1,13 +1,13 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Tendencia del saldo en billeteras (último mes)
-//  2. Gastos por categoría (radar, 10 principales, últimos 30 días)
+//  2. Gastos por categoría (radar, 7 principales, últimos 30 días)
 //  3. Proporción del portafolio (torta isométrica)
 // =============================================================
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  RadarChart, PolarGrid, PolarAngleAxis, Radar,
+  RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   ResponsiveContainer, Tooltip
 } from 'recharts';
 import { Wallet } from 'lucide-react';
@@ -15,13 +15,7 @@ import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { getCategorySpending, getBalanceTrend, BalancePoint } from '../../../services/analyticsService';
 import { Pie3D } from './Pie3D';
-
-// Estilo común de los tooltips de recharts
-const TOOLTIP_STYLE = {
-  contentStyle: { backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '14px', padding: '8px 12px' },
-  itemStyle: { fontSize: '12px', fontWeight: 'bold' },
-  labelStyle: { color: '#f8fafc', fontSize: '12px', fontWeight: 'bold' },
-};
+import { getIconComponent } from '../../../components/ui/IconPicker';
 
 const SLIDES = ['Saldo en billeteras · último mes', 'Gastos por categoría', 'Portafolio'];
 
@@ -55,6 +49,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   const { data, summary, baseCurrency, hideBalances } = useFinance();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null); // Categoría tocada en el radar
   const [selectedSlice, setSelectedSlice] = useState<number | null>(null); // Porción tocada en la torta
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
@@ -73,9 +68,10 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     return `${Math.round(v)}`;
   };
 
-  // Radar con las 10 categorías más usadas; se completa a 3 ejes si hay menos
-  const radarData = categories.slice(0, 10).map(c => ({ label: c.label, total: c.total }));
-  while (radarData.length > 0 && radarData.length < 3) radarData.push({ label: '', total: 0 });
+  // Radar con las 7 categorías con más gasto; se completa a 3 ejes si hay menos
+  const radarData = categories.slice(0, 7).map(c => ({ id: c.id, label: c.label, total: c.total }));
+  while (radarData.length > 0 && radarData.length < 3) radarData.push({ id: '', label: '', total: 0 });
+  const selectedCat = radarData.find(c => c.id && c.label === selectedCategory) || null;
 
   // Actualiza el indicador según la tarjeta visible
   const onScroll = () => {
@@ -141,15 +137,60 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
           {categories.length === 0 ? (
             empty('Sin gastos en los últimos 30 días.')
           ) : (
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={radarData} outerRadius="72%">
-                  <PolarGrid stroke="#94a3b855" />
-                  <PolarAngleAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 700 }} />
-                  <Radar dataKey="total" name="Gasto" stroke="#2563eb" strokeWidth={2} fill="#2563eb" fillOpacity={0.35} dot={{ r: 3, fill: '#2563eb' }} />
-                  <Tooltip formatter={(v: number | string) => money(Number(v))} {...TOOLTIP_STYLE} />
-                </RadarChart>
-              </ResponsiveContainer>
+            <div className="relative">
+              {/* Valor de la categoría tocada */}
+              <div className="h-9 flex items-center justify-center">
+                {selectedCat ? (
+                  <div className="flex items-center gap-2 rounded-full bg-blue-600 text-white px-3 py-1.5 text-xs font-bold shadow-sm animate-fadeIn">
+                    {React.createElement(getIconComponent(selectedCat.id), { className: 'w-4 h-4' })}
+                    <span>{selectedCat.label}</span>
+                    <span className="font-mono">{money(selectedCat.total)}</span>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">Toca una categoría para ver cuánto gastaste</span>
+                )}
+              </div>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart data={radarData} outerRadius="70%">
+                    <PolarGrid stroke="#94a3b855" />
+                    {/* Nombres de categoría: al tocarlos se muestra su valor */}
+                    <PolarAngleAxis
+                      dataKey="label"
+                      tick={(props: { x: number; y: number; textAnchor: "start" | "middle" | "end"; payload: { value: string } }) => {
+                        const { x, y, textAnchor, payload } = props;
+                        const isSel = payload.value === selectedCategory;
+                        return (
+                          <text
+                            x={x}
+                            y={y}
+                            textAnchor={textAnchor}
+                            dominantBaseline="central"
+                            fontSize={11}
+                            fontWeight={800}
+                            fill={isSel ? '#3b82f6' : '#94a3b8'}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => payload.value && setSelectedCategory(isSel ? null : payload.value)}
+                          >
+                            {payload.value}
+                          </text>
+                        );
+                      }}
+                    />
+                    {/* Regla: escala de valores dentro de la gráfica */}
+                    <PolarRadiusAxis
+                      angle={90 - 180 / radarData.length} // entre los dos primeros ejes para no tapar nombres
+                      orientation="middle"
+                      tickCount={5}
+                      tickFormatter={(v: number) => (v > 0 ? short(v) : '')}
+                      tick={{ fontSize: 9, fill: '#94a3b8', fontWeight: 700 }}
+                      axisLine={{ stroke: '#64748b88' }}
+                      domain={[0, 'auto']}
+                    />
+                    <Radar dataKey="total" name="Gasto" stroke="#2563eb" strokeWidth={2} fill="#2563eb" fillOpacity={0.35} dot={{ r: 3, fill: '#2563eb' }} isAnimationActive={false} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
         </section>
