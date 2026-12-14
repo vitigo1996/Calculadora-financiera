@@ -537,7 +537,7 @@ export const BilleteraView: React.FC = () => {
                             <div className="flex flex-col gap-0.5 mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
                               {pDate && (
                                 <span className="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500 font-medium">
-                                  <Calendar className="w-3 h-3 flex-shrink-0" /> {pDate.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                                  <Calendar className="w-3 h-3 flex-shrink-0" /> {pDate.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}
                                 </span>
                               )}
                               <span className="font-medium text-slate-600 dark:text-slate-300">
@@ -589,7 +589,8 @@ export const BilleteraView: React.FC = () => {
                   const MovementIcon = getIconComponent(mov.icon || (isIncome ? 'banknote' : isTransfer ? 'layers' : 'shopping_bag'));
                   const formattedDate = new Date(mov.date).toLocaleDateString('es-CO', {
                     day: 'numeric',
-                    month: 'short'
+                    month: 'short',
+                    year: 'numeric'
                   });
 
                   return (

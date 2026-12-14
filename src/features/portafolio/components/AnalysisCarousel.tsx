@@ -131,12 +131,11 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     <>
       {monthSwitch}
 
-      {/* Resumen del mes: lo que entró, lo que se gastó y lo que se ahorró */}
-      <div className="grid grid-cols-3 gap-2 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 py-2.5 px-1">
+      {/* Resumen del mes: lo que entró y lo que se gastó */}
+      <div className="grid grid-cols-2 gap-2 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 py-2.5 px-1">
         {[
           { label: 'Ingresos', value: a.ingresos },
           { label: 'Gastos', value: a.gastos },
-          { label: 'Ahorro', value: a.ahorrado },
         ].map(x => (
           <div key={x.label} className="min-w-0">
             <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{x.label}</p>

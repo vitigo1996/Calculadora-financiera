@@ -12,7 +12,6 @@ import {
   Layers,
   Eye,
   X,
-  Check,
   Tv,
   Briefcase,
   ChevronLeft,
@@ -35,8 +34,6 @@ export const PresupuestoView: React.FC = () => {
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
 
   // Estados para ítems pagados (resaltado en verde)
-  const [paidMitadIds, setPaidMitadIds] = useState<Set<string>>(new Set());
-  const [paidFinIds, setPaidFinIds] = useState<Set<string>>(new Set());
 
   // Determinar los ítems a pagar según su fecha límite de pago
   const isShared = summary.ingresos.isShared;
@@ -111,32 +108,6 @@ export const PresupuestoView: React.FC = () => {
 
   const totalMitadDeMes = mitadDeMesItems.reduce((sum, item) => sum + item.amount, 0);
   const totalFinDeMes = finDeMesItems.reduce((sum, item) => sum + item.amount, 0);
-
-  // Manejar selección/deselección de ítem pagado
-  const handleTogglePaid = (itemId: string, isMitad: boolean, totalCount: number) => {
-    const currentSet = isMitad ? paidMitadIds : paidFinIds;
-    const setSetter = isMitad ? setPaidMitadIds : setPaidFinIds;
-
-    const nextSet = new Set(currentSet);
-    if (nextSet.has(itemId)) {
-      // Si ya está resaltado, se deselecciona y se quita el resaltado
-      nextSet.delete(itemId);
-      setSetter(nextSet);
-    } else {
-      // Se marca y resalta en verde clarito
-      nextSet.add(itemId);
-
-      // Si todos los ítems fueron seleccionados en verde, significa que ya se pagó todo y se quita el resaltado
-      if (nextSet.size >= totalCount && totalCount > 0) {
-        setSetter(nextSet);
-        setTimeout(() => {
-          setSetter(new Set());
-        }, 500);
-      } else {
-        setSetter(nextSet);
-      }
-    }
-  };
 
   // Filas del presupuesto (las suscripciones van aparte: no suman al total)
   const budgetRows: { id: BudgetSection; label: string; icon: React.ComponentType<{ className?: string }>; amount: number }[] = [
@@ -302,7 +273,7 @@ export const PresupuestoView: React.FC = () => {
         </div>
       )}
 
-      {/* Ventana emergente interactiva con la tabla de gastos de cada mitad */}
+      {/* Ventana emergente (solo lectura) con los gastos de cada mitad */}
       {fortnightDetail !== null && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center animate-fadeIn modal-backdrop-scroll">
           <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-5 max-w-sm w-full shadow-2xl animate-scaleUp my-auto flex flex-col modal-card-scroll">
@@ -311,9 +282,6 @@ export const PresupuestoView: React.FC = () => {
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                   {fortnightDetail === 'mitad' ? 'Mitad de Mes' : 'Fin de Mes'}
                 </h3>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
-                  Toca un ítem para marcarlo como pagado
-                </p>
               </div>
               <button
                 type="button"
@@ -327,7 +295,6 @@ export const PresupuestoView: React.FC = () => {
             <div className="overflow-y-auto py-2.5 space-y-1.5 flex-1 pr-1 scrollbar-thin">
               {(() => {
                 const currentItems = fortnightDetail === 'mitad' ? mitadDeMesItems : finDeMesItems;
-                const currentPaidSet = fortnightDetail === 'mitad' ? paidMitadIds : paidFinIds;
 
                 if (currentItems.length === 0) {
                   return (
@@ -339,44 +306,18 @@ export const PresupuestoView: React.FC = () => {
 
                 return currentItems.map(item => {
                   const Icon = item.icon;
-                  const isPaid = currentPaidSet.has(item.id);
-
                   return (
                     <div
                       key={item.id}
-                      onClick={() => handleTogglePaid(item.id, fortnightDetail === 'mitad', currentItems.length)}
-                      className={`flex items-center justify-between text-xs py-2.5 px-3 rounded-2xl cursor-pointer transition-all select-none border ${
-                        isPaid
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700/60 shadow-xs'
-                          : 'border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                      }`}
-                      title={isPaid ? 'Pagado (Click para desmarcar)' : 'Click para marcar como pagado'}
+                      className="flex items-center justify-between text-xs py-2.5 px-3 rounded-2xl border border-slate-100 dark:border-slate-800/60"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${
-                            isPaid
-                              ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300'
-                              : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400'
-                          }`}
-                        >
-                          {isPaid ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
+                        <div className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+                          <Icon className="w-3.5 h-3.5" />
                         </div>
-                        <span
-                          className={`truncate transition-colors ${
-                            isPaid
-                              ? 'text-emerald-900 dark:text-emerald-200 font-semibold line-through'
-                              : 'text-slate-700 dark:text-slate-300 font-medium'
-                          }`}
-                        >
-                          {item.name}
-                        </span>
+                        <span className="truncate text-slate-700 dark:text-slate-300 font-medium">{item.name}</span>
                       </div>
-                      <span
-                        className={`font-mono font-bold flex-shrink-0 ml-2 transition-colors ${
-                          isPaid ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-white'
-                        }`}
-                      >
+                      <span className="font-mono font-bold flex-shrink-0 ml-2 text-slate-900 dark:text-white">
                         {formatCurrency(item.amount)}
                       </span>
                     </div>
