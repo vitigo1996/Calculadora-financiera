@@ -81,4 +81,25 @@ describe('analyzeFinances', () => {
     expect(ids).not.toContain('gustos');
     expect(a.insights[0].tone).toBe('bad'); // gastó más de lo que ingresó
   });
+
+  it('analiza las compras con tarjeta aparte y calcula la regla 50/30/20', () => {
+    const data = make({
+      billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
+      creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
+        purchases: [{ id: 'p1', concept: 'TV', amount: 5000, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
+      expenseMovements: [
+        mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
+        mov({ type: 'expense', amount: 400, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', amount: 300, icon: 'restaurante', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'transfer', amount: 200, sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'portfolio', date: new Date(2026, 2, 4).toISOString() }),
+      ],
+    } as unknown as Partial<AppFinanceData>);
+    const a = analyzeFinances(data, money, new Date(2026, 2, 20, 12));
+    expect(a.gastos).toBe(700);     // sin la compra con tarjeta
+    expect(a.tarjetas).toBe(5000);
+    expect(a.insights.find(i => i.id === 'tarjetas')?.section).toBe('Tarjetas');
+    expect(Math.round(a.regla!.necesidades)).toBe(40);
+    expect(Math.round(a.regla!.gustos)).toBe(30);
+    expect(Math.round(a.regla!.ahorro)).toBe(20);
+  });
 });

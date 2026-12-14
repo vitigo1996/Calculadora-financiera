@@ -10,7 +10,8 @@ import { AlertTriangle, CheckCircle2, Lightbulb, XCircle } from 'lucide-react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { getMonthCategorySpending } from '../../../services/analyticsService';
-import { analyzeFinances, InsightTone } from '../../../services/financialAdvisorService';
+import { analyzeFinances, InsightTone, BudgetRule, INSIGHT_SECTIONS } from '../../../services/financialAdvisorService';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
 import { Pie3D } from './Pie3D';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
@@ -36,7 +37,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const categories = useMemo(() => getMonthCategorySpending(data, now), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categories = useMemo(() => getMonthCategorySpending(data, now, false), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const port = summary.portafolio;
 
   const money = (v: number) => (hideBalances ? '••••••' : formatCurrency(v, baseCurrency));
@@ -97,44 +98,85 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   );
 
   // ---------- Análisis de finanzas: indicadores y consejos ----------
+  // Tipo de presupuesto para el análisis (preferencia guardada en el dispositivo)
+  const [budgetRule, setBudgetRule] = useState<BudgetRule>(() => {
+    try { return (localStorage.getItem('analisis_regla') as BudgetRule) || 'ninguno'; } catch { return 'ninguno'; }
+  });
+  const changeRule = (r: BudgetRule) => {
+    setBudgetRule(r);
+    try { localStorage.setItem('analisis_regla', r); } catch { /* sin almacenamiento */ }
+  };
+
   const analysis = useMemo(
     () => analyzeFinances(data, money, now),
     [data, hideBalances, baseCurrency, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const kpi = (label: string, value: number, cls: string) => (
-    <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 p-2.5 min-w-0">
-      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{label}</p>
-      <p className={`text-xs font-extrabold font-mono truncate ${cls}`}>{money(value)}</p>
-    </div>
-  );
+  // Barra de la regla 50/30/20: valor real contra la meta
+  const ruleBar = (label: string, value: number, meta: number, color: string, overIsBad: boolean) => {
+    const fuera = overIsBad ? value > meta * 1.1 : value < meta * 0.85;
+    return (
+      <div>
+        <div className="flex justify-between text-[11px]">
+          <span className="font-bold text-slate-700 dark:text-slate-200">{label}</span>
+          <span className={`font-mono font-bold ${fuera ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>
+            {Math.round(value)}% <span className="font-sans font-semibold text-slate-400">/ {meta}%</span>
+          </span>
+        </div>
+        <div className="relative mt-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div className="h-full rounded-full" style={{ width: `${Math.min(100, value)}%`, backgroundColor: color }} />
+          {/* Marca de la meta */}
+          <div className="absolute top-0 h-full w-0.5 bg-slate-900/60 dark:bg-white/70" style={{ left: `${meta}%` }} />
+        </div>
+      </div>
+    );
+  };
+
   const slideFinanzas = (
     <>
       {/* Periodo analizado: mes anterior hasta el día 14; mes actual desde el 15 */}
       <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
         Periodo: <span className="font-bold text-slate-700 dark:text-slate-200">{analysis.periodLabel}</span>
       </p>
-      {/* Totales registrados en el periodo */}
-      <div className="grid grid-cols-3 gap-2">
-        {kpi('Ingresos', analysis.ingresos, 'text-emerald-600 dark:text-emerald-400')}
-        {kpi('Gastos', analysis.gastos, 'text-rose-600 dark:text-rose-400')}
-        {kpi('A Portafolio', analysis.ahorrado, analysis.ahorrado >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400')}
-      </div>
 
-      {/* Consejos ordenados por prioridad */}
+      {/* Regla de presupuesto elegida (por ahora solo 50/30/20) */}
+      {budgetRule === '50-30-20' && (
+        analysis.regla ? (
+          <div className={`rounded-2xl border p-3 space-y-2 ${TONE_STYLE[analysis.regla.tone].box}`}>
+            <p className="text-xs font-extrabold text-slate-900 dark:text-white">Regla 50/30/20</p>
+            {ruleBar('Necesidades', analysis.regla.necesidades, 50, '#3b82f6', true)}
+            {ruleBar('Gustos', analysis.regla.gustos, 30, '#f59e0b', true)}
+            {ruleBar('Ahorro e inversión', analysis.regla.ahorro, 20, '#10b981', false)}
+            <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">{analysis.regla.resumen}</p>
+          </div>
+        ) : (
+          <p className="text-[11px] text-slate-400">La regla 50/30/20 necesita ingresos registrados en el periodo.</p>
+        )
+      )}
+
+      {/* Observaciones agrupadas por sección */}
       {analysis.insights.length === 0 ? (
-        empty('Registra ingresos y gastos para recibir consejos sobre tu dinero.')
+        empty('Registra ingresos y gastos para ver el análisis de tu dinero.')
       ) : (
-        <div className="space-y-2">
-          {analysis.insights.map(ins => {
-            const st = TONE_STYLE[ins.tone];
-            const Icon = st.icon;
+        <div className="space-y-3">
+          {INSIGHT_SECTIONS.map(section => {
+            const items = analysis.insights.filter(i => i.section === section);
+            if (items.length === 0) return null;
             return (
-              <div key={ins.id} className={`rounded-2xl border p-3 flex gap-2.5 ${st.box}`}>
-                <Icon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${st.iconCls}`} />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">{ins.title}</p>
-                  <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300 mt-0.5">{ins.text}</p>
-                </div>
+              <div key={section} className="space-y-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">{section}</p>
+                {items.map(ins => {
+                  const st = TONE_STYLE[ins.tone];
+                  const Icon = st.icon;
+                  return (
+                    <div key={ins.id} className={`rounded-2xl border p-3 flex gap-2.5 ${st.box}`}>
+                      <Icon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${st.iconCls}`} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">{ins.title}</p>
+                        <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300 mt-0.5">{ins.text}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             );
           })}
@@ -220,9 +262,25 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   return (
     <div>
       {/* Título de la tarjeta visible */}
-      <p className="px-4 pt-3 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-        {SLIDES[active]}
-      </p>
+      <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
+        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
+          {SLIDES[active]}
+        </p>
+        {/* Selector del tipo de presupuesto (solo en Análisis de finanzas) */}
+        {active === 0 && (
+          <CustomSelect
+            value={budgetRule}
+            onChange={changeRule}
+            fullWidth={false}
+            size="sm"
+            title="Tipo de presupuesto"
+            options={[
+              { value: 'ninguno', label: 'Sin regla' },
+              { value: '50-30-20', label: '50/30/20' },
+            ]}
+          />
+        )}
+      </div>
 
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div

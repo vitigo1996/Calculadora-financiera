@@ -69,12 +69,15 @@ export function getCategorySpending(data: AppFinanceData, now: Date = new Date()
 }
 
 /** Gasto por categoría de lo que va del mes en curso (del día 1 a hoy). */
-export function getMonthCategorySpending(data: AppFinanceData, now: Date = new Date()): CategorySpend[] {
-  return getCategorySpendingBetween(data, new Date(now.getFullYear(), now.getMonth(), 1), now);
+export function getMonthCategorySpending(data: AppFinanceData, now: Date = new Date(), includeCards = true): CategorySpend[] {
+  return getCategorySpendingBetween(data, new Date(now.getFullYear(), now.getMonth(), 1), now, includeCards);
 }
 
-/** Gasto por categoría entre dos fechas (incluidas). */
-export function getCategorySpendingBetween(data: AppFinanceData, fromDate: Date, now: Date): CategorySpend[] {
+/**
+ * Gasto por categoría entre dos fechas (incluidas).
+ * @param includeCards false para excluir las compras con tarjeta (se analizan aparte).
+ */
+export function getCategorySpendingBetween(data: AppFinanceData, fromDate: Date, now: Date, includeCards = true): CategorySpend[] {
   const from = fromDate.getTime();
   const totals = new Map<string, number>();
   const add = (icon: string | undefined, amount: number) => {
@@ -95,7 +98,7 @@ export function getCategorySpendingBetween(data: AppFinanceData, fromDate: Date,
   }
 
   // Compras hechas con tarjeta de crédito
-  for (const card of data.creditCards || []) {
+  for (const card of includeCards ? data.creditCards || [] : []) {
     for (const p of card.purchases || []) {
       if (!inRange(parsePurchaseDate(p.date, p.id))) continue;
       add(p.icon, toBaseCurrency(p.amount, p.moneda || card.moneda, data));
