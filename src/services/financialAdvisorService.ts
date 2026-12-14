@@ -17,7 +17,7 @@ import { getCategorySpendingBetween } from './analyticsService';
 import { normalizeIconId, getIconLabel } from '../components/ui/IconPicker';
 
 export interface FinancialAnalysis {
-  periodLabel: string;     // 'Noviembre' o 'Diciembre (1 al 20)'
+  periodLabel: string;     // Solo el mes: 'Noviembre'
   ingresos: number;        // Ingresos registrados
   gastos: number;          // Gastos normales (sin compras con tarjeta)
   ahorrado: number;        // Neto llevado a ahorros e inversiones
@@ -31,7 +31,7 @@ export interface FinancialAnalysis {
   mayorGasto: { name: string; icon?: string; amount: number } | null;   // El gasto individual más grande
 }
 
-const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIA_CAMBIO = 15; // Desde este día se analiza el mes en curso
 
 /** Periodo a analizar según la fecha de hoy. */
@@ -40,7 +40,7 @@ export function getAnalysisPeriod(now: Date = new Date()): { from: Date; to: Dat
     return {
       from: new Date(now.getFullYear(), now.getMonth(), 1),
       to: now,
-      label: `${MONTHS[now.getMonth()]} (1 al ${now.getDate()})`,
+      label: MONTHS[now.getMonth()],
       partial: true,
     };
   }

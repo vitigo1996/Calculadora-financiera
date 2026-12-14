@@ -59,7 +59,7 @@ describe('getAnalysisPeriod', () => {
   });
   it('desde el día 15 analiza el mes actual hasta hoy', () => {
     const p = getAnalysisPeriod(new Date(2026, 2, 15, 9));
-    expect(p.label).toBe('Marzo (1 al 15)');
+    expect(p.label).toBe('Marzo');
     expect(p.from.getDate()).toBe(1);
   });
 });

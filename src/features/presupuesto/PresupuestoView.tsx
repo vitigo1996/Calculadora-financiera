@@ -138,12 +138,11 @@ export const PresupuestoView: React.FC = () => {
     }
   };
 
-  // Filas del presupuesto (suscripciones se muestran pero no suman al total)
-  const budgetRows: { id: BudgetSection; label: string; icon: React.ComponentType<{ className?: string }>; amount: number; counts: boolean }[] = [
-    { id: 'vivienda', label: 'Vivienda', icon: Home, amount: pres.m4_vivienda, counts: true },
-    { id: 'obligaciones', label: 'Obligaciones', icon: Layers, amount: pres.m6_obligaciones, counts: true },
-    { id: 'tarjetas', label: 'Tarjetas', icon: CreditCard, amount: pres.m5_tarjetas, counts: true },
-    { id: 'suscripciones', label: 'Suscripciones', icon: Tv, amount: summary.suscripciones.totalMonthly, counts: false },
+  // Filas del presupuesto (las suscripciones van aparte: no suman al total)
+  const budgetRows: { id: BudgetSection; label: string; icon: React.ComponentType<{ className?: string }>; amount: number }[] = [
+    { id: 'vivienda', label: 'Vivienda', icon: Home, amount: pres.m4_vivienda },
+    { id: 'obligaciones', label: 'Obligaciones', icon: Layers, amount: pres.m6_obligaciones },
+    { id: 'tarjetas', label: 'Tarjetas', icon: CreditCard, amount: pres.m5_tarjetas },
   ];
 
   return (
@@ -198,43 +197,45 @@ export const PresupuestoView: React.FC = () => {
           {/* Mitad de Mes y Fin de Mes (lo primero que se ve) */}
           <div className="grid grid-cols-2 gap-3">
             {/* Bloque 1: Mitad de Mes */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
                   Mitad de Mes
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setFortnightDetail('mitad')}
-                  className="p-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs"
-                  title="Ver detalle de gastos"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                </button>
+                <div className="text-base font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tight truncate">
+                  {formatCurrency(totalMitadDeMes)}
+                </div>
               </div>
-              <div className="text-base font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tight">
-                {formatCurrency(totalMitadDeMes)}
-              </div>
+              {/* Ver detalle: centrado verticalmente a la derecha */}
+              <button
+                type="button"
+                onClick={() => setFortnightDetail('mitad')}
+                className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs flex-shrink-0"
+                title="Ver detalle de gastos"
+              >
+                <Eye className="w-5 h-5" />
+              </button>
             </div>
 
             {/* Bloque 2: Fin de Mes */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
                   Fin de Mes
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setFortnightDetail('fin')}
-                  className="p-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs"
-                  title="Ver detalle de gastos"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                </button>
+                <div className="text-base font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tight truncate">
+                  {formatCurrency(totalFinDeMes)}
+                </div>
               </div>
-              <div className="text-base font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tight">
-                {formatCurrency(totalFinDeMes)}
-              </div>
+              {/* Ver detalle: centrado verticalmente a la derecha */}
+              <button
+                type="button"
+                onClick={() => setFortnightDetail('fin')}
+                className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs flex-shrink-0"
+                title="Ver detalle de gastos"
+              >
+                <Eye className="w-5 h-5" />
+              </button>
             </div>
           </div>
 
@@ -252,12 +253,7 @@ export const PresupuestoView: React.FC = () => {
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Icon className="w-5 h-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                      <div className="min-w-0">
-                        <span className="font-bold text-slate-900 dark:text-white block">{row.label}</span>
-                        {!row.counts && (
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400">No suma al presupuesto</span>
-                        )}
-                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white">{row.label}</span>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <span className="font-bold font-mono text-blue-700 dark:text-blue-400">
@@ -280,6 +276,26 @@ export const PresupuestoView: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {/* Suscripciones: anotación aparte, no forma parte de los gastos del presupuesto */}
+          <button
+            type="button"
+            onClick={() => setDetail('suscripciones')}
+            className="w-full px-4 py-2 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-between text-left hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Tv className="w-4 h-4 flex-shrink-0 text-slate-400" />
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Suscripciones <span className="text-[10px]">· no suma al presupuesto</span>
+              </span>
+            </span>
+            <span className="flex items-center gap-1 flex-shrink-0">
+              <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                {formatCurrency(summary.suscripciones.totalMonthly)}
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+            </span>
+          </button>
         </div>
       )}
 

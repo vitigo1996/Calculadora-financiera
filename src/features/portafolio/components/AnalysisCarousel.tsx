@@ -1,16 +1,15 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Análisis de finanzas: indicadores del mes y consejos
+//  1. Análisis de finanzas: total de gastos del periodo (se irá ampliando)
 //  2. Gastos del mes: todos los gastos registrados en billetera, por categoría (barras horizontales)
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CreditCard, Repeat, Trophy, Receipt } from 'lucide-react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { getMonthWalletSpending } from '../../../services/analyticsService';
-import { analyzeFinances } from '../../../services/financialAdvisorService';
+import { analyzeFinances, MONTHS } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
@@ -88,75 +87,20 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     <div className="h-48 flex items-center justify-center text-center text-xs text-slate-400 dark:text-slate-500 px-6">{text}</div>
   );
 
-  // ---------- Análisis de finanzas: indicadores y consejos ----------
   // ---------- Análisis de finanzas: resumen del periodo ----------
   const analysis = useMemo(
     () => analyzeFinances(data, now),
     [data, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const p = (v: number | null) => (v == null ? '—' : `${Math.round(v)}%`);
-
-  // Fila de dato puntual: ícono, título y valor
-  const fact = (Icon: React.ComponentType<{ className?: string }>, title: string, main: string, detail: string) => (
-    <div className="flex items-center gap-3 py-2.5">
-      <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-        <Icon className="w-4 h-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">{title}</p>
-        <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{main}</p>
-      </div>
-      <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 flex-shrink-0">{detail}</span>
-    </div>
-  );
-
+  // Se construye poco a poco: por ahora solo el total de gastos del periodo
   const slideFinanzas = (
     <>
-      {/* Periodo analizado: mes anterior hasta el día 14; mes actual desde el 15 */}
       <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
-        Periodo: <span className="font-bold text-slate-700 dark:text-slate-200">{analysis.periodLabel}</span>
+        Mes: <span className="font-bold text-slate-700 dark:text-slate-200">{analysis.periodLabel}</span>
       </p>
-
-      {/* Distribución de los ingresos en porcentaje */}
-      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-3 space-y-2.5">
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Ingresos</span>
-          <span className="text-sm font-extrabold font-mono text-emerald-600 dark:text-emerald-400">{money(analysis.ingresos)}</span>
-        </div>
-        {analysis.ingresos > 0 ? (
-          <>
-            {/* Barra: gastos | ahorros e inversiones | sin usar */}
-            <div className="h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-700">
-              <div className="bg-rose-500" style={{ width: `${Math.min(100, analysis.pctGastos || 0)}%` }} />
-              <div className="bg-blue-500" style={{ width: `${Math.min(100, analysis.pctAhorro || 0)}%` }} />
-              <div className="bg-emerald-500" style={{ width: `${analysis.pctLibre || 0}%` }} />
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              {[
-                { label: 'Gastos', value: analysis.pctGastos, dot: 'bg-rose-500' },
-                { label: 'Ahorros e inv.', value: analysis.pctAhorro, dot: 'bg-blue-500' },
-                { label: 'Disponible', value: analysis.pctLibre, dot: 'bg-emerald-500' },
-              ].map(x => (
-                <div key={x.label}>
-                  <p className="text-base font-extrabold text-slate-900 dark:text-white">{p(x.value)}</p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1">
-                    <span className={`w-2 h-2 rounded-full ${x.dot}`} />{x.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Registra tus ingresos para ver en qué porcentaje se reparten.</p>
-        )}
-      </div>
-
-      {/* Datos puntuales del periodo */}
-      <div className="divide-y divide-slate-200 dark:divide-slate-800">
-        {analysis.topCategoria && fact(Trophy, 'Donde más gastaste', analysis.topCategoria.label, money(analysis.topCategoria.total))}
-        {analysis.frecuente && fact(Repeat, 'Donde más veces gastaste', analysis.frecuente.label, `${analysis.frecuente.count} ${analysis.frecuente.count === 1 ? 'vez' : 'veces'}`)}
-        {analysis.mayorGasto && fact(Receipt, 'Tu gasto más grande', analysis.mayorGasto.name, money(analysis.mayorGasto.amount))}
-        {fact(CreditCard, 'Compras con tarjetas', analysis.tarjetas > 0 ? 'Total del periodo' : 'Sin compras', money(analysis.tarjetas))}
+      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-3 flex items-baseline justify-between">
+        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Total de gastos</span>
+        <span className="text-sm font-extrabold font-mono text-rose-600 dark:text-rose-400">{money(analysis.gastos)}</span>
       </div>
     </>
   );
@@ -164,6 +108,9 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   // ---------- Gastos por categoría (lista de barras horizontales) ----------
   const slideCategorias = (
     <>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
+        Mes: <span className="font-bold text-slate-700 dark:text-slate-200">{MONTHS[now.getMonth()]}</span>
+      </p>
       {bars.length === 0 ? (
         empty('Aún no hay gastos este mes.')
       ) : (
