@@ -251,16 +251,16 @@ export const PresupuestoView: React.FC = () => {
                     className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 active:bg-slate-100 dark:active:bg-slate-800 transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`w-5 h-5 flex-shrink-0 ${row.counts ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} />
+                      <Icon className="w-5 h-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
                       <div className="min-w-0">
                         <span className="font-bold text-slate-900 dark:text-white block">{row.label}</span>
                         {!row.counts && (
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500">No suma al presupuesto</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">No suma al presupuesto</span>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <span className={`font-bold font-mono ${row.counts ? 'text-blue-700 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                      <span className="font-bold font-mono text-blue-700 dark:text-blue-400">
                         {formatCurrency(row.amount)}
                       </span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
