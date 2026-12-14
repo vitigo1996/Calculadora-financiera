@@ -87,6 +87,56 @@ export const AppContent: React.FC = () => {
     };
   }, []);
 
+  // ----- Deslizar a los lados para cambiar de pestaña -----
+  const TAB_ORDER: TabType[] = ['billetera', 'presupuesto', 'portafolio', 'ajustes'];
+  const touchStart = React.useRef<{ x: number; y: number; blocked: boolean } | null>(null);
+
+  // No cambia de pestaña si el gesto empieza en algo que ya se desliza horizontalmente
+  // (carrusel de Análisis, listas horizontales), en un campo de texto o con un modal abierto.
+  const isSwipeBlocked = (target: EventTarget | null): boolean => {
+    if (document.querySelector('.modal-backdrop-scroll, .fixed.inset-0')) return true;
+    let el = target as HTMLElement | null;
+    while (el && el !== document.body) {
+      if (el.dataset?.noSwipe !== undefined) return true;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+      const ox = getComputedStyle(el).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) return true;
+      el = el.parentElement;
+    }
+    return false;
+  };
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY, blocked: isSwipeBlocked(e.target) };
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || start.blocked) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    // Gesto claramente horizontal y largo
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const idx = TAB_ORDER.indexOf(activeTab);
+    const next = dx < 0 ? idx + 1 : idx - 1;
+    if (next < 0 || next >= TAB_ORDER.length) return;
+    setSwipeDir(dx < 0 ? 'left' : 'right');
+    setActiveTab(TAB_ORDER[next]);
+    window.scrollTo({ top: 0 });
+  };
+
+  // Dirección de la última transición (para la animación de entrada)
+  const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
+  const changeTab = (tab: TabType) => {
+    const from = TAB_ORDER.indexOf(activeTab);
+    const to = TAB_ORDER.indexOf(tab);
+    setSwipeDir(to > from ? 'left' : to < from ? 'right' : null);
+    setActiveTab(tab);
+  };
+
   const renderActiveView = () => {
     switch (activeTab) {
       case 'billetera':
@@ -112,11 +162,18 @@ export const AppContent: React.FC = () => {
             Exporta un respaldo desde Ajustes para no perder información.
           </div>
         )}
-        <main className="flex-1 w-full px-3.5 pt-3 pb-24 overflow-x-clip">
-          {renderActiveView()}
+        <main
+          className="flex-1 w-full px-3.5 pt-3 pb-24 overflow-x-clip"
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        >
+          {/* La clave fuerza la animación al cambiar de pestaña */}
+          <div key={activeTab} className={swipeDir === 'left' ? 'animate-slideFromRight' : swipeDir === 'right' ? 'animate-slideFromLeft' : ''}>
+            {renderActiveView()}
+          </div>
         </main>
 
-        <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+        <BottomNav activeTab={activeTab} setActiveTab={changeTab} />
       </div>
     </div>
   );

@@ -84,3 +84,15 @@ html.input-focused .modal-card-scroll {
   margin-bottom: 2rem !important;
   transition: margin-bottom 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Transición al cambiar de pestaña deslizando */
+@keyframes slideFromRight {
+  from { opacity: 0.4; transform: translateX(24%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideFromLeft {
+  from { opacity: 0.4; transform: translateX(-24%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.animate-slideFromRight { animation: slideFromRight 0.22s ease-out; }
+.animate-slideFromLeft { animation: slideFromLeft 0.22s ease-out; }
