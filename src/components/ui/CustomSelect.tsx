@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, X } from 'lucide-react';
 
 export interface CustomSelectOption {
   value: string | number;
@@ -21,6 +21,7 @@ export interface CustomSelectProps {
   align?: 'left' | 'right';
   fullWidth?: boolean;
   size?: 'sm' | 'md';
+  title?: string; // Título de la ventana de selección (por defecto, el placeholder)
 }
 
 export const CustomSelect: React.FC<CustomSelectProps> = ({
@@ -34,117 +35,34 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   dropdownClassName = '',
   align = 'left',
   fullWidth = true,
-  size = 'md'
+  size = 'md',
+  title
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+  const listRef = useRef<HTMLDivElement>(null);
 
-  // Recalcular posición del desplegable evitando que se corte
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
+  // Las opciones se muestran en una ventana centrada sobre la pantalla.
+  // 'align' se conserva por compatibilidad; ya no afecta la posición.
+  void align;
 
-    // Si el botón se sale de la pantalla, cerramos el menú
-    if (rect.bottom < -50 || rect.top > window.innerHeight + 50) {
-      setIsOpen(false);
-      return;
-    }
-
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    // Si no hay espacio suficiente hacia abajo (menos de 220px) y hay más espacio arriba, abrir hacia arriba
-    const openUpwards = spaceBelow < 220 && spaceAbove > spaceBelow;
-
-    const style: React.CSSProperties = {
-      position: 'fixed',
-      zIndex: 99999,
-    };
-
-    if (openUpwards) {
-      style.bottom = `${window.innerHeight - rect.top + 6}px`;
-      style.maxHeight = `${Math.min(260, Math.max(120, spaceAbove - 16))}px`;
-    } else {
-      style.top = `${rect.bottom + 6}px`;
-      style.maxHeight = `${Math.min(260, Math.max(120, spaceBelow - 16))}px`;
-    }
-
-    if (fullWidth) {
-      style.left = `${Math.max(8, rect.left)}px`;
-      style.width = `${rect.width}px`;
-      style.maxWidth = `calc(100vw - 16px)`;
-    } else {
-      if (align === 'right') {
-        const rightOffset = window.innerWidth - rect.right;
-        style.right = `${Math.max(8, rightOffset)}px`;
-        style.minWidth = `${rect.width}px`;
-        style.maxWidth = `calc(100vw - 16px)`;
-      } else {
-        style.left = `${Math.max(8, rect.left)}px`;
-        style.minWidth = `${rect.width}px`;
-        style.maxWidth = `calc(100vw - 16px)`;
-      }
-    }
-
-    setMenuStyle(style);
-  }, [align, fullWidth]);
-
-  // Actualizar posición al abrir
-  useLayoutEffect(() => {
-    if (isOpen) {
-      updatePosition();
-    }
-  }, [isOpen, updatePosition]);
-
-  // Manejar scroll y resize para mantener el menú alineado
+  // Cerrar con Escape y bloquear el desplazamiento del fondo mientras está abierta
   useEffect(() => {
     if (!isOpen) return;
-
-    const handleScrollOrResize = () => {
-      updatePosition();
-    };
-
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    window.addEventListener('resize', handleScrollOrResize);
-
-    return () => {
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('resize', handleScrollOrResize);
-    };
-  }, [isOpen, updatePosition]);
-
-  // Cerrar al hacer clic fuera o presionar Escape
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node;
-      if (
-        buttonRef.current &&
-        !buttonRef.current.contains(target) &&
-        dropdownRef.current &&
-        !dropdownRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
+      if (event.key === 'Escape') setIsOpen(false);
     };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
-
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    // Lleva a la vista la opción seleccionada
+    requestAnimationFrame(() => {
+      listRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: 'center' });
+    });
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
     };
   }, [isOpen]);
 
@@ -212,11 +130,29 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
       {isOpen &&
         createPortal(
+          // Fondo oscuro: tocar fuera de la ventana la cierra
           <div
-            ref={dropdownRef}
-            style={menuStyle}
-            className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden p-1.5 space-y-1 animate-scaleUp overflow-y-auto overscroll-contain scrollbar-thin ${dropdownClassName}`}
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-6 animate-fadeIn"
+            onClick={() => setIsOpen(false)}
           >
+            {/* Ventana central con la lista de opciones */}
+            <div
+              className={`w-full max-w-sm max-h-[70vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden animate-scaleUp ${dropdownClassName}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Encabezado con título y botón de cerrar */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{title || 'Selecciona una opción'}</span>
+                <button
+                  type="button"
+                  aria-label="Cerrar"
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div ref={listRef} className="p-2 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin">
             {groupedOptions.map((g, gIdx) => (
               <div
                 key={gIdx}
@@ -244,11 +180,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                     <button
                       key={opt.value}
                       type="button"
+                      data-selected={isSelected}
                       onClick={() => {
                         onChange(opt.value);
                         setIsOpen(false);
                       }}
-                      className={`w-full px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-colors text-left ${
+                      className={`w-full px-3 py-3 rounded-xl text-sm flex items-center justify-between transition-colors text-left ${
                         isSelected
                           ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-medium'
@@ -268,6 +205,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 })}
               </div>
             ))}
+              </div>
+            </div>
           </div>,
           document.body
         )}
