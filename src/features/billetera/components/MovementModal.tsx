@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   X,
   ArrowUpRight,
@@ -11,7 +11,8 @@ import { AppFinanceData, DeudaItem } from '../../../models/finance';
 import { AmountCalculatorInput } from '../../../components/ui/AmountCalculatorInput';
 import { CustomSelect } from '../../../components/ui/CustomSelect';
 import { formatCurrency, calculateCardPurchasesTotal } from '../../../services/financeCalculations';
-import { predictCategory } from '../../../services/categoryPredictor';
+import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
+import { IconPickerModal, IconPickerTrigger } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
 
 interface MovementModalProps {
@@ -56,7 +57,25 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   const [movementType, setMovementType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [movementName, setMovementName] = useState('');
   const [movementAmount, setMovementAmount] = useState('');
-  const [movementIcon, setMovementIcon] = useState('compras');
+  const [movementIcon, setMovementIcon] = useState('otros');
+  const [iconLocked, setIconLocked] = useState(false); // true si el usuario eligió la categoría a mano
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+
+  // Historial de conceptos → categorías para que el detector aprenda de tus registros
+  const categoryHistory = useMemo<CategoryHistoryItem[]>(() => [
+    ...(data.expenseMovements || []).map(m => ({ name: m.name, icon: m.icon })),
+    ...(data.creditCards || []).flatMap(c => (c.purchases || []).map(p => ({ name: p.concept, icon: p.icon })))
+  ], [data.expenseMovements, data.creditCards]);
+
+  // Categoría por defecto según el tipo de registro
+  const fallbackIcon = (kind: 'expense' | 'income' | 'transfer') =>
+    kind === 'income' ? 'pago' : kind === 'transfer' ? 'transferencia' : 'otros';
+
+  // Recalcula la categoría automática (no toca una elegida a mano)
+  const autoIcon = (name: string, kind: 'expense' | 'income' | 'transfer') => {
+    if (iconLocked) return;
+    setMovementIcon(predictCategory(name, { kind, history: categoryHistory }) || fallbackIcon(kind));
+  };
   const [movementSourceId, setMovementSourceId] = useState(
     data.billeteraItems[0] ? `billetera:${data.billeteraItems[0].id}` : ''
   );
@@ -208,8 +227,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             onClick={() => {
               setMovementType('expense');
               if (movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
-              const pred = predictCategory(movementName);
-              setMovementIcon(pred || 'compras');
+              autoIcon(movementName, 'expense');
             }}
             className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
               movementType === 'expense'
@@ -226,8 +244,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             onClick={() => {
               setMovementType('income');
               if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-              const pred = predictCategory(movementName);
-              setMovementIcon(pred || 'pago');
+              autoIcon(movementName, 'income');
             }}
             className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
               movementType === 'income'
@@ -244,8 +261,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             onClick={() => {
               setMovementType('transfer');
               if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-              const pred = predictCategory(movementName);
-              setMovementIcon(pred || 'transferencia');
+              autoIcon(movementName, 'transfer');
             }}
             className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
               movementType === 'transfer'
@@ -269,18 +285,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
               onChange={e => {
                 const val = e.target.value;
                 setMovementName(val);
-                const pred = predictCategory(val);
-                if (pred) {
-                  setMovementIcon(pred);
-                } else {
-                  setMovementIcon(
-                    movementType === 'income'
-                      ? 'pago'
-                      : movementType === 'transfer'
-                      ? 'transferencia'
-                      : 'compras'
-                  );
-                }
+                autoIcon(val, movementType);
               }}
               placeholder={
                 movementType === 'expense'
@@ -290,6 +295,15 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   : 'Ej. Retiro de cajero, Transferencia a bolsillo'
               }
               className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          {/* Categoría: se detecta sola al escribir el concepto; tocar para cambiarla */}
+          <div>
+            <IconPickerTrigger
+              label={iconLocked ? 'Categoría' : 'Categoría (detectada automáticamente)'}
+              selectedIconId={movementIcon}
+              onClick={() => setIconPickerOpen(true)}
             />
           </div>
 
@@ -534,6 +548,13 @@ export const MovementModal: React.FC<MovementModalProps> = ({
           </div>
         </form>
       </div>
+      {/* Selector manual de categoría */}
+      <IconPickerModal
+        isOpen={iconPickerOpen}
+        onClose={() => setIconPickerOpen(false)}
+        selectedIconId={movementIcon}
+        onSelectIcon={id => { setMovementIcon(id); setIconLocked(true); }}
+      />
     </div>
   );
 };
