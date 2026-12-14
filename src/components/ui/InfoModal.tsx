@@ -90,7 +90,7 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Te muestra cómo se comportan tus finanzas en el mes, con base en lo que guardas en Registro. Puedes cambiar entre el mes actual y el anterior.',
     puntos: [
-      'Finanzas: un resumen corto de tus gastos, ahorro, deudas y un consejo.',
+      'Finanzas: tus ingresos, gastos y ahorro del mes, con un diagnóstico y recomendaciones.',
       'Gastos del mes: las categorías en las que más gastas.',
       'Portafolio: cómo se reparten tus ahorros e inversiones.',
     ],

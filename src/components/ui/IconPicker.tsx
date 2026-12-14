@@ -92,7 +92,7 @@ export const ICON_CATEGORIES: IconCategory[] = [
       { id: 'accesorios', label: 'Accesorios', icon: Gem },
       { id: 'regalos', label: 'Regalos', icon: Gift },
       { id: 'online', label: 'Compras online', icon: Package },
-      { id: 'compras', label: 'Compras varias', icon: ShoppingBag },
+      { id: 'compras', label: 'Compras', icon: ShoppingBag },
     ]
   },
   {
@@ -102,7 +102,7 @@ export const ICON_CATEGORIES: IconCategory[] = [
       { id: 'cine', label: 'Cine', icon: Clapperboard },
       { id: 'eventos', label: 'Eventos y conciertos', icon: PartyPopper },
       { id: 'salidas', label: 'Salidas y rumba', icon: Sparkles },
-      { id: 'juegos', label: 'Juegos y apuestas', icon: Gamepad2 },
+      { id: 'juegos', label: 'Juegos', icon: Gamepad2 },
       { id: 'hobbies', label: 'Hobbies', icon: Camera },
     ]
   },

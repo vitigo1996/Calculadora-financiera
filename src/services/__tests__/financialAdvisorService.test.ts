@@ -1,6 +1,6 @@
 // Pruebas del asesor financiero (sección Análisis → Finanzas)
 import { describe, it, expect } from 'vitest';
-import { analyzeFinances, getAnalysisPeriod } from '../financialAdvisorService';
+import { analyzeFinances, buildInsights, getAnalysisPeriod } from '../financialAdvisorService';
 import { getMonthCategorySpending } from '../analyticsService';
 import { initialFinanceData } from '../defaultData';
 import { AppFinanceData } from '../../models/finance';
@@ -70,14 +70,16 @@ describe('getAnalysisPeriod', () => {
 describe('analyzeFinances', () => {
   const day20 = new Date(2026, 2, 20, 12); // mes actual (1 al 20)
   const data = make({
-    people: [{ id: 'p1', name: 'Yo', monthlyIncome: 2000, healthPensionRate: 0.08, enabled: true }],
+    people: [{ id: 'p1', name: 'Yo', monthlyIncome: 99999, healthPensionRate: 0.08, enabled: true }],
     billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }, { id: 'b2', nombre: 'Nequi', moneda: 'COP', saldo: 0 }],
+    deudaItems: [{ id: 'd1', nombre: 'Juan', monto: 500, moneda: 'COP', tipo: 'por_pagar' }],
     creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
       purchases: [{ id: 'p1', concept: 'TV', amount: 300, installments: 6, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
     expenseMovements: [
-      mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
+      mov({ type: 'income', amount: 2000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
+      mov({ type: 'income', amount: 777, icon: 'pago', sourceAccountId: 'pf', sourceKind: 'portfolio', date: new Date(2026, 2, 1).toISOString() }), // no entra a billetera
       mov({ type: 'expense', name: 'Arriendo', amount: 400, icon: 'arriendo', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
-      mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'deuda', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+      mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'deuda', destinationId: 'd1', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
       mov({ type: 'expense', amount: 250, icon: 'otros', destinationType: 'card', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
       mov({ type: 'transfer', amount: 200, sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'portfolio', date: new Date(2026, 2, 4).toISOString() }),
       mov({ type: 'transfer', amount: 70, sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'billetera', date: new Date(2026, 2, 4).toISOString() }),
@@ -85,15 +87,17 @@ describe('analyzeFinances', () => {
     ],
   } as unknown as Partial<AppFinanceData>);
 
-  it('mes actual: gastos con tarjeta y deudas, sin pagos a tarjeta ni transferencias entre billeteras', () => {
+  it('mes actual: ingresos a billeteras; gastos con tarjeta y deudas, sin pagos a tarjeta', () => {
     const a = analyzeFinances(data, day20, 'actual');
+    expect(a.ingresos).toBe(2000);        // no usa el sueldo ni ingresos al portafolio
     expect(a.gastos).toBe(800);           // 400 + 100 deuda + 300 tarjeta (valor total)
+    expect(a.necesidades).toBe(500);      // arriendo + abono a deuda
+    expect(a.gustos).toBe(300);
     expect(a.pagosDeudas).toBe(100);
+    expect(a.deudaPendiente).toBe(500);
     expect(a.ahorrado).toBe(200);         // sin la transferencia entre billeteras
-    expect(a.pctSueldoGastado).toBe(40);
     expect(a.promedioDiario).toBe(40);    // 800 / 20 días
     expect(a.proyeccion).toBe(40 * 31);
-    expect(a.categorias[0]).toMatchObject({ id: 'arriendo', total: 400 });
     expect(a.mayorGasto).toMatchObject({ name: 'Arriendo', amount: 400 });
   });
 
@@ -103,5 +107,13 @@ describe('analyzeFinances', () => {
     expect(a.gastos).toBe(280);
     expect(a.promedioDiario).toBe(10);    // 280 / 28 días
     expect(a.proyeccion).toBeNull();
+  });
+
+  it('el diagnóstico se basa en los ingresos registrados', () => {
+    const ins = buildInsights(analyzeFinances(data, day20, 'actual'), v => String(Math.round(v)));
+    const by = (k: string) => ins.find(i => i.key === k)!;
+    expect(by('gastos').value).toBe('40%');           // 800 / 2000
+    expect(by('ahorro').text).toContain('10%');       // 200 / 2000
+    expect(by('deudas').text).toContain('5 meses');   // 500 / 100
   });
 });

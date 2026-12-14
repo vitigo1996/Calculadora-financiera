@@ -1,6 +1,6 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Análisis de finanzas: resumen corto de gastos, ahorro, deudas y un consejo
+//  1. Análisis de finanzas: ingresos, gastos y ahorro del mes, con un diagnóstico y recomendaciones
 //  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 //  3. Proporción del portafolio (torta isométrica)
@@ -9,9 +9,9 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
-import { analyzeFinances, AnalysisMonth, getAnalysisPeriod } from '../../../services/financialAdvisorService';
+import { analyzeFinances, buildInsights, AnalysisMonth, Insight, getAnalysisPeriod } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
-import { Wallet, PiggyBank, Landmark, Receipt, Lightbulb } from 'lucide-react';
+import { Wallet, PiggyBank, Landmark, Gauge, LayoutGrid, Coins, AlertTriangle } from 'lucide-react';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
@@ -96,7 +96,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   // ---------- Selector de mes (actual / anterior), compartido por Finanzas y Gastos del mes ----------
   const monthSwitch = (
     <div className="-mt-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700/60">
-      {(['actual', 'anterior'] as AnalysisMonth[]).map(m => (
+      {(['anterior', 'actual'] as AnalysisMonth[]).map(m => (
         <button
           key={m}
           type="button"
@@ -114,83 +114,56 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     </div>
   );
 
-  // ---------- Análisis de finanzas: resumen corto del mes ----------
+  // ---------- Análisis de finanzas: resumen y diagnóstico del mes ----------
   const a = analysis;
-  const pct = (v: number) => `${Math.round(v)}%`;
-  const topCats = a.categorias.slice(0, 3);
-
-  // Consejo según el ritmo de gasto frente al sueldo
-  let consejo: string;
-  if (a.gastos <= 0) {
-    consejo = 'Aún no hay gastos registrados en este mes.';
-  } else if (a.partial && a.proyeccion != null) {
-    consejo = `Gastas en promedio ${money(a.promedioDiario)} al día. A este ritmo cerrarás el mes en ${money(a.proyeccion)}`;
-    if (a.sueldo > 0) {
-      const pp = (a.proyeccion / a.sueldo) * 100;
-      consejo += pp > 100
-        ? `, más que tu sueldo (${pct(pp)}). Conviene bajar el ritmo.`
-        : pp > 80
-          ? ` (${pct(pp)} de tu sueldo). Vas justo: cuida los gastos que no sean necesarios.`
-          : ` (${pct(pp)} de tu sueldo). Vas bien.`;
-    } else {
-      consejo += '.';
-    }
-  } else {
-    consejo = `Gastaste en promedio ${money(a.promedioDiario)} al día`;
-    consejo += a.pctSueldoGastado != null ? `, el ${pct(a.pctSueldoGastado)} de tu sueldo.` : '.';
-  }
-
-  // Fila de dato: ícono, título, detalle corto y valor
-  const row = (Icon: React.ComponentType<{ className?: string }>, title: string, detail: string | null, value: string) => (
-    <div className="flex items-center gap-3 py-2.5">
-      <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-        <Icon className="w-4 h-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold text-slate-800 dark:text-white">{title}</p>
-        {detail && <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{detail}</p>}
-      </div>
-      <span className="text-sm font-mono font-bold text-slate-800 dark:text-slate-100 flex-shrink-0">{value}</span>
-    </div>
-  );
+  const insights = buildInsights(a, money);
+  const ICONS: Record<Insight['key'], React.ComponentType<{ className?: string }>> = {
+    gastos: Wallet, estructura: LayoutGrid, ritmo: Gauge, ahorro: PiggyBank, deudas: Landmark, hormiga: Coins, mayor: AlertTriangle,
+  };
+  const TONE: Record<Insight['tone'], { icon: string; value: string }> = {
+    good: { icon: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400', value: 'text-emerald-600 dark:text-emerald-400' },
+    warn: { icon: 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400', value: 'text-amber-600 dark:text-amber-400' },
+    bad: { icon: 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400', value: 'text-rose-600 dark:text-rose-400' },
+    info: { icon: 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400', value: 'text-slate-800 dark:text-slate-100' },
+  };
 
   const slideFinanzas = (
     <>
       {monthSwitch}
 
-      {/* Gastos: cuánto y en qué */}
-      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-3 space-y-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-            <Wallet className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Gastos
-          </span>
-          <span className="text-base font-extrabold font-mono text-slate-900 dark:text-white">{money(a.gastos)}</span>
-        </div>
-        {a.pctSueldoGastado != null && (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">{pct(a.pctSueldoGastado)} de tu sueldo</p>
-        )}
-        {topCats.length > 0 && (
-          <div className="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700/60">
-            {topCats.map(c => (
-              <div key={c.id} className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="text-slate-600 dark:text-slate-300 truncate">{c.label}</span>
-                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 flex-shrink-0">{money(c.total)}</span>
-              </div>
-            ))}
+      {/* Resumen del mes: lo que entró, lo que se gastó y lo que se ahorró */}
+      <div className="grid grid-cols-3 gap-2 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 py-2.5 px-1">
+        {[
+          { label: 'Ingresos', value: a.ingresos },
+          { label: 'Gastos', value: a.gastos },
+          { label: 'Ahorro', value: a.ahorrado },
+        ].map(x => (
+          <div key={x.label} className="min-w-0">
+            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{x.label}</p>
+            <p className="text-[13px] font-extrabold font-mono tracking-tighter text-slate-900 dark:text-white truncate">{money(x.value)}</p>
           </div>
-        )}
+        ))}
       </div>
 
+      {/* Diagnóstico: cada punto con su dato y una recomendación corta */}
       <div className="divide-y divide-slate-200 dark:divide-slate-800">
-        {row(PiggyBank, 'Ahorro e inversión', 'Llevado al portafolio', money(a.ahorrado))}
-        {row(Landmark, 'Pagos a deudas', 'Abonos a deudas y obligaciones', money(a.pagosDeudas))}
-        {a.mayorGasto && row(Receipt, 'Gasto más grande', a.mayorGasto.name, money(a.mayorGasto.amount))}
-      </div>
-
-      {/* Consejo corto según el promedio de gasto */}
-      <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 p-3 flex gap-2.5">
-        <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
-        <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">{consejo}</p>
+        {insights.map(it => {
+          const Icon = ICONS[it.key];
+          return (
+            <div key={it.key} className="flex gap-3 py-2.5">
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${TONE[it.tone].icon}`}>
+                <Icon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-800 dark:text-white">{it.title}</p>
+                  <span className={`text-xs font-mono font-bold flex-shrink-0 ${TONE[it.tone].value}`}>{it.value}</span>
+                </div>
+                <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300 mt-0.5">{it.text}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </>
   );
