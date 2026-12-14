@@ -26,6 +26,8 @@ export interface FinancialAnalysis {
   pctGastos: number | null;
   pctAhorro: number | null;
   pctLibre: number | null;
+  sueldo: number;              // Sueldo bruto del usuario principal (Ajustes)
+  pctSueldoGastado: number | null; // Gastos del periodo sobre el sueldo (null sin sueldo)
   topCategoria: { id: string; label: string; total: number } | null;    // Donde más se gastó
   frecuente: { id: string; label: string; count: number } | null;       // Donde más veces se gastó
   mayorGasto: { name: string; icon?: string; amount: number } | null;   // El gasto individual más grande
@@ -113,6 +115,11 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date()): F
   const pctAhorro = ingresos > 0 ? (Math.max(0, neto) / ingresos) * 100 : null;
   const pctLibre = ingresos > 0 ? Math.max(0, 100 - (pctGastos || 0) - (pctAhorro || 0)) : null;
 
+  // Gastos del periodo comparados con el sueldo bruto del usuario principal
+  const p1 = (data.people || [])[0];
+  const sueldo = p1 ? toBaseCurrency(p1.monthlyIncome || 0, p1.moneda || 'COP', data) : 0;
+  const pctSueldoGastado = sueldo > 0 ? (salidas / sueldo) * 100 : null;
+
   const top = categorias[0];
   const frec = [...conteo.entries()].sort((a, b) => b[1] - a[1])[0];
 
@@ -123,6 +130,7 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date()): F
     ahorrado: neto,
     tarjetas,
     pctGastos, pctAhorro, pctLibre,
+    sueldo, pctSueldoGastado,
     topCategoria: top ? { id: top.id, label: top.label, total: top.total } : null,
     frecuente: frec ? { id: frec[0], label: getIconLabel(frec[0]), count: frec[1] } : null,
     mayorGasto,

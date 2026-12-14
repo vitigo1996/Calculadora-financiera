@@ -98,9 +98,24 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
       <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
         Mes: <span className="font-bold text-slate-700 dark:text-slate-200">{analysis.periodLabel}</span>
       </p>
-      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-3 flex items-baseline justify-between">
-        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Total de gastos</span>
-        <span className="text-sm font-extrabold font-mono text-rose-600 dark:text-rose-400">{money(analysis.gastos)}</span>
+      {/* Total de gastos: porcentaje del sueldo bruto configurado que se ha gastado */}
+      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-3 space-y-2">
+        <div className="flex items-baseline justify-between">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Total de gastos</span>
+          {analysis.pctSueldoGastado != null && (
+            <span className="text-base font-extrabold text-rose-600 dark:text-rose-400">{Math.round(analysis.pctSueldoGastado)}%</span>
+          )}
+        </div>
+        {analysis.pctSueldoGastado != null ? (
+          <>
+            <div className="h-3 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700">
+              <div className="h-full rounded-full bg-rose-500" style={{ width: `${Math.min(100, analysis.pctSueldoGastado)}%` }} />
+            </div>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400">del sueldo gastado</p>
+          </>
+        ) : (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Configura tu sueldo en Ajustes para ver qué porcentaje has gastado.</p>
+        )}
       </div>
     </>
   );
@@ -108,9 +123,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   // ---------- Gastos por categoría (lista de barras horizontales) ----------
   const slideCategorias = (
     <>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
-        Mes: <span className="font-bold text-slate-700 dark:text-slate-200">{MONTHS[now.getMonth()]}</span>
-      </p>
+      <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 -mt-1">{MONTHS[now.getMonth()]}</p>
       {bars.length === 0 ? (
         empty('Aún no hay gastos este mes.')
       ) : (
@@ -124,12 +137,8 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
               <div className="flex-1 min-w-0">
                 {/* Nombre y valor */}
                 <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="font-bold text-slate-800 dark:text-white truncate">
-                    {c.label} <span className="text-[10px] font-semibold text-slate-400">· {c.count} {c.count === 1 ? 'registro' : 'registros'}</span>
-                  </span>
-                  <span className="font-mono font-bold text-slate-700 dark:text-slate-200 flex-shrink-0">
-                    {money(c.total)} <span className="text-[10px] font-sans font-semibold text-slate-400">{c.percentage.toFixed(0)}%</span>
-                  </span>
+                  <span className="font-bold text-slate-800 dark:text-white truncate">{c.label}</span>
+                  <span className="font-mono font-bold text-slate-700 dark:text-slate-200 flex-shrink-0">{money(c.total)}</span>
                 </div>
                 {/* Barra proporcional a la categoría con más gasto */}
                 <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">

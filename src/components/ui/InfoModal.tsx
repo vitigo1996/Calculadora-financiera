@@ -89,9 +89,9 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Cómo se mueve tu dinero según lo que registras. Desliza a los lados para cambiar de gráfica.',
     puntos: [
-      'Finanzas: total de gastos registrados en billetera durante el mes analizado.',
+      'Finanzas: porcentaje de tu sueldo bruto (configurado en Ajustes) que gastaste en el mes analizado.',
       'Hasta el día 14 muestra el mes anterior; desde el 15, el mes actual.',
-      'Gastos del mes: todos los gastos registrados en billetera este mes (incluidos los pagos a tarjetas), agrupados por categoría con su número de registros, de mayor a menor valor.',
+      'Gastos del mes: todos los gastos registrados en billetera este mes (incluidos los pagos a tarjetas), agrupados por categoría, de mayor a menor valor.',
       'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
     ],
     consejo: 'Las compras con tarjeta se muestran aparte para que una compra a cuotas no infle tus gastos.',

@@ -50,6 +50,18 @@ describe('getMonthWalletSpending', () => {
   });
 });
 
+describe('analyzeFinances: gastos sobre el sueldo', () => {
+  it('calcula el porcentaje del sueldo bruto del usuario principal gastado', () => {
+    const data = make({
+      people: [{ id: 'p1', name: 'Yo', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
+      expenseMovements: [mov({ type: 'expense', amount: 250, icon: 'mercado', date: new Date(2026, 1, 5).toISOString() })],
+    } as Partial<AppFinanceData>);
+    const r = analyzeFinances(data, now);
+    expect(r.sueldo).toBe(1000);
+    expect(r.pctSueldoGastado).toBe(25);
+  });
+});
+
 describe('getAnalysisPeriod', () => {
   it('hasta el día 14 analiza el mes anterior completo', () => {
     const p = getAnalysisPeriod(new Date(2026, 2, 10));
