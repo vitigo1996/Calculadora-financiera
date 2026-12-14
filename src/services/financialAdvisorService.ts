@@ -1,36 +1,43 @@
 // =============================================================
-// Análisis de finanzas: resume SOLO los movimientos registrados
-// para mostrar cómo se está moviendo el dinero. No da consejos
-// ni proyecta; no usa el ingreso configurado en Ajustes.
+// Análisis de finanzas: resume los movimientos registrados del periodo.
 //
 // Periodo analizado:
 //  - Del día 1 al 14: el mes anterior completo.
 //  - Desde el día 15: el mes actual, del día 1 a hoy.
 //
-// Las compras con tarjeta se muestran aparte: una compra a cuotas
-// es un registro grande que distorsionaría los gastos normales.
+// Qué se cuenta:
+//  - Gastos: todos los gastos de Registro (billeteras y portafolio),
+//    incluidos los pagos a deudas, MÁS las compras con tarjeta de crédito.
+//    Los pagos a tarjetas NO se cuentan (la compra ya está contada).
+//  - Ahorro e inversión: transferencias de billeteras al portafolio,
+//    menos lo retirado del portafolio. Las transferencias entre
+//    billeteras no se cuentan.
+//  - Ingresos: el dinero que entra (ingresos registrados).
+//  - Sueldo: el sueldo bruto del usuario principal configurado en Ajustes.
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
 import { toBaseCurrency, parsePurchaseDate } from './financeCalculations';
 import { getCategorySpendingBetween } from './analyticsService';
-import { normalizeIconId, getIconLabel } from '../components/ui/IconPicker';
 
 export interface FinancialAnalysis {
-  periodLabel: string;     // Solo el mes: 'Noviembre'
-  ingresos: number;        // Ingresos registrados
-  gastos: number;          // Gastos normales (sin compras con tarjeta)
-  ahorrado: number;        // Neto llevado a ahorros e inversiones
-  tarjetas: number;        // Total comprado con tarjetas
-  // Porcentajes sobre los ingresos (null si no hay ingresos)
-  pctGastos: number | null;
-  pctAhorro: number | null;
-  pctLibre: number | null;
-  sueldo: number;              // Sueldo bruto del usuario principal (Ajustes)
-  pctSueldoGastado: number | null; // Gastos del periodo sobre el sueldo (null sin sueldo)
-  topCategoria: { id: string; label: string; total: number } | null;    // Donde más se gastó
-  frecuente: { id: string; label: string; count: number } | null;       // Donde más veces se gastó
-  mayorGasto: { name: string; icon?: string; amount: number } | null;   // El gasto individual más grande
+  periodLabel: string;             // Solo el mes: 'Noviembre'
+  partial: boolean;                // true si el mes analizado aún no termina
+  ingresos: number;                // Dinero que entró
+  gastos: number;                  // Gastos de Registro (sin pagos a tarjeta) + compras con tarjeta
+  ahorrado: number;                // Neto llevado a ahorros e inversiones
+  tarjetas: number;                // Parte de los gastos hecha con tarjetas de crédito
+  pagosDeudas: number;             // Pagos a deudas (incluidos en gastos)
+  balance: number;                 // Ingresos − gastos − ahorro neto
+  sueldo: number;                  // Sueldo bruto del usuario principal (Ajustes)
+  pctSueldoGastado: number | null; // Gastos sobre el sueldo (null sin sueldo)
+  pctIngresosGastado: number | null; // Gastos sobre los ingresos (null sin ingresos)
+  tasaAhorro: number | null;       // Ahorro neto sobre los ingresos (null sin ingresos)
+  promedioDiario: number;          // Gasto promedio por día del periodo
+  proyeccion: number | null;       // Gasto estimado al cierre del mes (solo periodo en curso)
+  mesAnterior: { label: string; gastos: number; variacion: number | null }; // Comparación con el mes anterior (mismos días si el mes va en curso)
+  topCategoria: { id: string; label: string; total: number; pct: number } | null; // Donde más se gastó
+  mayorGasto: { name: string; amount: number } | null; // El gasto individual más grande
 }
 
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -66,12 +73,41 @@ function kinds(data: AppFinanceData, mov: ExpenseMovement): { src: 'billetera' |
   return { src, dst };
 }
 
+/** Gastos del rango: Registro (sin pagos a tarjeta) + compras con tarjeta. */
+function gastosEntre(data: AppFinanceData, from: Date, to: Date) {
+  let total = 0, tarjetas = 0, pagosDeudas = 0;
+  let mayor: FinancialAnalysis['mayorGasto'] = null;
+  const consider = (name: string, amount: number) => {
+    if (!mayor || amount > mayor.amount) mayor = { name, amount };
+  };
+  for (const mov of data.expenseMovements || []) {
+    if ((mov.type || 'expense') !== 'expense' || mov.destinationType === 'card') continue;
+    const d = new Date(mov.date);
+    if (isNaN(d.getTime()) || d < from || d > to) continue;
+    const amount = toBaseCurrency(mov.amount, mov.moneda, data);
+    if (!(amount > 0)) continue;
+    total += amount;
+    if (mov.destinationType === 'deuda') pagosDeudas += amount;
+    consider(mov.name || 'Gasto', amount);
+  }
+  for (const card of data.creditCards || []) {
+    for (const p of card.purchases || []) {
+      const d = parsePurchaseDate(p.date, p.id);
+      if (!d || d < from || d > to) continue;
+      const amount = toBaseCurrency(p.amount, p.moneda || card.moneda, data);
+      if (!(amount > 0)) continue;
+      total += amount;
+      tarjetas += amount;
+      consider(p.concept || 'Compra con tarjeta', amount);
+    }
+  }
+  return { total, tarjetas, pagosDeudas, mayor: mayor as FinancialAnalysis['mayorGasto'] };
+}
+
 /** Resume los movimientos del periodo actual de análisis. */
 export function analyzeFinances(data: AppFinanceData, now: Date = new Date()): FinancialAnalysis {
-  const { from, to, label } = getAnalysisPeriod(now);
-  let ingresos = 0, ahorrado = 0, retirado = 0, abonosTarjeta = 0;
-  let mayorGasto: FinancialAnalysis['mayorGasto'] = null;
-  const conteo = new Map<string, number>();
+  const { from, to, label, partial } = getAnalysisPeriod(now);
+  let ingresos = 0, ahorrado = 0, retirado = 0;
 
   for (const mov of data.expenseMovements || []) {
     const d = new Date(mov.date);
@@ -85,54 +121,52 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date()): F
       const { src, dst } = kinds(data, mov);
       if (src === 'billetera' && dst === 'portfolio') ahorrado += amount;
       else if (src === 'portfolio' && dst === 'billetera') retirado += amount;
-    } else if (mov.destinationType === 'card') {
-      abonosTarjeta += amount; // Pago de tarjeta: sale de la billetera
-    } else {
-      if (!mayorGasto || amount > mayorGasto.amount) mayorGasto = { name: mov.name || 'Gasto', icon: mov.icon, amount };
-      const cat = normalizeIconId(mov.icon);
-      const id = cat === 'pago' ? 'otros' : cat;
-      conteo.set(id, (conteo.get(id) || 0) + 1);
     }
   }
 
-  // Total comprado con tarjetas en el periodo
-  let tarjetas = 0;
-  for (const card of data.creditCards || []) {
-    for (const p of card.purchases || []) {
-      const d = parsePurchaseDate(p.date, p.id);
-      if (d && d >= from && d <= to) tarjetas += toBaseCurrency(p.amount, p.moneda || card.moneda, data);
-    }
-  }
-
-  // Gastos normales por categoría (sin compras con tarjeta)
-  const categorias = getCategorySpendingBetween(data, from, to, false);
-  const gastos = categorias.reduce((s, c) => s + c.total, 0);
+  const g = gastosEntre(data, from, to);
+  const gastos = g.total;
   const neto = ahorrado - retirado;
 
-  // Porcentajes sobre los ingresos: gastos incluye lo que salió a pagar tarjetas
-  const salidas = gastos + abonosTarjeta;
-  const pctGastos = ingresos > 0 ? (salidas / ingresos) * 100 : null;
-  const pctAhorro = ingresos > 0 ? (Math.max(0, neto) / ingresos) * 100 : null;
-  const pctLibre = ingresos > 0 ? Math.max(0, 100 - (pctGastos || 0) - (pctAhorro || 0)) : null;
-
-  // Gastos del periodo comparados con el sueldo bruto del usuario principal
+  // Sueldo bruto del usuario principal
   const p1 = (data.people || [])[0];
   const sueldo = p1 ? toBaseCurrency(p1.monthlyIncome || 0, p1.moneda || 'COP', data) : 0;
-  const pctSueldoGastado = sueldo > 0 ? (salidas / sueldo) * 100 : null;
 
-  const top = categorias[0];
-  const frec = [...conteo.entries()].sort((a, b) => b[1] - a[1])[0];
+  // Promedio diario y proyección al cierre del mes
+  const dias = partial ? now.getDate() : to.getDate();
+  const diasMes = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
+  const promedioDiario = dias > 0 ? gastos / dias : 0;
+
+  // Mes anterior: completo, o los mismos días si el mes analizado va en curso
+  const prevFrom = new Date(from.getFullYear(), from.getMonth() - 1, 1);
+  const prevDias = new Date(from.getFullYear(), from.getMonth(), 0).getDate();
+  const prevTo = new Date(from.getFullYear(), from.getMonth() - 1, partial ? Math.min(now.getDate(), prevDias) : prevDias, 23, 59, 59, 999);
+  const prevGastos = gastosEntre(data, prevFrom, prevTo).total;
+
+  // Categoría con más gasto (incluye compras con tarjeta, sin pagos a tarjeta)
+  const top = getCategorySpendingBetween(data, from, to, true)[0];
 
   return {
     periodLabel: label,
+    partial,
     ingresos,
-    gastos: salidas,
+    gastos,
     ahorrado: neto,
-    tarjetas,
-    pctGastos, pctAhorro, pctLibre,
-    sueldo, pctSueldoGastado,
-    topCategoria: top ? { id: top.id, label: top.label, total: top.total } : null,
-    frecuente: frec ? { id: frec[0], label: getIconLabel(frec[0]), count: frec[1] } : null,
-    mayorGasto,
+    tarjetas: g.tarjetas,
+    pagosDeudas: g.pagosDeudas,
+    balance: ingresos - gastos - neto,
+    sueldo,
+    pctSueldoGastado: sueldo > 0 ? (gastos / sueldo) * 100 : null,
+    pctIngresosGastado: ingresos > 0 ? (gastos / ingresos) * 100 : null,
+    tasaAhorro: ingresos > 0 ? (neto / ingresos) * 100 : null,
+    promedioDiario,
+    proyeccion: partial ? promedioDiario * diasMes : null,
+    mesAnterior: {
+      label: MONTHS[prevFrom.getMonth()],
+      gastos: prevGastos,
+      variacion: prevGastos > 0 ? ((gastos - prevGastos) / prevGastos) * 100 : null,
+    },
+    topCategoria: top && gastos > 0 ? { id: top.id, label: top.label, total: top.total, pct: (top.total / gastos) * 100 } : null,
+    mayorGasto: g.mayor,
   };
 }

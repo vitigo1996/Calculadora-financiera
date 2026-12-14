@@ -79,36 +79,42 @@ describe('getAnalysisPeriod', () => {
 describe('analyzeFinances', () => {
   const day20 = new Date(2026, 2, 20, 12); // mes actual (1 al 20)
 
-  it('sin ingresos registrados no calcula porcentajes ni usa el ingreso configurado', () => {
+  it('sin ingresos registrados no calcula porcentajes sobre ingresos', () => {
     const data = make({ people: initialFinanceData.people });
     const a = analyzeFinances(data, day20);
     expect(a.ingresos).toBe(0);
-    expect(a.pctGastos).toBeNull();
+    expect(a.pctIngresosGastado).toBeNull();
+    expect(a.tasaAhorro).toBeNull();
   });
 
-  it('reparte los ingresos en porcentajes y separa las tarjetas', () => {
+  it('cuenta gastos con tarjetas y deudas, sin pagos a tarjeta ni transferencias entre billeteras', () => {
     const data = make({
-      billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
+      billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }, { id: 'b2', nombre: 'Nequi', moneda: 'COP', saldo: 0 }],
       creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
-        purchases: [{ id: 'p1', concept: 'TV', amount: 5000, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
+        purchases: [{ id: 'p1', concept: 'TV', amount: 300, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
       expenseMovements: [
         mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
         mov({ type: 'expense', name: 'Arriendo', amount: 400, icon: 'arriendo', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
-        mov({ type: 'expense', amount: 50, icon: 'bebidas', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
-        mov({ type: 'expense', amount: 50, icon: 'bebidas', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
+        mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'deuda', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', amount: 250, icon: 'otros', destinationType: 'card', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
         mov({ type: 'transfer', amount: 200, sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'portfolio', date: new Date(2026, 2, 4).toISOString() }),
-        mov({ type: 'expense', amount: 999, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 1, 4).toISOString() }), // otro mes
+        mov({ type: 'transfer', amount: 70, sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'billetera', date: new Date(2026, 2, 4).toISOString() }),
+        mov({ type: 'expense', amount: 400, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 1, 4).toISOString() }), // mes anterior
       ],
     } as unknown as Partial<AppFinanceData>);
     const a = analyzeFinances(data, day20);
     expect(a.ingresos).toBe(1000);
-    expect(a.gastos).toBe(500);          // sin la compra con tarjeta
-    expect(a.tarjetas).toBe(5000);
-    expect(Math.round(a.pctGastos!)).toBe(50);
-    expect(Math.round(a.pctAhorro!)).toBe(20);
-    expect(Math.round(a.pctLibre!)).toBe(30);
-    expect(a.topCategoria?.id).toBe('arriendo');
-    expect(a.frecuente).toMatchObject({ id: 'bebidas', count: 2 });
+    expect(a.gastos).toBe(800);           // 400 + 100 deuda + 300 tarjeta
+    expect(a.tarjetas).toBe(300);
+    expect(a.pagosDeudas).toBe(100);
+    expect(a.ahorrado).toBe(200);         // sin la transferencia entre billeteras
+    expect(a.balance).toBe(0);            // 1000 − 800 − 200
+    expect(a.pctIngresosGastado).toBe(80);
+    expect(a.tasaAhorro).toBe(20);
+    expect(a.promedioDiario).toBe(40);    // 800 / 20 días
+    expect(a.proyeccion).toBe(40 * 31);
+    expect(a.mesAnterior).toMatchObject({ label: 'Febrero', gastos: 400, variacion: 100 });
+    expect(a.topCategoria).toMatchObject({ id: 'arriendo', pct: 50 });
     expect(a.mayorGasto).toMatchObject({ name: 'Arriendo', amount: 400 });
   });
 });
