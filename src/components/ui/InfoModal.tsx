@@ -89,11 +89,11 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Cómo se mueve tu dinero y qué hacer para mejorar. Desliza a los lados para cambiar.',
     puntos: [
-      'Finanzas: ingreso, gasto y ahorro posible del mes, con consejos sobre gastos, deudas, ahorro e inversión.',
+      'Finanzas: ingresos, gastos y lo que llevaste a Portafolio según tus registros, con observaciones. Hasta el día 14 muestra el mes anterior; desde el 15, el mes actual.',
       'Categorías: barras con lo que llevas gastado en el mes actual, de mayor a menor.',
       'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
     ],
-    consejo: 'Los consejos usan la regla 50/30/20: 50% necesidades, 30% gustos y 20% ahorro.',
+    consejo: 'Todo se calcula con lo que registras: anota tus ingresos y tus transferencias a Portafolio.',
   },
 };
 

@@ -98,8 +98,8 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // ---------- Análisis de finanzas: indicadores y consejos ----------
   const analysis = useMemo(
-    () => analyzeFinances(data, summary, totalDisponible, money, now),
-    [data, summary, totalDisponible, hideBalances, baseCurrency, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
+    () => analyzeFinances(data, money, now),
+    [data, hideBalances, baseCurrency, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const kpi = (label: string, value: number, cls: string) => (
     <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 p-2.5 min-w-0">
@@ -109,11 +109,15 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   );
   const slideFinanzas = (
     <>
-      {/* Indicadores del mes */}
+      {/* Periodo analizado: mes anterior hasta el día 14; mes actual desde el 15 */}
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
+        Periodo: <span className="font-bold text-slate-700 dark:text-slate-200">{analysis.periodLabel}</span>
+      </p>
+      {/* Totales registrados en el periodo */}
       <div className="grid grid-cols-3 gap-2">
-        {kpi('Ingreso del mes', analysis.ingresoMes, 'text-emerald-600 dark:text-emerald-400')}
-        {kpi('Gastado', analysis.gastoMes, 'text-rose-600 dark:text-rose-400')}
-        {kpi('Ahorro posible', analysis.ahorroPosible, analysis.ahorroPosible >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400')}
+        {kpi('Ingresos', analysis.ingresos, 'text-emerald-600 dark:text-emerald-400')}
+        {kpi('Gastos', analysis.gastos, 'text-rose-600 dark:text-rose-400')}
+        {kpi('A Portafolio', analysis.ahorrado, analysis.ahorrado >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400')}
       </div>
 
       {/* Consejos ordenados por prioridad */}
