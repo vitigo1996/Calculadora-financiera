@@ -278,7 +278,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({ selectedIconId = 'pago',
   );
 
   return (
-    <div className="space-y-3">
+    <div className="h-full min-h-0 flex flex-col gap-3">
       {/* Buscador: por nombre de categoría o por lo que compraste (ej. "uber", "netflix") */}
       <div className="relative">
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -291,7 +291,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({ selectedIconId = 'pago',
         />
       </div>
 
-      <div className="space-y-4 max-h-[calc(80vh-9rem)] overflow-y-auto p-1 pr-2 scrollbar-thin">
+      <div className="flex-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1 pr-2 scrollbar-thin">
         {groups.length === 0 && (
           <p className="text-center text-xs text-slate-400 py-6">Sin resultados. Prueba con otra palabra.</p>
         )}
@@ -363,7 +363,8 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        {/* Un solo deslizador: el de la lista de categorías */}
+        <div className="flex-1 min-h-0">
           <IconPicker
             selectedIconId={selectedIconId}
             onSelectIcon={(iconId) => {
