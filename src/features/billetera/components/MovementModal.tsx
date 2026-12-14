@@ -12,7 +12,7 @@ import { AmountCalculatorInput } from '../../../components/ui/AmountCalculatorIn
 import { CustomSelect } from '../../../components/ui/CustomSelect';
 import { formatCurrency, calculateCardPurchasesTotal } from '../../../services/financeCalculations';
 import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
-import { IconPickerModal, IconPickerTrigger } from '../../../components/ui/IconPicker';
+import { IconPickerModal, getIconComponent, getIconLabel } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
 
 interface MovementModalProps {
@@ -279,6 +279,17 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Concepto
             </label>
+            <div className="flex gap-2">
+            {/* Ícono de categoría: se detecta solo; tocarlo permite cambiarlo */}
+            <button
+              type="button"
+              aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
+              title={getIconLabel(movementIcon)}
+              onClick={() => setIconPickerOpen(true)}
+              className="flex-shrink-0 w-11 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center"
+            >
+              {React.createElement(getIconComponent(movementIcon), { className: 'w-5 h-5' })}
+            </button>
             <input
               type="text"
               value={movementName}
@@ -294,17 +305,9 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   ? 'Ej. Salario, Rendimiento, Pago de amigo'
                   : 'Ej. Retiro de cajero, Transferencia a bolsillo'
               }
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+              className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
             />
-          </div>
-
-          {/* Categoría: se detecta sola al escribir el concepto; tocar para cambiarla */}
-          <div>
-            <IconPickerTrigger
-              label={iconLocked ? 'Categoría' : 'Categoría (detectada automáticamente)'}
-              selectedIconId={movementIcon}
-              onClick={() => setIconPickerOpen(true)}
-            />
+            </div>
           </div>
 
           {/* Monto con Calculadora */}

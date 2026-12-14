@@ -31,7 +31,7 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
       'Ingreso: entra dinero a una cuenta.',
       'Transferencia: pasa dinero entre cuentas o al portafolio.',
       'Para pagar una tarjeta o deuda, registra un gasto desde una billetera y elígela como destino.',
-      'La categoría se detecta sola al escribir el concepto y aprende de tus registros; tócala para cambiarla o buscarla.',
+      'La categoría se detecta sola al escribir el concepto y aprende de tus registros; toca el ícono junto al concepto para cambiarla.',
     ],
     consejo: 'Si eliminas un registro, el dinero vuelve a como estaba.',
   },
