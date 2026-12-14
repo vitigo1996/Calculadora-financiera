@@ -65,7 +65,17 @@ export function getMonthlyFlow(data: AppFinanceData, now: Date = new Date(), mon
  * Resultado ordenado de mayor a menor.
  */
 export function getCategorySpending(data: AppFinanceData, now: Date = new Date(), days = 30): CategorySpend[] {
-  const from = now.getTime() - days * 24 * 60 * 60 * 1000;
+  return getCategorySpendingBetween(data, new Date(now.getTime() - days * 24 * 60 * 60 * 1000), now);
+}
+
+/** Gasto por categoría de lo que va del mes en curso (del día 1 a hoy). */
+export function getMonthCategorySpending(data: AppFinanceData, now: Date = new Date()): CategorySpend[] {
+  return getCategorySpendingBetween(data, new Date(now.getFullYear(), now.getMonth(), 1), now);
+}
+
+/** Gasto por categoría entre dos fechas (incluidas). */
+export function getCategorySpendingBetween(data: AppFinanceData, fromDate: Date, now: Date): CategorySpend[] {
+  const from = fromDate.getTime();
   const totals = new Map<string, number>();
   const add = (icon: string | undefined, amount: number) => {
     if (!(amount > 0)) return;
