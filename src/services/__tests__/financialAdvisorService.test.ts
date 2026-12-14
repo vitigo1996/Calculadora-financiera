@@ -1,8 +1,7 @@
 // Pruebas del asesor financiero (sección Análisis → Finanzas)
 import { describe, it, expect } from 'vitest';
-import { analyzeFinances } from '../financialAdvisorService';
+import { analyzeFinances, getAnalysisPeriod } from '../financialAdvisorService';
 import { getMonthCategorySpending } from '../analyticsService';
-import { calculateAllFinances } from '../financeCalculations';
 import { initialFinanceData } from '../defaultData';
 import { AppFinanceData } from '../../models/finance';
 
@@ -38,38 +37,48 @@ describe('getMonthCategorySpending', () => {
   });
 });
 
+describe('getAnalysisPeriod', () => {
+  it('hasta el día 14 analiza el mes anterior completo', () => {
+    const p = getAnalysisPeriod(new Date(2026, 2, 10));
+    expect(p.label).toBe('Febrero');
+    expect(p.from.getMonth()).toBe(1);
+    expect(p.to.getDate()).toBe(28);
+  });
+  it('desde el día 15 analiza el mes actual hasta hoy', () => {
+    const p = getAnalysisPeriod(new Date(2026, 2, 15, 9));
+    expect(p.label).toBe('Marzo (1 al 15)');
+    expect(p.from.getDate()).toBe(1);
+  });
+});
+
 describe('analyzeFinances', () => {
-  it('pide registrar ingresos cuando no hay', () => {
-    const data = make({});
-    const a = analyzeFinances(data, calculateAllFinances(data), 0, money, now);
+  const day20 = new Date(2026, 2, 20, 12); // mes actual (1 al 20)
+
+  it('pide registrar ingresos cuando no hay movimientos de ingreso', () => {
+    const data = make({ people: initialFinanceData.people });
+    const a = analyzeFinances(data, money, day20);
+    expect(a.ingresos).toBe(0); // no usa el ingreso configurado
     expect(a.insights.some(i => i.id === 'sin-ingreso')).toBe(true);
   });
 
-  it('alerta cuando el ritmo de gasto supera el ingreso y compara con el mes anterior', () => {
-    const data = make({ expenseMovements: [
-      mov({ type: 'income', amount: 1000, icon: 'pago', date: new Date(2026, 2, 1).toISOString() }),
-      mov({ type: 'expense', amount: 600, icon: 'restaurante', date: new Date(2026, 2, 5).toISOString() }),
-      mov({ type: 'expense', amount: 100, icon: 'restaurante', date: new Date(2026, 1, 5).toISOString() }),
-    ] } as Partial<AppFinanceData>);
-    const a = analyzeFinances(data, calculateAllFinances(data), 0, money, now);
-    expect(a.ingresoMes).toBe(1000);
-    expect(a.gastoMes).toBe(600);
-    expect(a.ahorroPosible).toBeLessThan(0);
-    const ids = a.insights.map(i => i.id);
-    expect(ids).toContain('ritmo');
-    expect(ids).toContain('vs-anterior');
-    expect(ids).toContain('gustos');
-    // Lo urgente va primero
-    expect(a.insights[0].tone).toBe('bad');
-  });
-
-  it('suma la deuda total por pagar', () => {
+  it('usa solo lo registrado: ingresos, gastos, ahorro y comparación', () => {
     const data = make({
-      expenseMovements: [mov({ type: 'income', amount: 1000, icon: 'pago', date: new Date(2026, 2, 1).toISOString() })],
-      deudaItems: [{ id: 'd', nombre: 'Banco', monto: 5000, moneda: 'COP', tipo: 'por_pagar' }],
+      billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
+      portfolioItems: [{ id: 'p1', nombre: 'CDT', moneda: 'COP', saldo: 0 }],
+      expenseMovements: [
+        mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
+        mov({ type: 'expense', amount: 1200, icon: 'restaurante', sourceAccountId: 'b1', date: new Date(2026, 2, 5).toISOString() }),
+        mov({ type: 'transfer', amount: 300, icon: 'ahorro', sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'portfolio', date: new Date(2026, 2, 6).toISOString() }),
+        mov({ type: 'expense', amount: 100, icon: 'restaurante', sourceAccountId: 'b1', date: new Date(2026, 1, 5).toISOString() }),
+      ],
     } as Partial<AppFinanceData>);
-    const a = analyzeFinances(data, calculateAllFinances(data), 0, money, now);
-    const d = a.insights.find(i => i.id === 'deuda-total');
-    expect(d?.title).toContain('$5000');
+    const a = analyzeFinances(data, money, day20);
+    expect(a.ingresos).toBe(1000);
+    expect(a.gastos).toBe(1200);
+    expect(a.ahorrado).toBe(300);
+    const ids = a.insights.map(i => i.id);
+    expect(ids).toEqual(expect.arrayContaining(['balance', 'ahorro', 'vs-anterior', 'alza-cat']));
+    expect(ids).not.toContain('gustos');
+    expect(a.insights[0].tone).toBe('bad'); // gastó más de lo que ingresó
   });
 });
