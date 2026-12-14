@@ -1,7 +1,7 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Análisis de finanzas: indicadores del mes y consejos
-//  2. Gastos por categoría (barras horizontales, mes en curso)
+//  2. Gastos del mes: todas las categorías, con compras con tarjeta (barras horizontales)
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
@@ -14,7 +14,7 @@ import { analyzeFinances } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
-const SLIDES = ['Análisis de finanzas', 'Gastos del mes por categoría', 'Portafolio'];
+const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
 
 interface Props {
   totalDisponible: number; // Saldo total de billeteras en moneda base
@@ -28,13 +28,13 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const categories = useMemo(() => getMonthCategorySpending(data, now, false), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categories = useMemo(() => getMonthCategorySpending(data, now, true), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const port = summary.portafolio;
 
   const money = (v: number) => (hideBalances ? '••••••' : formatCurrency(v, baseCurrency));
 
-  // Barras: hasta 8 categorías con más gasto; el ancho es relativo a la mayor
-  const bars = useMemo(() => categories.slice(0, 8), [categories]);
+  // Barras: todas las categorías con gasto en el mes (incluye compras con tarjeta); el ancho es relativo a la mayor
+  const bars = categories;
   const maxBar = bars[0]?.total || 1;
 
   // ----- Desplazamiento infinito -----
