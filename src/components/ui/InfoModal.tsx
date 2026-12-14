@@ -36,12 +36,14 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     consejo: 'Si eliminas un registro, el dinero vuelve a como estaba.',
   },
   'Deudas': {
-    resumen: 'Controla el total de lo que debes y de lo que te deben.',
+    resumen: 'El total de lo que debes y de lo que te deben. Es solo de control: no suma al presupuesto.',
     puntos: [
-      'Por pagar: dinero que tú debes.',
+      'Por pagar: el saldo total de cada deuda (crédito, préstamo, cuenta pendiente).',
       'Por cobrar: dinero que te deben.',
       'El saldo baja con los pagos o cobros que anotes en Registro.',
+      'La cuota que pagas cada mes de esa deuda va en Presupuesto → Obligaciones.',
     ],
+    consejo: 'Deudas = cuánto debes en total. Obligaciones = cuánto pagas de eso cada mes.',
   },
   'Tarjetas': {
     resumen: 'El estado de tus tarjetas de crédito.',
@@ -60,12 +62,13 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Obligaciones': {
-    resumen: 'Las cuotas fijas que pagas cada mes.',
+    resumen: 'Las cuotas que pagas cada mes. Sí suman al presupuesto.',
     puntos: [
-      'Créditos, colegios, seguros y mensualidades.',
-      'Registra solo la cuota mensual; suma al presupuesto.',
+      'Registra aquí la cuota mensual de cada deuda (crédito, préstamo, libranza).',
+      'También otras cuotas fijas: colegio, seguros, mensualidades.',
+      'El saldo total de esa deuda se controla en Movimientos → Deudas.',
     ],
-    consejo: 'Para controlar el total de un crédito, regístralo también en Deudas.',
+    consejo: 'Obligaciones = la cuota del mes. Deudas = el total que aún debes.',
   },
   'Suscripciones': {
     resumen: 'Tus pagos recurrentes: plataformas, apps, membresías.',
@@ -84,13 +87,13 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Análisis': {
-    resumen: 'Gráficas de tu dinero. Desliza a los lados para cambiar.',
+    resumen: 'Cómo se mueve tu dinero y qué hacer para mejorar. Desliza a los lados para cambiar.',
     puntos: [
-      'Saldo: línea de tus billeteras en el último mes; sube cuando entra dinero y baja cuando sale.',
-      'Categorías: lista de barras con tus categorías de más gasto en los últimos 30 días, de mayor a menor.',
+      'Finanzas: ingreso, gasto y ahorro posible del mes, con consejos sobre gastos, deudas, ahorro e inversión.',
+      'Categorías: barras con lo que llevas gastado en el mes actual, de mayor a menor.',
       'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
     ],
-    consejo: 'Las transferencias entre tus cuentas no cuentan como entrada ni salida.',
+    consejo: 'Los consejos usan la regla 50/30/20: 50% necesidades, 30% gustos y 20% ahorro.',
   },
 };
 

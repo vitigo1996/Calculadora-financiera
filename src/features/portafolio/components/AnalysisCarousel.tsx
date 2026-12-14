@@ -1,44 +1,27 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Tendencia del saldo en billeteras (último mes)
-//  2. Gastos por categoría (barras horizontales, últimos 30 días)
+//  1. Análisis de finanzas: indicadores del mes y consejos
+//  2. Gastos por categoría (barras horizontales, mes en curso)
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  ResponsiveContainer, Tooltip
-} from 'recharts';
-import { Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lightbulb, XCircle } from 'lucide-react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
-import { getCategorySpending, getBalanceTrend, BalancePoint } from '../../../services/analyticsService';
+import { getMonthCategorySpending } from '../../../services/analyticsService';
+import { analyzeFinances, InsightTone } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
-const SLIDES = ['Saldo en billeteras · último mes', 'Gastos por categoría', 'Portafolio'];
+const SLIDES = ['Análisis de finanzas', 'Gastos del mes por categoría', 'Portafolio'];
 
-// Punto sobre la línea: verde si ese día entró más de lo que salió, rojo si salió más
-const FlowDot: React.FC<{ cx?: number; cy?: number; payload?: BalancePoint }> = ({ cx, cy, payload }) => {
-  if (cx == null || cy == null || !payload) return null;
-  const net = payload.entradas - payload.salidas;
-  if (payload.entradas === 0 && payload.salidas === 0) return null;
-  return <circle cx={cx} cy={cy} r={3.5} fill={net >= 0 ? '#10b981' : '#f43f5e'} stroke="#ffffff" strokeWidth={1} />;
-};
-
-// Tooltip del día: saldo y lo que entró / salió
-const TrendTooltip: React.FC<{ active?: boolean; payload?: { payload: BalancePoint }[]; money: (v: number) => string }> = ({ active, payload, money }) => {
-  if (!active || !payload || !payload.length) return null;
-  const p = payload[0].payload;
-  return (
-    <div className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-[11px] space-y-0.5">
-      <p className="font-bold text-white">{p.label}</p>
-      <p className="text-blue-300 font-bold">Saldo: {money(p.saldo)}</p>
-      {p.entradas > 0 && <p className="text-emerald-400">+ {money(p.entradas)}</p>}
-      {p.salidas > 0 && <p className="text-rose-400">− {money(p.salidas)}</p>}
-    </div>
-  );
+// Estilo de cada tipo de consejo: ícono y colores
+const TONE_STYLE: Record<InsightTone, { icon: React.ComponentType<{ className?: string }>; box: string; iconCls: string }> = {
+  bad: { icon: XCircle, box: 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60', iconCls: 'text-rose-600 dark:text-rose-400' },
+  warn: { icon: AlertTriangle, box: 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60', iconCls: 'text-amber-600 dark:text-amber-400' },
+  tip: { icon: Lightbulb, box: 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/60', iconCls: 'text-blue-600 dark:text-blue-400' },
+  good: { icon: CheckCircle2, box: 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60', iconCls: 'text-emerald-600 dark:text-emerald-400' },
 };
 
 interface Props {
@@ -53,19 +36,10 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const trend = useMemo(() => getBalanceTrend(data, totalDisponible, now, 30), [data, totalDisponible, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const categories = useMemo(() => getCategorySpending(data, now), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categories = useMemo(() => getMonthCategorySpending(data, now), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const port = summary.portafolio;
 
   const money = (v: number) => (hideBalances ? '••••••' : formatCurrency(v, baseCurrency));
-  // Formato corto para ejes: 1.2M, 350k
-  const short = (v: number) => {
-    if (hideBalances) return '•';
-    const a = Math.abs(v);
-    if (a >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
-    if (a >= 1e3) return `${Math.round(v / 1e3)}k`;
-    return `${Math.round(v)}`;
-  };
 
   // Barras: hasta 8 categorías con más gasto; el ancho es relativo a la mayor
   const bars = useMemo(() => categories.slice(0, 8), [categories]);
@@ -122,35 +96,46 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     <div className="h-48 flex items-center justify-center text-center text-xs text-slate-400 dark:text-slate-500 px-6">{text}</div>
   );
 
-  // ---------- Tendencia del saldo en billeteras ----------
-  const slideSaldo = (
+  // ---------- Análisis de finanzas: indicadores y consejos ----------
+  const analysis = useMemo(
+    () => analyzeFinances(data, summary, totalDisponible, money, now),
+    [data, summary, totalDisponible, hideBalances, baseCurrency, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const kpi = (label: string, value: number, cls: string) => (
+    <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 p-2.5 min-w-0">
+      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{label}</p>
+      <p className={`text-xs font-extrabold font-mono truncate ${cls}`}>{money(value)}</p>
+    </div>
+  );
+  const slideFinanzas = (
     <>
-      <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-3 flex items-center gap-3">
-        <Wallet className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-        <div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Total en billeteras hoy</p>
-          <p className="text-base font-extrabold text-slate-900 dark:text-white font-mono">{money(totalDisponible)}</p>
-        </div>
+      {/* Indicadores del mes */}
+      <div className="grid grid-cols-3 gap-2">
+        {kpi('Ingreso del mes', analysis.ingresoMes, 'text-emerald-600 dark:text-emerald-400')}
+        {kpi('Gastado', analysis.gastoMes, 'text-rose-600 dark:text-rose-400')}
+        {kpi('Ahorro posible', analysis.ahorroPosible, analysis.ahorroPosible >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400')}
       </div>
 
-      {/* Línea de tendencia del saldo: sube con entradas y baja con salidas */}
-      <div className="h-52">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-            <defs>
-              <linearGradient id="saldoFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval={Math.max(0, Math.floor(trend.length / 4) - 1)} minTickGap={12} />
-            <YAxis tickFormatter={short} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
-            <Tooltip content={<TrendTooltip money={money} />} />
-            <Area type="monotone" dataKey="saldo" stroke="#2563eb" strokeWidth={2.5} fill="url(#saldoFill)" dot={<FlowDot />} activeDot={{ r: 5 }} isAnimationActive={false} />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      {/* Consejos ordenados por prioridad */}
+      {analysis.insights.length === 0 ? (
+        empty('Registra ingresos y gastos para recibir consejos sobre tu dinero.')
+      ) : (
+        <div className="space-y-2">
+          {analysis.insights.map(ins => {
+            const st = TONE_STYLE[ins.tone];
+            const Icon = st.icon;
+            return (
+              <div key={ins.id} className={`rounded-2xl border p-3 flex gap-2.5 ${st.box}`}>
+                <Icon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${st.iconCls}`} />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">{ins.title}</p>
+                  <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300 mt-0.5">{ins.text}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 
@@ -158,7 +143,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   const slideCategorias = (
     <>
       {bars.length === 0 ? (
-        empty('Sin gastos en los últimos 30 días.')
+        empty('Aún no hay gastos este mes.')
       ) : (
         <div className="space-y-3">
           {bars.map(c => (
@@ -225,7 +210,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     </>
   );
 
-  const slides = [slideSaldo, slideCategorias, slidePortafolio];
+  const slides = [slideFinanzas, slideCategorias, slidePortafolio];
   const track = [slides[N - 1], ...slides, slides[0]];
 
   return (
