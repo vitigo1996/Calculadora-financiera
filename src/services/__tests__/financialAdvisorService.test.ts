@@ -1,7 +1,7 @@
 // Pruebas del asesor financiero (sección Análisis → Finanzas)
 import { describe, it, expect } from 'vitest';
 import { analyzeFinances, getAnalysisPeriod } from '../financialAdvisorService';
-import { getMonthCategorySpending, getMonthWalletSpending } from '../analyticsService';
+import { getMonthCategorySpending } from '../analyticsService';
 import { initialFinanceData } from '../defaultData';
 import { AppFinanceData } from '../../models/finance';
 
@@ -36,17 +36,18 @@ describe('getMonthCategorySpending', () => {
   });
 });
 
-describe('getMonthWalletSpending', () => {
-  it('incluye todos los gastos de billetera (también pagos a tarjeta) con su conteo', () => {
-    const data = make({ expenseMovements: [
-      mov({ type: 'expense', amount: 100, icon: 'mercado', date: new Date(2026, 2, 2).toISOString() }),
-      mov({ type: 'expense', amount: 50, icon: 'mercado', date: new Date(2026, 2, 3).toISOString() }),
-      mov({ type: 'expense', amount: 300, icon: 'otros', destinationType: 'card', date: new Date(2026, 2, 4).toISOString() }),
-      mov({ type: 'income', amount: 999, icon: 'pago', date: new Date(2026, 2, 4).toISOString() }),
-      mov({ type: 'transfer', amount: 999, icon: 'otros', date: new Date(2026, 2, 4).toISOString() }),
-    ] } as Partial<AppFinanceData>);
-    const r = getMonthWalletSpending(data, now);
-    expect(r.map(c => [c.id, c.total, c.count])).toEqual([['otros', 300, 1], ['mercado', 150, 2]]);
+describe('getMonthCategorySpending: compras con tarjeta', () => {
+  it('cuenta la compra en cuotas una sola vez por su valor total y no los pagos a tarjeta', () => {
+    const data = make({
+      creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
+        purchases: [{ id: 'p1', concept: 'TV', amount: 600, installments: 6, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
+      expenseMovements: [
+        mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'card', date: new Date(2026, 2, 5).toISOString() }),
+        mov({ type: 'expense', amount: 50, icon: 'mercado', date: new Date(2026, 2, 4).toISOString() }),
+      ],
+    } as unknown as Partial<AppFinanceData>);
+    const r = getMonthCategorySpending(data, now, true);
+    expect(r.map(c => [c.id, c.total])).toEqual([['tecnologia', 600], ['mercado', 50]]);
   });
 });
 

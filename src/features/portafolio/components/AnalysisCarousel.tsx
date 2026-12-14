@@ -1,14 +1,14 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Análisis de finanzas: gastos sobre el sueldo e indicadores del periodo
-//  2. Gastos del mes: las 5 categorías con más gasto en billetera (barras horizontales)
+//  2. Gastos del mes: las 5 categorías con más gasto, con compras con tarjeta y sin pagos a tarjetas (barras horizontales)
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
-import { getMonthWalletSpending } from '../../../services/analyticsService';
+import { getMonthCategorySpending } from '../../../services/analyticsService';
 import { analyzeFinances, MONTHS } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
 import { ArrowDownLeft, PiggyBank, Scale, CalendarDays, TrendingUp, TrendingDown, Trophy, CreditCard, Landmark, Receipt } from 'lucide-react';
@@ -28,12 +28,12 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const categories = useMemo(() => getMonthWalletSpending(data, now), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categories = useMemo(() => getMonthCategorySpending(data, now, true), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const port = summary.portafolio;
 
   const money = (v: number) => (hideBalances ? '••••••' : formatCurrency(v, baseCurrency));
 
-  // Barras: las 5 categorías con más gasto en billetera este mes; el ancho es relativo a la mayor
+  // Barras: las 5 categorías con más gasto este mes (compras con tarjeta por su valor total, sin pagos a tarjetas); el ancho es relativo a la mayor
   const bars = categories.slice(0, 5);
   const maxBar = bars[0]?.total || 1;
 
