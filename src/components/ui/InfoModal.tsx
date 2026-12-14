@@ -89,13 +89,12 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Cómo se mueve tu dinero según lo que registras. Desliza a los lados para cambiar de gráfica.',
     puntos: [
-      'Finanzas: ingresos, gastos, tarjetas y ahorros e inversiones. Hasta el día 14 muestra el mes anterior; desde el 15, el mes actual.',
-      'Las compras con tarjeta se analizan aparte para que una compra a cuotas no infle tus gastos.',
-      'Con el botón de arriba eliges un tipo de presupuesto, como 50/30/20, para comparar tu distribución.',
+      'Finanzas: qué porcentaje de tus ingresos fue a gastos, a ahorros e inversiones y cuánto quedó disponible; dónde más gastaste, dónde más veces, tu gasto más grande y lo comprado con tarjetas.',
+      'Hasta el día 14 muestra el mes anterior; desde el 15, el mes actual.',
       'Categorías: lo que llevas gastado en el mes actual (sin tarjetas), de mayor a menor.',
       'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
     ],
-    consejo: '50/30/20: 50% necesidades, 30% gustos y 20% ahorro e inversión.',
+    consejo: 'Las compras con tarjeta se muestran aparte para que una compra a cuotas no infle tus gastos.',
   },
 };
 
