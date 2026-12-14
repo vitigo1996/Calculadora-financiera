@@ -312,7 +312,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
       >
         {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
         {track.map((slide, i) => (
-          <section key={i} className="w-full flex-shrink-0 snap-center p-4 space-y-3">
+          <section key={i} className="w-full flex-shrink-0 snap-center snap-always p-4 space-y-3">
             {slide}
           </section>
         ))}
