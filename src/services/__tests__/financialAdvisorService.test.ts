@@ -6,7 +6,6 @@ import { initialFinanceData } from '../defaultData';
 import { AppFinanceData } from '../../models/finance';
 
 const now = new Date(2026, 2, 10, 12); // 10 de marzo de 2026
-const money = (v: number) => `$${Math.round(v)}`;
 const mov = (o: Record<string, unknown>) => ({
   id: Math.random().toString(), name: 'x', moneda: 'COP', sourceAccountId: 'a', sourceAccountName: 'A', ...o,
 });
@@ -54,52 +53,36 @@ describe('getAnalysisPeriod', () => {
 describe('analyzeFinances', () => {
   const day20 = new Date(2026, 2, 20, 12); // mes actual (1 al 20)
 
-  it('pide registrar ingresos cuando no hay movimientos de ingreso', () => {
+  it('sin ingresos registrados no calcula porcentajes ni usa el ingreso configurado', () => {
     const data = make({ people: initialFinanceData.people });
-    const a = analyzeFinances(data, money, day20);
-    expect(a.ingresos).toBe(0); // no usa el ingreso configurado
-    expect(a.insights.some(i => i.id === 'sin-ingreso')).toBe(true);
+    const a = analyzeFinances(data, day20);
+    expect(a.ingresos).toBe(0);
+    expect(a.pctGastos).toBeNull();
   });
 
-  it('usa solo lo registrado: ingresos, gastos, ahorro y comparación', () => {
-    const data = make({
-      billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
-      portfolioItems: [{ id: 'p1', nombre: 'CDT', moneda: 'COP', saldo: 0 }],
-      expenseMovements: [
-        mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
-        mov({ type: 'expense', amount: 1200, icon: 'restaurante', sourceAccountId: 'b1', date: new Date(2026, 2, 5).toISOString() }),
-        mov({ type: 'transfer', amount: 300, icon: 'ahorro', sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'portfolio', date: new Date(2026, 2, 6).toISOString() }),
-        mov({ type: 'expense', amount: 100, icon: 'restaurante', sourceAccountId: 'b1', date: new Date(2026, 1, 5).toISOString() }),
-      ],
-    } as Partial<AppFinanceData>);
-    const a = analyzeFinances(data, money, day20);
-    expect(a.ingresos).toBe(1000);
-    expect(a.gastos).toBe(1200);
-    expect(a.ahorrado).toBe(300);
-    const ids = a.insights.map(i => i.id);
-    expect(ids).toEqual(expect.arrayContaining(['balance', 'ahorro', 'vs-anterior', 'alza-cat']));
-    expect(ids).not.toContain('gustos');
-    expect(a.insights[0].tone).toBe('bad'); // gastó más de lo que ingresó
-  });
-
-  it('analiza las compras con tarjeta aparte y calcula la regla 50/30/20', () => {
+  it('reparte los ingresos en porcentajes y separa las tarjetas', () => {
     const data = make({
       billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
       creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
         purchases: [{ id: 'p1', concept: 'TV', amount: 5000, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
       expenseMovements: [
         mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
-        mov({ type: 'expense', amount: 400, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
-        mov({ type: 'expense', amount: 300, icon: 'restaurante', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', name: 'Arriendo', amount: 400, icon: 'arriendo', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', amount: 50, icon: 'bebidas', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', amount: 50, icon: 'bebidas', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
         mov({ type: 'transfer', amount: 200, sourceAccountId: 'b1', sourceKind: 'billetera', destKind: 'portfolio', date: new Date(2026, 2, 4).toISOString() }),
+        mov({ type: 'expense', amount: 999, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 1, 4).toISOString() }), // otro mes
       ],
     } as unknown as Partial<AppFinanceData>);
-    const a = analyzeFinances(data, money, new Date(2026, 2, 20, 12));
-    expect(a.gastos).toBe(700);     // sin la compra con tarjeta
+    const a = analyzeFinances(data, day20);
+    expect(a.ingresos).toBe(1000);
+    expect(a.gastos).toBe(500);          // sin la compra con tarjeta
     expect(a.tarjetas).toBe(5000);
-    expect(a.insights.find(i => i.id === 'tarjetas')?.section).toBe('Tarjetas');
-    expect(Math.round(a.regla!.necesidades)).toBe(40);
-    expect(Math.round(a.regla!.gustos)).toBe(30);
-    expect(Math.round(a.regla!.ahorro)).toBe(20);
+    expect(Math.round(a.pctGastos!)).toBe(50);
+    expect(Math.round(a.pctAhorro!)).toBe(20);
+    expect(Math.round(a.pctLibre!)).toBe(30);
+    expect(a.topCategoria?.id).toBe('arriendo');
+    expect(a.frecuente).toMatchObject({ id: 'bebidas', count: 2 });
+    expect(a.mayorGasto).toMatchObject({ name: 'Arriendo', amount: 400 });
   });
 });
