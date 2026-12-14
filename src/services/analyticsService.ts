@@ -69,7 +69,9 @@ export function getCategorySpending(data: AppFinanceData, now: Date = new Date()
   const totals = new Map<string, number>();
   const add = (icon: string | undefined, amount: number) => {
     if (!(amount > 0)) return;
-    const id = normalizeIconId(icon);
+    // En gastos, la categoría de ingreso (o un ícono desconocido) se agrupa como "Otros"
+    const raw = normalizeIconId(icon);
+    const id = raw === 'pago' ? 'otros' : raw;
     totals.set(id, (totals.get(id) || 0) + amount);
   };
   const inRange = (d: Date | null) => !!d && d.getTime() >= from && d.getTime() <= now.getTime();

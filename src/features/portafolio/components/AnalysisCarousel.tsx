@@ -1,14 +1,13 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Tendencia del saldo en billeteras (último mes)
-//  2. Gastos por categoría (araña/radar, 7 principales, últimos 30 días)
+//  2. Gastos por categoría (barras horizontales, últimos 30 días)
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   ResponsiveContainer, Tooltip
 } from 'recharts';
 import { Wallet } from 'lucide-react';
@@ -50,7 +49,6 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   const { data, summary, baseCurrency, hideBalances } = useFinance();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null); // Categoría tocada en el radar
   const [selectedSlice, setSelectedSlice] = useState<number | null>(null); // Porción tocada en la torta
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
@@ -69,15 +67,9 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     return `${Math.round(v)}`;
   };
 
-  // Radar con las 7 categorías con más gasto; se completa a 3 ejes si hay menos
-  const radarData = useMemo(() => {
-    const d = categories.slice(0, 7).map(c => ({ id: c.id, label: c.label, total: c.total }));
-    while (d.length > 0 && d.length < 3) d.push({ id: '', label: '', total: 0 });
-    return d;
-  }, [categories]);
-  const selectedCat = radarData.find(c => c.id && c.id === selectedCategory) || null;
-  // Alterna la categoría seleccionada (por id)
-  const toggleCategory = (id: string) => id && setSelectedCategory(selectedCategory === id ? null : id);
+  // Barras: hasta 8 categorías con más gasto; el ancho es relativo a la mayor
+  const bars = useMemo(() => categories.slice(0, 8), [categories]);
+  const maxBar = bars[0]?.total || 1;
 
   // ----- Desplazamiento infinito -----
   // La pista tiene un clon a cada extremo; al llegar a un clon se salta
@@ -162,95 +154,34 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     </>
   );
 
-  // ---------- Gastos por categoría (gráfica de araña) ----------
+  // ---------- Gastos por categoría (lista de barras horizontales) ----------
   const slideCategorias = (
     <>
-      {categories.length === 0 ? (
+      {bars.length === 0 ? (
         empty('Sin gastos en los últimos 30 días.')
       ) : (
-        <div>
-          {/* Valor de la categoría tocada */}
-          <div className="h-9 flex items-center justify-center">
-            {selectedCat ? (
-              <div className="flex items-center gap-2 rounded-full bg-blue-600 text-white px-3 py-1.5 text-xs font-bold shadow-sm animate-fadeIn">
-                {React.createElement(getIconComponent(selectedCat.id), { className: 'w-4 h-4' })}
-                <span>{selectedCat.label}</span>
-                <span className="font-mono">{money(selectedCat.total)}</span>
+        <div className="space-y-3">
+          {bars.map(c => (
+            <div key={c.id} className="flex items-center gap-2.5">
+              {/* Ícono de la categoría */}
+              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                {React.createElement(getIconComponent(c.id), { className: 'w-4 h-4' })}
               </div>
-            ) : (
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">Toca una categoría para ver cuánto gastaste</span>
-            )}
-          </div>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData} outerRadius="68%">
-                <PolarGrid stroke="#94a3b855" />
-                {/* Nombres de categoría: al tocarlos se muestra su valor */}
-                <PolarAngleAxis
-                  dataKey="label"
-                  tick={(props: { x: number; y: number; textAnchor: 'start' | 'middle' | 'end'; payload: { value: string; index: number } }) => {
-                    const { x, y, textAnchor, payload } = props;
-                    const item = radarData[payload.index];
-                    if (!item || !item.id) return <g />;
-                    const isSel = item.id === selectedCategory;
-                    return (
-                      <text
-                        x={x}
-                        y={y}
-                        textAnchor={textAnchor}
-                        dominantBaseline="central"
-                        fontSize={11}
-                        fontWeight={800}
-                        fill={isSel ? '#3b82f6' : '#94a3b8'}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleCategory(item.id)}
-                      >
-                        {payload.value}
-                      </text>
-                    );
-                  }}
-                />
-                {/* Regla: escala de valores entre los dos primeros ejes para no tapar nombres */}
-                <PolarRadiusAxis
-                  angle={90 - 180 / radarData.length}
-                  orientation="middle"
-                  tickCount={5}
-                  tickFormatter={(v: number) => (v > 0 ? short(v) : '')}
-                  tick={{ fontSize: 9, fill: '#94a3b8', fontWeight: 700 }}
-                  axisLine={{ stroke: '#64748b88' }}
-                  domain={[0, 'auto']}
-                />
-                {/* Área de gasto; cada vértice también se puede tocar */}
-                <Radar
-                  dataKey="total"
-                  name="Gasto"
-                  stroke="#2563eb"
-                  strokeWidth={2}
-                  fill="#2563eb"
-                  fillOpacity={0.35}
-                  isAnimationActive={false}
-                  dot={(props: { cx: number; cy: number; index: number }) => {
-                    const item = radarData[props.index];
-                    if (!item || !item.id) return <g key={props.index} />;
-                    const isSel = item.id === selectedCategory;
-                    return (
-                      <circle
-                        key={props.index}
-                        cx={props.cx}
-                        cy={props.cy}
-                        r={isSel ? 6 : 4}
-                        fill={isSel ? '#f59e0b' : '#2563eb'}
-                        stroke="#ffffff"
-                        strokeWidth={1.5}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleCategory(item.id)}
-                      />
-                    );
-                  }}
-                />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
+              <div className="flex-1 min-w-0">
+                {/* Nombre y valor */}
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-800 dark:text-white truncate">{c.label}</span>
+                  <span className="font-mono font-bold text-slate-700 dark:text-slate-200 flex-shrink-0">
+                    {money(c.total)} <span className="text-[10px] font-sans font-semibold text-slate-400">{c.percentage.toFixed(0)}%</span>
+                  </span>
+                </div>
+                {/* Barra proporcional a la categoría con más gasto */}
+                <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-full rounded-full bg-blue-600 dark:bg-blue-500" style={{ width: `${Math.max(3, (c.total / maxBar) * 100)}%` }} />
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </>
