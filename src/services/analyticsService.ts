@@ -116,6 +116,48 @@ export function getCategorySpendingBetween(data: AppFinanceData, fromDate: Date,
     .sort((a, b) => b.total - a.total);
 }
 
+/** Total gastado en una categoría y cuántos registros lo componen. */
+export interface CategorySpendCount extends CategorySpend {
+  count: number;
+}
+
+/**
+ * Gastos del mes en curso (del día 1 a hoy) registrados en billetera, por categoría.
+ * Incluye todos los gastos (también los pagos a tarjetas); excluye ingresos,
+ * transferencias y compras hechas con tarjeta de crédito.
+ * Resultado ordenado de mayor a menor valor.
+ */
+export function getMonthWalletSpending(data: AppFinanceData, now: Date = new Date()): CategorySpendCount[] {
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const totals = new Map<string, { total: number; count: number }>();
+
+  for (const mov of data.expenseMovements || []) {
+    if ((mov.type || 'expense') !== 'expense') continue;
+    const t = new Date(mov.date).getTime();
+    if (isNaN(t) || t < from || t > now.getTime()) continue;
+    const amount = toBaseCurrency(mov.amount, mov.moneda, data);
+    if (!(amount > 0)) continue;
+    // La categoría de ingreso (o un ícono desconocido) se agrupa como "Otros"
+    const raw = normalizeIconId(mov.icon);
+    const id = raw === 'pago' ? 'otros' : raw;
+    const cur = totals.get(id) || { total: 0, count: 0 };
+    cur.total += amount;
+    cur.count += 1;
+    totals.set(id, cur);
+  }
+
+  const grandTotal = Array.from(totals.values()).reduce((s, v) => s + v.total, 0);
+  return Array.from(totals.entries())
+    .map(([id, v]) => ({
+      id,
+      label: getIconLabel(id),
+      total: v.total,
+      count: v.count,
+      percentage: grandTotal > 0 ? (v.total / grandTotal) * 100 : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+
 /** Punto diario de la línea de tendencia del saldo en billeteras. */
 export interface BalancePoint {
   key: string;      // 'AAAA-MM-DD'

@@ -1,7 +1,7 @@
 // Pruebas del asesor financiero (sección Análisis → Finanzas)
 import { describe, it, expect } from 'vitest';
 import { analyzeFinances, getAnalysisPeriod } from '../financialAdvisorService';
-import { getMonthCategorySpending } from '../analyticsService';
+import { getMonthCategorySpending, getMonthWalletSpending } from '../analyticsService';
 import { initialFinanceData } from '../defaultData';
 import { AppFinanceData } from '../../models/finance';
 
@@ -33,6 +33,20 @@ describe('getMonthCategorySpending', () => {
     const r = getMonthCategorySpending(data, now);
     expect(r).toHaveLength(1);
     expect(r[0].total).toBe(100);
+  });
+});
+
+describe('getMonthWalletSpending', () => {
+  it('incluye todos los gastos de billetera (también pagos a tarjeta) con su conteo', () => {
+    const data = make({ expenseMovements: [
+      mov({ type: 'expense', amount: 100, icon: 'mercado', date: new Date(2026, 2, 2).toISOString() }),
+      mov({ type: 'expense', amount: 50, icon: 'mercado', date: new Date(2026, 2, 3).toISOString() }),
+      mov({ type: 'expense', amount: 300, icon: 'otros', destinationType: 'card', date: new Date(2026, 2, 4).toISOString() }),
+      mov({ type: 'income', amount: 999, icon: 'pago', date: new Date(2026, 2, 4).toISOString() }),
+      mov({ type: 'transfer', amount: 999, icon: 'otros', date: new Date(2026, 2, 4).toISOString() }),
+    ] } as Partial<AppFinanceData>);
+    const r = getMonthWalletSpending(data, now);
+    expect(r.map(c => [c.id, c.total, c.count])).toEqual([['otros', 300, 1], ['mercado', 150, 2]]);
   });
 });
 

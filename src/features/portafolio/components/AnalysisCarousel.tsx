@@ -1,7 +1,7 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Análisis de finanzas: indicadores del mes y consejos
-//  2. Gastos del mes: todas las categorías, con compras con tarjeta (barras horizontales)
+//  2. Gastos del mes: todos los gastos registrados en billetera, por categoría (barras horizontales)
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
@@ -9,7 +9,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CreditCard, Repeat, Trophy, Receipt } from 'lucide-react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
-import { getMonthCategorySpending } from '../../../services/analyticsService';
+import { getMonthWalletSpending } from '../../../services/analyticsService';
 import { analyzeFinances } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
 import { getIconComponent } from '../../../components/ui/IconPicker';
@@ -28,12 +28,12 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const categories = useMemo(() => getMonthCategorySpending(data, now, true), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categories = useMemo(() => getMonthWalletSpending(data, now), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const port = summary.portafolio;
 
   const money = (v: number) => (hideBalances ? '••••••' : formatCurrency(v, baseCurrency));
 
-  // Barras: todas las categorías con gasto en el mes (incluye compras con tarjeta); el ancho es relativo a la mayor
+  // Barras: categorías con gasto en billetera este mes, de mayor a menor valor; el ancho es relativo a la mayor
   const bars = categories;
   const maxBar = bars[0]?.total || 1;
 
@@ -177,7 +177,9 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
               <div className="flex-1 min-w-0">
                 {/* Nombre y valor */}
                 <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="font-bold text-slate-800 dark:text-white truncate">{c.label}</span>
+                  <span className="font-bold text-slate-800 dark:text-white truncate">
+                    {c.label} <span className="text-[10px] font-semibold text-slate-400">· {c.count} {c.count === 1 ? 'registro' : 'registros'}</span>
+                  </span>
                   <span className="font-mono font-bold text-slate-700 dark:text-slate-200 flex-shrink-0">
                     {money(c.total)} <span className="text-[10px] font-sans font-semibold text-slate-400">{c.percentage.toFixed(0)}%</span>
                   </span>

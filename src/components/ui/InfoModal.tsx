@@ -91,7 +91,7 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     puntos: [
       'Finanzas: qué porcentaje de tus ingresos fue a gastos, a ahorros e inversiones y cuánto quedó disponible; dónde más gastaste, dónde más veces, tu gasto más grande y lo comprado con tarjetas.',
       'Hasta el día 14 muestra el mes anterior; desde el 15, el mes actual.',
-      'Gastos del mes: todas las categorías en las que gastaste este mes, incluidas las compras con tarjeta, de mayor a menor.',
+      'Gastos del mes: todos los gastos registrados en billetera este mes (incluidos los pagos a tarjetas), agrupados por categoría con su número de registros, de mayor a menor valor.',
       'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
     ],
     consejo: 'Las compras con tarjeta se muestran aparte para que una compra a cuotas no infle tus gastos.',
