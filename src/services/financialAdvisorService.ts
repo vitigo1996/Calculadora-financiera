@@ -1,57 +1,45 @@
 // =============================================================
-// Análisis de finanzas: resume los movimientos registrados del periodo.
-//
-// Periodo analizado:
-//  - Del día 1 al 14: el mes anterior completo.
-//  - Desde el día 15: el mes actual, del día 1 a hoy.
+// Análisis de finanzas: resume lo guardado en Registro para un mes
+// calendario (el mes actual, del día 1 a hoy, o el mes anterior completo).
 //
 // Qué se cuenta:
-//  - Gastos: todos los gastos de Registro (billeteras y portafolio),
-//    incluidos los pagos a deudas, MÁS las compras con tarjeta de crédito.
-//    Los pagos a tarjetas NO se cuentan (la compra ya está contada).
+//  - Gastos: los gastos de Registro desde billeteras y las compras con
+//    tarjeta de crédito (una compra a cuotas cuenta una vez, por su valor
+//    total). Los pagos a tarjetas NO se cuentan (la compra ya está contada).
 //  - Ahorro e inversión: transferencias de billeteras al portafolio,
 //    menos lo retirado del portafolio. Las transferencias entre
 //    billeteras no se cuentan.
-//  - Ingresos: el dinero que entra (ingresos registrados).
+//  - Pagos a deudas: gastos registrados como abono a una deuda u obligación
+//    (ya incluidos en los gastos).
 //  - Sueldo: el sueldo bruto del usuario principal configurado en Ajustes.
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
 import { toBaseCurrency, parsePurchaseDate } from './financeCalculations';
-import { getCategorySpendingBetween } from './analyticsService';
+import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
+
+export type AnalysisMonth = 'actual' | 'anterior';
 
 export interface FinancialAnalysis {
   periodLabel: string;             // Solo el mes: 'Noviembre'
-  partial: boolean;                // true si el mes analizado aún no termina
-  ingresos: number;                // Dinero que entró
+  partial: boolean;                // true si es el mes actual (aún no termina)
   gastos: number;                  // Gastos de Registro (sin pagos a tarjeta) + compras con tarjeta
+  categorias: CategorySpend[];     // En qué se gastó, de mayor a menor
   ahorrado: number;                // Neto llevado a ahorros e inversiones
-  tarjetas: number;                // Parte de los gastos hecha con tarjetas de crédito
-  pagosDeudas: number;             // Pagos a deudas (incluidos en gastos)
-  balance: number;                 // Ingresos − gastos − ahorro neto
+  pagosDeudas: number;             // Pagos a deudas y obligaciones (incluidos en gastos)
   sueldo: number;                  // Sueldo bruto del usuario principal (Ajustes)
   pctSueldoGastado: number | null; // Gastos sobre el sueldo (null sin sueldo)
-  pctIngresosGastado: number | null; // Gastos sobre los ingresos (null sin ingresos)
-  tasaAhorro: number | null;       // Ahorro neto sobre los ingresos (null sin ingresos)
   promedioDiario: number;          // Gasto promedio por día del periodo
-  proyeccion: number | null;       // Gasto estimado al cierre del mes (solo periodo en curso)
-  mesAnterior: { label: string; gastos: number; variacion: number | null }; // Comparación con el mes anterior (mismos días si el mes va en curso)
-  topCategoria: { id: string; label: string; total: number; pct: number } | null; // Donde más se gastó
+  proyeccion: number | null;       // Gasto estimado al cierre del mes (solo mes actual)
   mayorGasto: { name: string; amount: number } | null; // El gasto individual más grande
 }
 
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const DIA_CAMBIO = 15; // Desde este día se analiza el mes en curso
 
-/** Periodo a analizar según la fecha de hoy. */
-export function getAnalysisPeriod(now: Date = new Date()): { from: Date; to: Date; label: string; partial: boolean } {
-  if (now.getDate() >= DIA_CAMBIO) {
-    return {
-      from: new Date(now.getFullYear(), now.getMonth(), 1),
-      to: now,
-      label: MONTHS[now.getMonth()],
-      partial: true,
-    };
+/** Rango del mes calendario: el actual (del día 1 a hoy) o el anterior completo. */
+export function getAnalysisPeriod(now: Date = new Date(), month: AnalysisMonth = 'actual'): { from: Date; to: Date; label: string; partial: boolean } {
+  if (month === 'actual') {
+    return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: now, label: MONTHS[now.getMonth()], partial: true };
   }
   const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return {
@@ -73,100 +61,64 @@ function kinds(data: AppFinanceData, mov: ExpenseMovement): { src: 'billetera' |
   return { src, dst };
 }
 
-/** Gastos del rango: Registro (sin pagos a tarjeta) + compras con tarjeta. */
-function gastosEntre(data: AppFinanceData, from: Date, to: Date) {
-  let total = 0, tarjetas = 0, pagosDeudas = 0;
-  let mayor: FinancialAnalysis['mayorGasto'] = null;
+/** Analiza el mes indicado (actual o anterior). */
+export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), month: AnalysisMonth = 'actual'): FinancialAnalysis {
+  const { from, to, label, partial } = getAnalysisPeriod(now, month);
+  const inRange = (d: Date | null) => !!d && !isNaN(d.getTime()) && d >= from && d <= to;
+  let gastos = 0, ahorrado = 0, retirado = 0, pagosDeudas = 0;
+  let mayorGasto: FinancialAnalysis['mayorGasto'] = null;
   const consider = (name: string, amount: number) => {
-    if (!mayor || amount > mayor.amount) mayor = { name, amount };
+    if (!mayorGasto || amount > mayorGasto.amount) mayorGasto = { name, amount };
   };
-  for (const mov of data.expenseMovements || []) {
-    if ((mov.type || 'expense') !== 'expense' || mov.destinationType === 'card') continue;
-    const d = new Date(mov.date);
-    if (isNaN(d.getTime()) || d < from || d > to) continue;
-    const amount = toBaseCurrency(mov.amount, mov.moneda, data);
-    if (!(amount > 0)) continue;
-    total += amount;
-    if (mov.destinationType === 'deuda') pagosDeudas += amount;
-    consider(mov.name || 'Gasto', amount);
-  }
-  for (const card of data.creditCards || []) {
-    for (const p of card.purchases || []) {
-      const d = parsePurchaseDate(p.date, p.id);
-      if (!d || d < from || d > to) continue;
-      const amount = toBaseCurrency(p.amount, p.moneda || card.moneda, data);
-      if (!(amount > 0)) continue;
-      total += amount;
-      tarjetas += amount;
-      consider(p.concept || 'Compra con tarjeta', amount);
-    }
-  }
-  return { total, tarjetas, pagosDeudas, mayor: mayor as FinancialAnalysis['mayorGasto'] };
-}
 
-/** Resume los movimientos del periodo actual de análisis. */
-export function analyzeFinances(data: AppFinanceData, now: Date = new Date()): FinancialAnalysis {
-  const { from, to, label, partial } = getAnalysisPeriod(now);
-  let ingresos = 0, ahorrado = 0, retirado = 0;
-
+  // Movimientos de Registro
   for (const mov of data.expenseMovements || []) {
-    const d = new Date(mov.date);
-    if (isNaN(d.getTime()) || d < from || d > to) continue;
+    if (!inRange(new Date(mov.date))) continue;
     const amount = toBaseCurrency(mov.amount, mov.moneda, data);
     const type = mov.type || 'expense';
-    if (type === 'income') {
-      ingresos += amount;
-    } else if (type === 'transfer') {
+    if (type === 'transfer') {
       // Solo cuenta lo que pasa entre billeteras y ahorros/inversiones
       const { src, dst } = kinds(data, mov);
       if (src === 'billetera' && dst === 'portfolio') ahorrado += amount;
       else if (src === 'portfolio' && dst === 'billetera') retirado += amount;
+    } else if (type === 'expense' && mov.destinationType !== 'card' && amount > 0) {
+      gastos += amount;
+      if (mov.destinationType === 'deuda' || mov.destinationType === 'obligation') pagosDeudas += amount;
+      consider(mov.name || 'Gasto', amount);
     }
   }
 
-  const g = gastosEntre(data, from, to);
-  const gastos = g.total;
-  const neto = ahorrado - retirado;
+  // Compras con tarjeta registradas (valor total, una sola vez)
+  for (const card of data.creditCards || []) {
+    for (const p of card.purchases || []) {
+      if (!inRange(parsePurchaseDate(p.date, p.id))) continue;
+      const amount = toBaseCurrency(p.amount, p.moneda || card.moneda, data);
+      if (!(amount > 0)) continue;
+      gastos += amount;
+      consider(p.concept || 'Compra con tarjeta', amount);
+    }
+  }
 
   // Sueldo bruto del usuario principal
   const p1 = (data.people || [])[0];
   const sueldo = p1 ? toBaseCurrency(p1.monthlyIncome || 0, p1.moneda || 'COP', data) : 0;
 
-  // Promedio diario y proyección al cierre del mes
+  // Promedio diario y proyección al cierre (solo mes actual)
   const dias = partial ? now.getDate() : to.getDate();
   const diasMes = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
   const promedioDiario = dias > 0 ? gastos / dias : 0;
 
-  // Mes anterior: completo, o los mismos días si el mes analizado va en curso
-  const prevFrom = new Date(from.getFullYear(), from.getMonth() - 1, 1);
-  const prevDias = new Date(from.getFullYear(), from.getMonth(), 0).getDate();
-  const prevTo = new Date(from.getFullYear(), from.getMonth() - 1, partial ? Math.min(now.getDate(), prevDias) : prevDias, 23, 59, 59, 999);
-  const prevGastos = gastosEntre(data, prevFrom, prevTo).total;
-
-  // Categoría con más gasto (incluye compras con tarjeta, sin pagos a tarjeta)
-  const top = getCategorySpendingBetween(data, from, to, true)[0];
-
   return {
     periodLabel: label,
     partial,
-    ingresos,
     gastos,
-    ahorrado: neto,
-    tarjetas: g.tarjetas,
-    pagosDeudas: g.pagosDeudas,
-    balance: ingresos - gastos - neto,
+    categorias: getCategorySpendingBetween(data, from, to, true),
+    ahorrado: ahorrado - retirado,
+    pagosDeudas,
     sueldo,
     pctSueldoGastado: sueldo > 0 ? (gastos / sueldo) * 100 : null,
-    pctIngresosGastado: ingresos > 0 ? (gastos / ingresos) * 100 : null,
-    tasaAhorro: ingresos > 0 ? (neto / ingresos) * 100 : null,
     promedioDiario,
     proyeccion: partial ? promedioDiario * diasMes : null,
-    mesAnterior: {
-      label: MONTHS[prevFrom.getMonth()],
-      gastos: prevGastos,
-      variacion: prevGastos > 0 ? ((gastos - prevGastos) / prevGastos) * 100 : null,
-    },
-    topCategoria: top && gastos > 0 ? { id: top.id, label: top.label, total: top.total, pct: (top.total / gastos) * 100 } : null,
-    mayorGasto: g.mayor,
+    mayorGasto,
   };
 }

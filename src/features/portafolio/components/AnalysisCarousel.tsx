@@ -1,17 +1,17 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Análisis de finanzas: gastos sobre el sueldo e indicadores del periodo
-//  2. Gastos del mes: las 5 categorías con más gasto, con compras con tarjeta y sin pagos a tarjetas (barras horizontales)
+//  1. Análisis de finanzas: resumen corto de gastos, ahorro, deudas y un consejo
+//  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
+// Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 //  3. Proporción del portafolio (torta isométrica)
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
-import { getMonthCategorySpending } from '../../../services/analyticsService';
-import { analyzeFinances, MONTHS } from '../../../services/financialAdvisorService';
+import { analyzeFinances, AnalysisMonth, getAnalysisPeriod } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
-import { ArrowDownLeft, PiggyBank, Scale, CalendarDays, TrendingUp, TrendingDown, Trophy, CreditCard, Landmark, Receipt } from 'lucide-react';
+import { Wallet, PiggyBank, Landmark, Receipt, Lightbulb } from 'lucide-react';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
@@ -28,12 +28,17 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
 
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
-  const categories = useMemo(() => getMonthCategorySpending(data, now, true), [data, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [month, setMonth] = useState<AnalysisMonth>('actual'); // Mes analizado: actual o anterior
+  const analysis = useMemo(
+    () => analyzeFinances(data, now, month),
+    [data, month, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const categories = analysis.categorias;
   const port = summary.portafolio;
 
   const money = (v: number) => (hideBalances ? '••••••' : formatCurrency(v, baseCurrency));
 
-  // Barras: las 5 categorías con más gasto este mes (compras con tarjeta por su valor total, sin pagos a tarjetas); el ancho es relativo a la mayor
+  // Barras: las 5 categorías con más gasto del mes elegido (compras con tarjeta por su valor total, sin pagos a tarjetas); el ancho es relativo a la mayor
   const bars = categories.slice(0, 5);
   const maxBar = bars[0]?.total || 1;
 
@@ -88,91 +93,104 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
     <div className="h-48 flex items-center justify-center text-center text-xs text-slate-400 dark:text-slate-500 px-6">{text}</div>
   );
 
-  // ---------- Análisis de finanzas: resumen del periodo ----------
-  const analysis = useMemo(
-    () => analyzeFinances(data, now),
-    [data, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
+  // ---------- Selector de mes (actual / anterior), compartido por Finanzas y Gastos del mes ----------
+  const monthSwitch = (
+    <div className="-mt-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700/60">
+      {(['actual', 'anterior'] as AnalysisMonth[]).map(m => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => setMonth(m)}
+          className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            month === m ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          {getAnalysisPeriod(now, m).label}
+          <span className={`ml-1 text-[10px] font-semibold ${month === m ? 'text-blue-100' : 'text-slate-400'}`}>
+            {m === 'actual' ? 'actual' : 'anterior'}
+          </span>
+        </button>
+      ))}
+    </div>
   );
-  const pct = (v: number) => `${Math.round(v)}%`;
-  type Insight = { icon: React.ComponentType<{ className?: string }>; title: string; detail: string; value: string; tone?: 'good' | 'bad' };
+
+  // ---------- Análisis de finanzas: resumen corto del mes ----------
   const a = analysis;
-  const insights: Insight[] = [];
-  insights.push({
-    icon: ArrowDownLeft, title: 'Ingresos', value: money(a.ingresos),
-    detail: a.pctIngresosGastado != null ? `Gastaste el ${pct(a.pctIngresosGastado)} de lo que entró` : 'Sin ingresos registrados',
-  });
-  insights.push({
-    icon: PiggyBank, title: 'Ahorro e inversión', value: money(a.ahorrado), tone: a.ahorrado > 0 ? 'good' : a.ahorrado < 0 ? 'bad' : undefined,
-    detail: a.tasaAhorro != null ? `${pct(a.tasaAhorro)} de tus ingresos (meta sana: 20%)` : 'Transferencias al portafolio',
-  });
-  insights.push({
-    icon: Scale, title: 'Balance', value: money(a.balance), tone: a.balance >= 0 ? 'good' : 'bad',
-    detail: a.balance >= 0 ? 'Lo que quedó tras gastos y ahorro' : 'Salió más dinero del que entró',
-  });
-  insights.push({
-    icon: CalendarDays, title: 'Gasto diario', value: money(a.promedioDiario),
-    detail: a.proyeccion != null ? `A este ritmo cierras el mes en ${money(a.proyeccion)}` : 'Promedio por día del mes',
-  });
-  if (a.mesAnterior.variacion != null) {
-    const up = a.mesAnterior.variacion > 0;
-    insights.push({
-      icon: up ? TrendingUp : TrendingDown, title: `Frente a ${a.mesAnterior.label}`, tone: up ? 'bad' : 'good',
-      value: `${up ? '+' : ''}${pct(a.mesAnterior.variacion)}`,
-      detail: `${a.partial ? 'Mismos días: ' : ''}${money(a.mesAnterior.gastos)} gastados`,
-    });
+  const pct = (v: number) => `${Math.round(v)}%`;
+  const topCats = a.categorias.slice(0, 3);
+
+  // Consejo según el ritmo de gasto frente al sueldo
+  let consejo: string;
+  if (a.gastos <= 0) {
+    consejo = 'Aún no hay gastos registrados en este mes.';
+  } else if (a.partial && a.proyeccion != null) {
+    consejo = `Gastas en promedio ${money(a.promedioDiario)} al día. A este ritmo cerrarás el mes en ${money(a.proyeccion)}`;
+    if (a.sueldo > 0) {
+      const pp = (a.proyeccion / a.sueldo) * 100;
+      consejo += pp > 100
+        ? `, más que tu sueldo (${pct(pp)}). Conviene bajar el ritmo.`
+        : pp > 80
+          ? ` (${pct(pp)} de tu sueldo). Vas justo: cuida los gastos que no sean necesarios.`
+          : ` (${pct(pp)} de tu sueldo). Vas bien.`;
+    } else {
+      consejo += '.';
+    }
+  } else {
+    consejo = `Gastaste en promedio ${money(a.promedioDiario)} al día`;
+    consejo += a.pctSueldoGastado != null ? `, el ${pct(a.pctSueldoGastado)} de tu sueldo.` : '.';
   }
-  if (a.topCategoria) {
-    insights.push({ icon: Trophy, title: a.topCategoria.label, value: money(a.topCategoria.total), detail: `Tu mayor gasto: ${pct(a.topCategoria.pct)} del total` });
-  }
-  if (a.tarjetas > 0) {
-    insights.push({ icon: CreditCard, title: 'Con tarjeta de crédito', value: money(a.tarjetas), detail: `${pct((a.tarjetas / a.gastos) * 100)} de tus gastos` });
-  }
-  if (a.pagosDeudas > 0) {
-    insights.push({ icon: Landmark, title: 'Pagos a deudas', value: money(a.pagosDeudas), detail: `${pct((a.pagosDeudas / a.gastos) * 100)} de tus gastos` });
-  }
-  if (a.mayorGasto) {
-    insights.push({ icon: Receipt, title: 'Gasto más grande', value: money(a.mayorGasto.amount), detail: a.mayorGasto.name });
-  }
+
+  // Fila de dato: ícono, título, detalle corto y valor
+  const row = (Icon: React.ComponentType<{ className?: string }>, title: string, detail: string | null, value: string) => (
+    <div className="flex items-center gap-3 py-2.5">
+      <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+        <Icon className="w-4 h-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-bold text-slate-800 dark:text-white">{title}</p>
+        {detail && <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{detail}</p>}
+      </div>
+      <span className="text-sm font-mono font-bold text-slate-800 dark:text-slate-100 flex-shrink-0">{value}</span>
+    </div>
+  );
 
   const slideFinanzas = (
     <>
-      <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 -mt-1">{analysis.periodLabel}</p>
-      {/* Total de gastos: porcentaje del sueldo bruto configurado que se ha gastado */}
+      {monthSwitch}
+
+      {/* Gastos: cuánto y en qué */}
       <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-3 space-y-2">
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Total de gastos</span>
-          {analysis.pctSueldoGastado != null && (
-            <span className="text-base font-extrabold text-rose-600 dark:text-rose-400">{Math.round(analysis.pctSueldoGastado)}%</span>
-          )}
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <Wallet className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Gastos
+          </span>
+          <span className="text-base font-extrabold font-mono text-slate-900 dark:text-white">{money(a.gastos)}</span>
         </div>
-        {analysis.pctSueldoGastado != null ? (
-          <>
-            <div className="h-3 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700">
-              <div className="h-full rounded-full bg-rose-500" style={{ width: `${Math.min(100, analysis.pctSueldoGastado)}%` }} />
-            </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400">del sueldo gastado</p>
-          </>
-        ) : (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Configura tu sueldo en Ajustes para ver qué porcentaje has gastado.</p>
+        {a.pctSueldoGastado != null && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">{pct(a.pctSueldoGastado)} de tu sueldo</p>
+        )}
+        {topCats.length > 0 && (
+          <div className="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700/60">
+            {topCats.map(c => (
+              <div key={c.id} className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-600 dark:text-slate-300 truncate">{c.label}</span>
+                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 flex-shrink-0">{money(c.total)}</span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
-      {/* Indicadores del periodo: cortos y basados en lo registrado */}
       <div className="divide-y divide-slate-200 dark:divide-slate-800">
-        {insights.map(it => (
-          <div key={it.title} className="flex items-center gap-3 py-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-              <it.icon className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-800 dark:text-white">{it.title}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{it.detail}</p>
-            </div>
-            <span className={`text-sm font-mono font-bold flex-shrink-0 ${it.tone === 'good' ? 'text-emerald-600 dark:text-emerald-400' : it.tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}`}>
-              {it.value}
-            </span>
-          </div>
-        ))}
+        {row(PiggyBank, 'Ahorro e inversión', 'Llevado al portafolio', money(a.ahorrado))}
+        {row(Landmark, 'Pagos a deudas', 'Abonos a deudas y obligaciones', money(a.pagosDeudas))}
+        {a.mayorGasto && row(Receipt, 'Gasto más grande', a.mayorGasto.name, money(a.mayorGasto.amount))}
+      </div>
+
+      {/* Consejo corto según el promedio de gasto */}
+      <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 p-3 flex gap-2.5">
+        <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+        <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">{consejo}</p>
       </div>
     </>
   );
@@ -180,9 +198,9 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   // ---------- Gastos por categoría (lista de barras horizontales) ----------
   const slideCategorias = (
     <>
-      <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 -mt-1">{MONTHS[now.getMonth()]}</p>
+      {monthSwitch}
       {bars.length === 0 ? (
-        empty('Aún no hay gastos este mes.')
+        empty('Aún no hay gastos en este mes.')
       ) : (
         <div className="space-y-3">
           {bars.map(c => (

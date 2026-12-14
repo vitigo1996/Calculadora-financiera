@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Lightbulb } from 'lucide-react';
 
 interface InfoModalProps {
@@ -87,15 +88,12 @@ export const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Análisis': {
-    resumen: 'Cómo se mueve tu dinero según lo que registras. Desliza a los lados para cambiar de gráfica.',
+    resumen: 'Te muestra cómo se comportan tus finanzas en el mes, con base en lo que guardas en Registro. Puedes cambiar entre el mes actual y el anterior.',
     puntos: [
-      'Finanzas: porcentaje del sueldo bruto gastado, ingresos, ahorro e inversión, balance, gasto diario, comparación con el mes anterior, categoría principal, compras con tarjeta, pagos a deudas y gasto más grande.',
-      'Gastos: todo lo gastado desde billeteras y tarjetas de crédito, incluidos los pagos a deudas; los pagos a tarjetas no se cuentan. Ahorro: transferencias al portafolio (no entre billeteras).',
-      'Hasta el día 14 muestra el mes anterior; desde el 15, el mes actual.',
-      'Gastos del mes: las 5 categorías con más gasto este mes. Las compras con tarjeta cuentan una sola vez por su valor total (aunque sean a cuotas) y los pagos a tarjetas no se suman.',
-      'Portafolio: proporción de cada ahorro o inversión; toca una porción para resaltarla.',
+      'Finanzas: un resumen corto de tus gastos, ahorro, deudas y un consejo.',
+      'Gastos del mes: las categorías en las que más gastas.',
+      'Portafolio: cómo se reparten tus ahorros e inversiones.',
     ],
-    consejo: 'Una compra a cuotas se cuenta completa en el mes en que la hiciste; los pagos a la tarjeta no se vuelven a contar.',
   },
 };
 
@@ -103,16 +101,19 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, title, onClose }) 
   if (!isOpen || !title) return null;
   const info = INFO_CONTENT[title];
 
-  return (
+  // Se monta en <body> para quedar por encima de la barra inferior de navegación
+  return createPortal(
     // Fondo oscuro: tocar fuera del recuadro también cierra la ayuda
     <div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn modal-backdrop-scroll"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-scaleUp space-y-4 modal-card-scroll"
+        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl max-w-sm w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl animate-scaleUp modal-card-scroll"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Contenido desplazable: el botón "Entendido" queda siempre visible abajo */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 pb-4 space-y-4">
         {/* Encabezado: ícono + título + idea principal */}
         <div className="text-center">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl font-black border border-blue-200 dark:border-blue-800/60">
@@ -146,16 +147,20 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, title, onClose }) 
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm"
-        >
-          Entendido
-        </button>
+        </div>
+
+        <div className="px-6 pb-6 pt-2 flex-shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm"
+          >
+            Entendido
+          </button>
+        </div>
       </div>
     </div>
-  );
+  , document.body);
 };
 
 export const InfoButton: React.FC<{ onClick: (e?: React.MouseEvent) => void }> = ({ onClick }) => (
