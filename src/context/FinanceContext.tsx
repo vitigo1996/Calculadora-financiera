@@ -36,7 +36,6 @@ interface FinanceContextType {
   addExpenseMovement: (movement: NewMovementInput) => void;
   updateExpenseMovement: (id: string, updated: Partial<ExpenseMovement>) => void;
   deleteExpenseMovement: (id: string) => void;
-  reorderExpenseMovements: (fromIndex: number, toIndex: number) => void;
   addDeudaItem: (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => void;
   updateDeudaItem: (id: string, updated: Partial<DeudaItem>) => void;
   deleteDeudaItem: (id: string) => void;
@@ -217,19 +216,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Eliminar movimiento revirtiendo exactamente su efecto sobre saldos, tarjetas y deudas
   const deleteExpenseMovement = (id: string) => {
     setData(prev => revertMovement(prev, id));
-  };
-
-  const reorderExpenseMovements = (fromIndex: number, toIndex: number) => {
-    setData(prev => {
-      const list = [...(prev.expenseMovements || [])];
-      if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length) return prev;
-      const [moved] = list.splice(fromIndex, 1);
-      list.splice(toIndex, 0, moved);
-      return {
-        ...prev,
-        expenseMovements: list
-      };
-    });
   };
 
   const addDeudaItem = (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => {
@@ -635,7 +621,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         addExpenseMovement,
         updateExpenseMovement,
         deleteExpenseMovement,
-        reorderExpenseMovements,
         addDeudaItem,
         updateDeudaItem,
         deleteDeudaItem,

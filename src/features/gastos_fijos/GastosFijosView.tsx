@@ -27,6 +27,7 @@ import {
   Check,
   GripVertical
 } from 'lucide-react';
+import { ModalPortal } from '../../components/ui/ModalPortal';
 
 /**
  * Gastos fijos. `only` permite mostrar una sola sección
@@ -308,7 +309,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                               onConfirm: () => deleteHousingExpense(item.id)
                             });
                           }}
-                          className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                          className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                           title="Eliminar gasto"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -482,7 +483,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                               onConfirm: () => deleteObligation(ob.id)
                             });
                           }}
-                          className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                          className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                           title="Eliminar obligación"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -555,146 +556,150 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
 
       {/* Modal: Crear / Editar Vivienda */}
       {showHousingModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-800 dark:text-white">
-                {editingHousingObj ? 'Editar Gasto de Vivienda' : 'Nuevo Gasto de Vivienda'}
-              </h3>
-              <button
-                onClick={() => setShowHousingModal(false)}
-                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveHousing} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
-                <input
-                  type="text"
-                  value={housingName}
-                  onChange={e => setHousingName(e.target.value)}
-                  placeholder="Ej. Gasto 1, Arriendo, Servicio"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-                  required
-                />
-              </div>
-
-              {/* Valor Mensual con Calculadora */}
-              <AmountCalculatorInput
-                label="Valor Mensual"
-                value={housingTotal}
-                onChange={setHousingTotal}
-                placeholder="0"
-                required
-                title="Ajuste"
-              />
-
-              {/* Fecha Límite de Pago */}
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Fecha Límite de Pago
-                </label>
-                <CustomSelect
-                  value={housingPaymentDay}
-                  onChange={val => setHousingPaymentDay(val)}
-                  options={DAY_OPTIONS}
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-3">
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                  {editingHousingObj ? 'Editar Gasto de Vivienda' : 'Nuevo Gasto de Vivienda'}
+                </h3>
                 <button
-                  type="button"
                   onClick={() => setShowHousingModal(false)}
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
                 >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
-                >
-                  {editingHousingObj ? 'Actualizar' : 'Guardar'}
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleSaveHousing} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
+                  <input
+                    type="text"
+                    value={housingName}
+                    onChange={e => setHousingName(e.target.value)}
+                    placeholder="Ej. Gasto 1, Arriendo, Servicio"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Valor Mensual con Calculadora */}
+                <AmountCalculatorInput
+                  label="Valor Mensual"
+                  value={housingTotal}
+                  onChange={setHousingTotal}
+                  placeholder="0"
+                  required
+                  title="Ajuste"
+                />
+
+                {/* Fecha Límite de Pago */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    Fecha Límite de Pago
+                  </label>
+                  <CustomSelect
+                    value={housingPaymentDay}
+                    onChange={val => setHousingPaymentDay(val)}
+                    options={DAY_OPTIONS}
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowHousingModal(false)}
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+                  >
+                    {editingHousingObj ? 'Actualizar' : 'Guardar'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Crear / Editar Obligación (Cuota Mensual + Total Deuda) */}
       {showObligationModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-800 dark:text-white">
-                {editingObligationObj ? 'Editar Obligación' : 'Nueva Obligación'}
-              </h3>
-              <button
-                onClick={() => setShowObligationModal(false)}
-                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveObligation} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
-                <input
-                  type="text"
-                  value={obligationName}
-                  onChange={e => setObligationName(e.target.value)}
-                  placeholder="Ej. Obligación 1, Crédito, Cuota mensual"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-                  required
-                />
-              </div>
-
-              {/* Cuota con Calculadora */}
-              <AmountCalculatorInput
-                label="Cuota Mensual"
-                value={obligationMonthlyPayment}
-                onChange={setObligationMonthlyPayment}
-                placeholder="0"
-                required
-                title="Ajuste"
-              />
-
-              {/* Fecha Límite de Pago */}
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Fecha Límite de Pago
-                </label>
-                <CustomSelect
-                  value={obligationPaymentDay}
-                  onChange={val => setObligationPaymentDay(val)}
-                  options={DAY_OPTIONS}
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-3">
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                  {editingObligationObj ? 'Editar Obligación' : 'Nueva Obligación'}
+                </h3>
                 <button
-                  type="button"
                   onClick={() => setShowObligationModal(false)}
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
                 >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
-                >
-                  {editingObligationObj ? 'Actualizar' : 'Guardar'}
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleSaveObligation} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
+                  <input
+                    type="text"
+                    value={obligationName}
+                    onChange={e => setObligationName(e.target.value)}
+                    placeholder="Ej. Obligación 1, Crédito, Cuota mensual"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Cuota con Calculadora */}
+                <AmountCalculatorInput
+                  label="Cuota Mensual"
+                  value={obligationMonthlyPayment}
+                  onChange={setObligationMonthlyPayment}
+                  placeholder="0"
+                  required
+                  title="Ajuste"
+                />
+
+                {/* Fecha Límite de Pago */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    Fecha Límite de Pago
+                  </label>
+                  <CustomSelect
+                    value={obligationPaymentDay}
+                    onChange={val => setObligationPaymentDay(val)}
+                    options={DAY_OPTIONS}
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowObligationModal(false)}
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+                  >
+                    {editingObligationObj ? 'Actualizar' : 'Guardar'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Confirmation Modal */}

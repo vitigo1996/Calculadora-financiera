@@ -44,6 +44,7 @@ import {
   Filter,
   CreditCard
 } from 'lucide-react';
+import { ModalPortal } from '../../components/ui/ModalPortal';
 
 export const BilleteraView: React.FC = () => {
   const {
@@ -56,7 +57,6 @@ export const BilleteraView: React.FC = () => {
     addExpenseMovement,
     updateExpenseMovement,
     deleteExpenseMovement,
-    reorderExpenseMovements,
     addCardPurchase,
     updateCardPurchase,
     deleteCardPurchaseRecord
@@ -91,7 +91,6 @@ export const BilleteraView: React.FC = () => {
   const [isEditingBilletera, setIsEditingBilletera] = useState(false);
   const [isEditingMovements, setIsEditingMovements] = useState(false);
   const [draggedBilleteraIdx, setDraggedBilleteraIdx] = useState<number | null>(null);
-  const [draggedMovementIdx, setDraggedMovementIdx] = useState<number | null>(null);
 
   // Pagination for movements (10 records at a time)
   const [visibleMovementsCount, setVisibleMovementsCount] = useState(10);
@@ -191,23 +190,16 @@ export const BilleteraView: React.FC = () => {
 
   const movements = React.useMemo(() => data.expenseMovements || [], [data.expenseMovements]);
 
-  // Registro unificado: movimientos de billetera + compras con tarjeta.
-  // Las compras se intercalan por fecha respetando el orden de los movimientos.
+  // Registro unificado: movimientos de billetera + compras con tarjeta,
+  // ordenados por fecha (el más reciente primero)
   const allEntries = React.useMemo<RegistroEntry[]>(() => {
-    const time = (d: Date | null) => (d ? d.getTime() : 0);
-    const purchases = (data.creditCards || [])
-      .flatMap(card => (card.purchases || [])
-        .map(purchase => ({ entry: { kind: 'card', card, purchase } as RegistroEntry, t: time(parsePurchaseDate(purchase.date, purchase.id)) })))
-      .sort((a, b) => b.t - a.t);
-    const out: RegistroEntry[] = [];
-    let j = 0;
-    for (const mov of movements) {
-      const t = new Date(mov.date).getTime() || 0;
-      while (j < purchases.length && purchases[j].t >= t) out.push(purchases[j++].entry);
-      out.push({ kind: 'mov', mov });
-    }
-    while (j < purchases.length) out.push(purchases[j++].entry);
-    return out;
+    const time = (d: Date | null) => (d && !isNaN(d.getTime()) ? d.getTime() : 0);
+    const items: { entry: RegistroEntry; t: number }[] = [
+      ...movements.map(mov => ({ entry: { kind: 'mov', mov } as RegistroEntry, t: time(new Date(mov.date)) })),
+      ...(data.creditCards || []).flatMap(card => (card.purchases || [])
+        .map(purchase => ({ entry: { kind: 'card', card, purchase } as RegistroEntry, t: time(parsePurchaseDate(purchase.date, purchase.id)) }))),
+    ];
+    return items.sort((a, b) => b.t - a.t).map(i => i.entry);
   }, [movements, data.creditCards]);
 
   // 1. Filtrar por tiempo (1 mes, 2 meses, 3 meses o todo)
@@ -397,7 +389,7 @@ export const BilleteraView: React.FC = () => {
                                 onConfirm: () => deleteBilleteraItem(item.id)
                               });
                             }}
-                            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                            className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                             title="Eliminar cuenta"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -594,7 +586,7 @@ export const BilleteraView: React.FC = () => {
                                   onConfirm: () => deleteCardPurchaseRecord(card.id, p.id)
                                 });
                               }}
-                              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                              className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                               title="Eliminar esta compra"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -607,7 +599,6 @@ export const BilleteraView: React.FC = () => {
 
                   // ----- Movimiento de billetera -----
                   const mov = entry.mov;
-                  const movIdx = movements.indexOf(mov); // índice real para reordenar
                   const isIncome = mov.type === 'income';
                   const isTransfer = mov.type === 'transfer';
                   const MovementIcon = getIconComponent(mov.icon || (isIncome ? 'banknote' : isTransfer ? 'layers' : 'shopping_bag'));
@@ -620,33 +611,9 @@ export const BilleteraView: React.FC = () => {
                   return (
                     <div
                       key={mov.id}
-                      draggable={isEditingMovements}
-                      onDragStart={(e) => {
-                        setDraggedMovementIdx(movIdx);
-                        e.dataTransfer.effectAllowed = 'move';
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (draggedMovementIdx !== null && draggedMovementIdx !== movIdx) {
-                          reorderExpenseMovements(draggedMovementIdx, movIdx);
-                        }
-                        setDraggedMovementIdx(null);
-                      }}
-                      onDragEnd={() => setDraggedMovementIdx(null)}
-                      className={`p-4 transition-colors flex items-center justify-between gap-3 bg-white dark:bg-slate-900 ${
-                        isEditingMovements ? 'cursor-move select-none' : ''
-                      }`}
+                      className="p-4 transition-colors flex items-center justify-between gap-3 bg-white dark:bg-slate-900"
                     >
                       <div className="flex items-start gap-3 min-w-0 flex-1">
-                        {isEditingMovements && (
-                          <div className="text-slate-400 dark:text-slate-500 cursor-grab active:cursor-grabbing p-1 flex-shrink-0 mt-0.5">
-                            <GripVertical className="w-4 h-4" />
-                          </div>
-                        )}
 
                         <button
                           type="button"
@@ -738,7 +705,7 @@ export const BilleteraView: React.FC = () => {
                                 onConfirm: () => deleteExpenseMovement(mov.id)
                               });
                             }}
-                            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                            className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                             title="Eliminar este registro"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -768,61 +735,63 @@ export const BilleteraView: React.FC = () => {
 
       {/* Modal: Crear / Editar Billetera */}
       {showAddBilleteraModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-800 dark:text-white">
-                {editingBilleteraObj ? 'Editar Cuenta' : 'Nueva Cuenta'}
-              </h3>
-              <button
-                onClick={() => setShowAddBilleteraModal(false)}
-                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveBilletera} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
-                <input
-                  type="text"
-                  value={billeteraName}
-                  onChange={e => setBilleteraName(e.target.value)}
-                  placeholder="Ej. Billetera Principal, Efectivo, Banco"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-                  required
-                />
-              </div>
-
-              {/* Saldo con Calculadora */}
-              <AmountCalculatorInput
-                label="Saldo"
-                value={billeteraBalance}
-                onChange={setBilleteraBalance}
-                placeholder="0"
-                title="Ajuste"
-              />
-
-              <div className="flex items-center gap-2 pt-3">
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                  {editingBilleteraObj ? 'Editar Cuenta' : 'Nueva Cuenta'}
+                </h3>
                 <button
-                  type="button"
                   onClick={() => setShowAddBilleteraModal(false)}
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
                 >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
-                >
-                  {editingBilleteraObj ? 'Actualizar' : 'Guardar'}
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleSaveBilletera} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
+                  <input
+                    type="text"
+                    value={billeteraName}
+                    onChange={e => setBilleteraName(e.target.value)}
+                    placeholder="Ej. Billetera Principal, Efectivo, Banco"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Saldo con Calculadora */}
+                <AmountCalculatorInput
+                  label="Saldo"
+                  value={billeteraBalance}
+                  onChange={setBilleteraBalance}
+                  placeholder="0"
+                  title="Ajuste"
+                />
+
+                <div className="flex items-center gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBilleteraModal(false)}
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+                  >
+                    {editingBilleteraObj ? 'Actualizar' : 'Guardar'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Registrar Movimiento

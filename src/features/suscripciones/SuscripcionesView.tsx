@@ -10,10 +10,11 @@ import {
   Edit2,
   Trash2,
   X,
-  Calendar,
+  Tv,
   Check,
   GripVertical
 } from 'lucide-react';
+import { ModalPortal } from '../../components/ui/ModalPortal';
 
 /**
  * SECCIÓN SUSCRIPCIONES (Incrustable al final de Gastos)
@@ -103,7 +104,7 @@ export const SuscripcionesView: React.FC = () => {
       <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-600 text-white border-2 border-indigo-400 dark:border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-            <Calendar className="w-4 h-4" />
+            <Tv className="w-4 h-4" />
           </div>
           <div className="flex items-center gap-2">
             <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
@@ -204,7 +205,7 @@ export const SuscripcionesView: React.FC = () => {
                           onConfirm: () => deleteSubscription(sub.id)
                         });
                       }}
-                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                      className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                       title="Eliminar suscripción"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -227,110 +228,112 @@ export const SuscripcionesView: React.FC = () => {
 
       {/* Modal: Crear / Editar Suscripción */}
       {showSubModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-800 dark:text-white">
-                {editingSubObj ? 'Editar Suscripción' : 'Nueva Suscripción'}
-              </h3>
-              <button
-                onClick={() => setShowSubModal(false)}
-                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveSub} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
-                <input
-                  type="text"
-                  value={subName}
-                  onChange={e => setSubName(e.target.value)}
-                  placeholder="Ej. Netflix, Spotify, iCloud"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-                  required
-                />
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                  {editingSubObj ? 'Editar Suscripción' : 'Nueva Suscripción'}
+                </h3>
+                <button
+                  onClick={() => setShowSubModal(false)}
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              {/* Precio con Calculadora */}
-              <AmountCalculatorInput
-                label="Precio Total"
-                value={subPrice}
-                onChange={setSubPrice}
-                placeholder="0"
-                required
-                title="Ajuste"
-              />
+              <form onSubmit={handleSaveSub} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
+                  <input
+                    type="text"
+                    value={subName}
+                    onChange={e => setSubName(e.target.value)}
+                    placeholder="Ej. Netflix, Spotify, iCloud"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
 
-              {/* Miembros / Personas */}
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Número de Personas (Dividir costo)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={subMembers}
-                  onChange={e => setSubMembers(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white font-mono focus:outline-none focus:border-blue-500"
+                {/* Precio con Calculadora */}
+                <AmountCalculatorInput
+                  label="Precio Total"
+                  value={subPrice}
+                  onChange={setSubPrice}
+                  placeholder="0"
                   required
+                  title="Ajuste"
                 />
-              </div>
 
-              {/* Frecuencia: Mensual vs Anual */}
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Frecuencia de Cobro
-                </label>
-                <div className="grid grid-cols-2 gap-2">
+                {/* Miembros / Personas */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    Número de Personas (Dividir costo)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={subMembers}
+                    onChange={e => setSubMembers(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white font-mono focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
+
+                {/* Frecuencia: Mensual vs Anual */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
+                    Frecuencia de Cobro
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSubBilling('monthly')}
+                      className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
+                        subBilling === 'monthly'
+                          ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-800 dark:text-blue-300 shadow-sm ring-1 ring-blue-400'
+                          : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      Mensual
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSubBilling('yearly')}
+                      className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
+                        subBilling === 'yearly'
+                          ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-800 dark:text-blue-300 shadow-sm ring-1 ring-blue-400'
+                          : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      Anual
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-3">
                   <button
                     type="button"
-                    onClick={() => setSubBilling('monthly')}
-                    className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
-                      subBilling === 'monthly'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                    }`}
+                    onClick={() => setShowSubModal(false)}
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
                   >
-                    Mensual
+                    Cancelar
                   </button>
 
                   <button
-                    type="button"
-                    onClick={() => setSubBilling('yearly')}
-                    className={`py-2.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
-                      subBilling === 'yearly'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                    }`}
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
                   >
-                    Anual
+                    {editingSubObj ? 'Actualizar' : 'Guardar'}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowSubModal(false)}
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
-                >
-                  {editingSubObj ? 'Actualizar' : 'Guardar'}
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Confirmation Modal */}

@@ -142,12 +142,12 @@ export const CustomSelect = <T extends string | number>({
             >
               {/* Encabezado con título y botón de cerrar */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{title || 'Selecciona una opción'}</span>
+                <span className="text-base font-bold text-slate-800 dark:text-white truncate">{title || 'Selecciona una opción'}</span>
                 <button
                   type="button"
                   aria-label="Cerrar"
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>

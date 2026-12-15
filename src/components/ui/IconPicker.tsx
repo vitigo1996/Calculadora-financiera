@@ -9,6 +9,7 @@ import {
   Cake, HandHeart, Briefcase, Store, Cloud, Truck, HandCoins, Landmark, Shield, Percent, Tags
 } from 'lucide-react';
 import { CATEGORY_KEYWORDS, normalizeText } from '../../services/categoryPredictor';
+import { ModalPortal } from './ModalPortal';
 
 interface IconItem {
   id: string;
@@ -348,32 +349,34 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-5 max-w-md w-full shadow-2xl animate-scaleUp h-[80vh] flex flex-col my-auto modal-card-scroll">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-3">
-          <h3 className="text-base font-bold text-slate-800 dark:text-white">
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <ModalPortal>
+      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-5 max-w-md w-full shadow-2xl animate-scaleUp h-[80vh] flex flex-col my-auto modal-card-scroll">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-3">
+            <h3 className="text-base font-bold text-slate-800 dark:text-white">
+              {title}
+            </h3>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-        {/* Un solo deslizador: el de la lista de categorías */}
-        <div className="flex-1 min-h-0">
-          <IconPicker
-            selectedIconId={selectedIconId}
-            onSelectIcon={(iconId) => {
-              onSelectIcon(iconId);
-              onClose();
-            }}
-          />
+          {/* Un solo deslizador: el de la lista de categorías */}
+          <div className="flex-1 min-h-0">
+            <IconPicker
+              selectedIconId={selectedIconId}
+              onSelectIcon={(iconId) => {
+                onSelectIcon(iconId);
+                onClose();
+              }}
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

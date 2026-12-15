@@ -17,6 +17,8 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
+import { ModalPortal } from '../../components/ui/ModalPortal';
+import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 
 type BudgetSection = 'vivienda' | 'obligaciones' | 'suscripciones' | 'tarjetas';
 
@@ -32,6 +34,7 @@ export const PresupuestoView: React.FC = () => {
   // Sección abierta desde una fila del presupuesto
   const [detail, setDetail] = useState<BudgetSection | null>(null);
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
+  const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
   // Estados para ítems pagados (resaltado en verde)
 
@@ -212,6 +215,13 @@ export const PresupuestoView: React.FC = () => {
 
           {/* Secciones del presupuesto: al tocarlas se abre su detalle para editar */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
+            <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
+                <Receipt className="w-4 h-4" />
+              </div>
+              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">PRESUPUESTO</span>
+              <InfoButton onClick={() => setInfoModalTitle('Presupuesto')} />
+            </div>
             <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
               {budgetRows.map(row => {
                 const Icon = row.icon;
@@ -275,59 +285,61 @@ export const PresupuestoView: React.FC = () => {
 
       {/* Ventana emergente (solo lectura) con los gastos de cada mitad */}
       {fortnightDetail !== null && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center animate-fadeIn modal-backdrop-scroll">
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-5 max-w-sm w-full shadow-2xl animate-scaleUp my-auto flex flex-col modal-card-scroll">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center animate-fadeIn modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto flex flex-col modal-card-scroll">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">
                   {fortnightDetail === 'mitad' ? 'Mitad de Mes' : 'Fin de Mes'}
                 </h3>
+                <button
+                  type="button"
+                  onClick={() => setFortnightDetail(null)}
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setFortnightDetail(null)}
-                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="overflow-y-auto py-2.5 space-y-1.5 flex-1 pr-1 scrollbar-thin">
-              {(() => {
-                const currentItems = fortnightDetail === 'mitad' ? mitadDeMesItems : finDeMesItems;
+              <div className="overflow-y-auto py-2.5 space-y-1.5 flex-1 pr-1 scrollbar-thin">
+                {(() => {
+                  const currentItems = fortnightDetail === 'mitad' ? mitadDeMesItems : finDeMesItems;
 
-                if (currentItems.length === 0) {
-                  return (
-                    <div className="p-6 text-center text-xs text-slate-400 dark:text-slate-500">
-                      No hay gastos asignados para este periodo.
-                    </div>
-                  );
-                }
-
-                return currentItems.map(item => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between text-xs py-2.5 px-3 rounded-2xl border border-slate-100 dark:border-slate-800/60"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="truncate text-slate-700 dark:text-slate-300 font-medium">{item.name}</span>
+                  if (currentItems.length === 0) {
+                    return (
+                      <div className="p-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                        No hay gastos asignados para este periodo.
                       </div>
-                      <span className="font-mono font-bold flex-shrink-0 ml-2 text-slate-900 dark:text-white">
-                        {formatCurrency(item.amount)}
-                      </span>
-                    </div>
-                  );
-                });
-              })()}
+                    );
+                  }
+
+                  return currentItems.map(item => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between text-xs py-2.5 px-3 rounded-2xl border border-slate-100 dark:border-slate-800/60"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+                            <Icon className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="truncate text-slate-700 dark:text-slate-300 font-medium">{item.name}</span>
+                        </div>
+                        <span className="font-mono font-bold flex-shrink-0 ml-2 text-slate-900 dark:text-white">
+                          {formatCurrency(item.amount)}
+                        </span>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
+
+      <InfoModal isOpen={!!infoModalTitle} title={infoModalTitle} onClose={() => setInfoModalTitle(null)} />
     </div>
   );
 };

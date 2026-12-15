@@ -17,6 +17,23 @@ interface InfoContent {
 
 /** Textos de ayuda por sección (clave = título que se pasa al modal). */
 const INFO_CONTENT: Record<string, InfoContent> = {
+  'Presupuesto': {
+    resumen: 'Lo que debes pagar cada mes.',
+    puntos: [
+      'Mitad de Mes: pagos que vencen del 16 al último día; se cubren con la quincena del 15.',
+      'Fin de Mes: pagos que vencen del 1 al 15; se cubren con la quincena de fin de mes.',
+      'Toca Vivienda, Obligaciones o Tarjetas para ver y editar cada gasto.',
+      'Las suscripciones se muestran aparte y no suman al total.',
+    ],
+  },
+  'Ajustes': {
+    resumen: 'Configura cómo funciona y se ve la app.',
+    puntos: [
+      'Modo visual y ocultar saldos solo cambian cómo se ve.',
+      'Ingresos y método de reparto definen cuánto aportas a los gastos compartidos.',
+      'Exporta un respaldo con frecuencia; Restablecer borra todos tus datos.',
+    ],
+  },
   'Billetera': {
     resumen: 'Tus cuentas: donde tienes el dinero.',
     puntos: [

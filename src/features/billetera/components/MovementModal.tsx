@@ -14,6 +14,7 @@ import { formatCurrency, calculateCardPurchasesTotal } from '../../../services/f
 import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
 import { IconPickerModal, getIconComponent, getIconLabel } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
+import { ModalPortal } from '../../../components/ui/ModalPortal';
 
 interface MovementModalProps {
   isOpen: boolean;
@@ -215,357 +216,359 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
-        {/* Header del Modal */}
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registro</h3>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Selector de 3 Opciones: Gasto | Ingreso | Transferencia */}
-        <div className="grid grid-cols-3 gap-1.5 mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setMovementType('expense');
-              if (movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
-              autoIcon(movementName, 'expense');
-            }}
-            className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
-              movementType === 'expense'
-                ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-300 shadow-sm ring-1 ring-rose-400'
-                : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <ArrowUpRight className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-            Gasto
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMovementType('income');
-              if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-              autoIcon(movementName, 'income');
-            }}
-            className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
-              movementType === 'income'
-                ? 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 shadow-sm ring-1 ring-emerald-400'
-                : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            Ingreso
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMovementType('transfer');
-              if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-              autoIcon(movementName, 'transfer');
-            }}
-            className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
-              movementType === 'transfer'
-                ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-800 dark:text-blue-300 shadow-sm ring-1 ring-blue-400'
-                : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            Transferir
-          </button>
-        </div>
-
-        <form onSubmit={handleSaveMovement} className="space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Concepto
-            </label>
-            <div className="flex gap-2">
-            {/* Ícono de categoría: se detecta solo; tocarlo permite cambiarlo */}
+    <ModalPortal>
+      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+          {/* Header del Modal */}
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registro</h3>
             <button
-              type="button"
-              aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
-              title={getIconLabel(movementIcon)}
-              onClick={() => setIconPickerOpen(true)}
-              className="flex-shrink-0 w-11 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center"
+              onClick={onClose}
+              className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
             >
-              {React.createElement(getIconComponent(movementIcon), { className: 'w-5 h-5' })}
+              <X className="w-4 h-4" />
             </button>
-            <input
-              type="text"
-              value={movementName}
-              onChange={e => {
-                const val = e.target.value;
-                setMovementName(val);
-                autoIcon(val, movementType);
-              }}
-              placeholder={
-                movementType === 'expense'
-                  ? 'Ej. Supermercado, Almuerzo, Transporte'
-                  : movementType === 'income'
-                  ? 'Ej. Salario, Rendimiento, Pago de amigo'
-                  : 'Ej. Retiro de cajero, Transferencia a bolsillo'
-              }
-              className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-            />
-            </div>
           </div>
 
-          {/* Monto con Calculadora */}
-          <AmountCalculatorInput
-            label="Monto"
-            value={movementAmount}
-            onChange={setMovementAmount}
-            placeholder="0"
-            required
-            title="Ajuste"
-          />
+          {/* Selector de 3 Opciones: Gasto | Ingreso | Transferencia */}
+          <div className="grid grid-cols-3 gap-1.5 mb-4">
+            <button
+              type="button"
+              onClick={() => {
+                setMovementType('expense');
+                if (movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
+                autoIcon(movementName, 'expense');
+              }}
+              className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
+                movementType === 'expense'
+                  ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-300 shadow-sm ring-1 ring-rose-400'
+                  : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <ArrowUpRight className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+              Gasto
+            </button>
 
-          {/* Selector de Cuenta Origen / Destino */}
-          <div className="space-y-3">
-            {/* 1. Origen */}
+            <button
+              type="button"
+              onClick={() => {
+                setMovementType('income');
+                if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
+                autoIcon(movementName, 'income');
+              }}
+              className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
+                movementType === 'income'
+                  ? 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 shadow-sm ring-1 ring-emerald-400'
+                  : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              Ingreso
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMovementType('transfer');
+                if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
+                autoIcon(movementName, 'transfer');
+              }}
+              className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
+                movementType === 'transfer'
+                  ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-800 dark:text-blue-300 shadow-sm ring-1 ring-blue-400'
+                  : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              Transferir
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveMovement} className="space-y-4">
             <div>
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Origen
+                Concepto
               </label>
-              {movementType === 'income' ? (
-                <CustomSelect
-                  value={movementIncomeOriginId}
-                  onChange={val => setMovementIncomeOriginId(val)}
-                  options={[
-                    {
-                      value: 'general',
-                      label: 'Ingreso General',
-                      group: 'General',
-                      icon: ShoppingBag
-                    },
-                    ...deudasPorCobrar.map(d => ({
-                      value: `deuda:${d.id}`,
-                      label: `${d.nombre}${d.monto !== undefined && d.monto > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(d.monto, d.moneda)})` : ''}`,
-                      group: 'Deudas a favor',
-                      icon: CreditCard
-                    }))
-                  ]}
-                />
-              ) : (
-                <CustomSelect
-                  value={movementSourceId}
-                  onChange={val => {
-                    setMovementSourceId(val);
-                    if (movementType === 'transfer' && val === movementDestTransferId) {
-                      const accounts = [
-                        ...data.billeteraItems.map(b => `billetera:${b.id}`),
-                        ...(data.portfolioItems || []).map(p => `portfolio:${p.id}`)
-                      ];
-                      const other = accounts.find(a => a !== val) || '';
-                      setMovementDestTransferId(other);
-                    }
-                  }}
-                  options={[
-                    ...data.billeteraItems.map(b => ({
-                      value: `billetera:${b.id}`,
-                      label: b.nombre,
-                      group: 'Billetera'
-                    })),
-                    // Portafolio solo como origen de transferencias (no de gastos)
-                    ...(movementType === 'transfer'
-                      ? (data.portfolioItems || []).map(p => ({
-                          value: `portfolio:${p.id}`,
-                          label: p.nombre,
-                          group: 'Portafolio'
-                        }))
-                      : []),
-                    // Las tarjetas de crédito solo pueden ser origen de un gasto (compra)
-                    ...(movementType === 'expense'
-                      ? data.creditCards.map(c => ({
-                          value: `tarjeta:${c.id}`,
-                          label: c.name,
-                          group: 'Tarjetas de Crédito',
-                          icon: CreditCard
-                        }))
-                      : [])
-                  ]}
-                />
-              )}
+              <div className="flex gap-2">
+              {/* Ícono de categoría: se detecta solo; tocarlo permite cambiarlo */}
+              <button
+                type="button"
+                aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
+                title={getIconLabel(movementIcon)}
+                onClick={() => setIconPickerOpen(true)}
+                className="flex-shrink-0 w-11 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center"
+              >
+                {React.createElement(getIconComponent(movementIcon), { className: 'w-5 h-5' })}
+              </button>
+              <input
+                type="text"
+                value={movementName}
+                onChange={e => {
+                  const val = e.target.value;
+                  setMovementName(val);
+                  autoIcon(val, movementType);
+                }}
+                placeholder={
+                  movementType === 'expense'
+                    ? 'Ej. Supermercado, Almuerzo, Transporte'
+                    : movementType === 'income'
+                    ? 'Ej. Salario, Rendimiento, Pago de amigo'
+                    : 'Ej. Retiro de cajero, Transferencia a bolsillo'
+                }
+                className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+              />
+              </div>
             </div>
 
-            {/* Compra con tarjeta: número de cuotas en lugar de destino */}
-            {isCardSource && (
+            {/* Monto con Calculadora */}
+            <AmountCalculatorInput
+              label="Monto"
+              value={movementAmount}
+              onChange={setMovementAmount}
+              placeholder="0"
+              required
+              title="Ajuste"
+            />
+
+            {/* Selector de Cuenta Origen / Destino */}
+            <div className="space-y-3">
+              {/* 1. Origen */}
               <div>
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Cuotas
+                  Origen
                 </label>
-                <CustomSelect
-                  value={movementInstallments}
-                  onChange={val => setMovementInstallments(val)}
-                  options={INSTALLMENT_OPTIONS}
-                />
-                {parseInt(movementInstallments, 10) > 1 && (parseFloat(movementAmount) || 0) > 0 && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    Cuota mensual: {formatCurrency((parseFloat(movementAmount) || 0) / parseInt(movementInstallments, 10))}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* 2. Destino (no aplica a compras con tarjeta) */}
-            {!isCardSource && (
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Destino
-              </label>
-              {movementType === 'expense' ? (
-                <CustomSelect
-                  value={movementExpenseDestId}
-                  onChange={val => setMovementExpenseDestId(val)}
-                  options={[
-                    {
-                      value: 'none',
-                      label: 'Gasto General',
-                      group: 'General',
-                      icon: ShoppingBag
-                    },
-                    ...data.creditCards.map(c => {
-                      const deuda = calculateCardPurchasesTotal(c);
-                      return {
-                        value: `card:${c.id}`,
-                        label: `${c.name}${deuda > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(deuda, c.moneda)})` : ''}`,
-                        group: 'Tarjetas de Crédito',
+                {movementType === 'income' ? (
+                  <CustomSelect
+                    value={movementIncomeOriginId}
+                    onChange={val => setMovementIncomeOriginId(val)}
+                    options={[
+                      {
+                        value: 'general',
+                        label: 'Ingreso General',
+                        group: 'General',
+                        icon: ShoppingBag
+                      },
+                      ...deudasPorCobrar.map(d => ({
+                        value: `deuda:${d.id}`,
+                        label: `${d.nombre}${d.monto !== undefined && d.monto > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(d.monto, d.moneda)})` : ''}`,
+                        group: 'Deudas a favor',
                         icon: CreditCard
-                      };
-                    }),
-                    ...deudasPorPagar.map(d => ({
-                      value: `deuda:${d.id}`,
-                      label: `${d.nombre}${d.monto !== undefined && d.monto > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(d.monto, d.moneda)})` : ''}`,
-                      group: 'Deudas por pagar',
-                      icon: CreditCard
-                    }))
-                  ]}
-                />
-              ) : movementType === 'income' ? (
-                <CustomSelect
-                  value={movementIncomeDestId}
-                  onChange={val => setMovementIncomeDestId(val)}
-                  options={[
-                    // Los ingresos solo llegan a billeteras
-                    ...data.billeteraItems.map(b => ({
-                      value: `billetera:${b.id}`,
-                      label: b.nombre,
-                      group: 'Billetera'
-                    }))
-                  ]}
-                />
-              ) : (
-                <CustomSelect
-                  value={movementDestTransferId}
-                  onChange={val => setMovementDestTransferId(val)}
-                  options={[
-                    ...data.billeteraItems
-                      .filter(b => `billetera:${b.id}` !== movementSourceId && b.id !== movementSourceId)
-                      .map(b => ({
+                      }))
+                    ]}
+                  />
+                ) : (
+                  <CustomSelect
+                    value={movementSourceId}
+                    onChange={val => {
+                      setMovementSourceId(val);
+                      if (movementType === 'transfer' && val === movementDestTransferId) {
+                        const accounts = [
+                          ...data.billeteraItems.map(b => `billetera:${b.id}`),
+                          ...(data.portfolioItems || []).map(p => `portfolio:${p.id}`)
+                        ];
+                        const other = accounts.find(a => a !== val) || '';
+                        setMovementDestTransferId(other);
+                      }
+                    }}
+                    options={[
+                      ...data.billeteraItems.map(b => ({
                         value: `billetera:${b.id}`,
                         label: b.nombre,
                         group: 'Billetera'
                       })),
-                    ...(data.portfolioItems || [])
-                      .filter(p => `portfolio:${p.id}` !== movementSourceId && p.id !== movementSourceId)
-                      .map(p => ({
-                        value: `portfolio:${p.id}`,
-                        label: p.nombre,
-                        group: 'Portafolio'
-                      }))
-                  ]}
-                />
+                      // Portafolio solo como origen de transferencias (no de gastos)
+                      ...(movementType === 'transfer'
+                        ? (data.portfolioItems || []).map(p => ({
+                            value: `portfolio:${p.id}`,
+                            label: p.nombre,
+                            group: 'Portafolio'
+                          }))
+                        : []),
+                      // Las tarjetas de crédito solo pueden ser origen de un gasto (compra)
+                      ...(movementType === 'expense'
+                        ? data.creditCards.map(c => ({
+                            value: `tarjeta:${c.id}`,
+                            label: c.name,
+                            group: 'Tarjetas de Crédito',
+                            icon: CreditCard
+                          }))
+                        : [])
+                    ]}
+                  />
+                )}
+              </div>
+
+              {/* Compra con tarjeta: número de cuotas en lugar de destino */}
+              {isCardSource && (
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    Cuotas
+                  </label>
+                  <CustomSelect
+                    value={movementInstallments}
+                    onChange={val => setMovementInstallments(val)}
+                    options={INSTALLMENT_OPTIONS}
+                  />
+                  {parseInt(movementInstallments, 10) > 1 && (parseFloat(movementAmount) || 0) > 0 && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Cuota mensual: {formatCurrency((parseFloat(movementAmount) || 0) / parseInt(movementInstallments, 10))}
+                    </p>
+                  )}
+                </div>
               )}
+
+              {/* 2. Destino (no aplica a compras con tarjeta) */}
+              {!isCardSource && (
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Destino
+                </label>
+                {movementType === 'expense' ? (
+                  <CustomSelect
+                    value={movementExpenseDestId}
+                    onChange={val => setMovementExpenseDestId(val)}
+                    options={[
+                      {
+                        value: 'none',
+                        label: 'Gasto General',
+                        group: 'General',
+                        icon: ShoppingBag
+                      },
+                      ...data.creditCards.map(c => {
+                        const deuda = calculateCardPurchasesTotal(c);
+                        return {
+                          value: `card:${c.id}`,
+                          label: `${c.name}${deuda > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(deuda, c.moneda)})` : ''}`,
+                          group: 'Tarjetas de Crédito',
+                          icon: CreditCard
+                        };
+                      }),
+                      ...deudasPorPagar.map(d => ({
+                        value: `deuda:${d.id}`,
+                        label: `${d.nombre}${d.monto !== undefined && d.monto > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(d.monto, d.moneda)})` : ''}`,
+                        group: 'Deudas por pagar',
+                        icon: CreditCard
+                      }))
+                    ]}
+                  />
+                ) : movementType === 'income' ? (
+                  <CustomSelect
+                    value={movementIncomeDestId}
+                    onChange={val => setMovementIncomeDestId(val)}
+                    options={[
+                      // Los ingresos solo llegan a billeteras
+                      ...data.billeteraItems.map(b => ({
+                        value: `billetera:${b.id}`,
+                        label: b.nombre,
+                        group: 'Billetera'
+                      }))
+                    ]}
+                  />
+                ) : (
+                  <CustomSelect
+                    value={movementDestTransferId}
+                    onChange={val => setMovementDestTransferId(val)}
+                    options={[
+                      ...data.billeteraItems
+                        .filter(b => `billetera:${b.id}` !== movementSourceId && b.id !== movementSourceId)
+                        .map(b => ({
+                          value: `billetera:${b.id}`,
+                          label: b.nombre,
+                          group: 'Billetera'
+                        })),
+                      ...(data.portfolioItems || [])
+                        .filter(p => `portfolio:${p.id}` !== movementSourceId && p.id !== movementSourceId)
+                        .map(p => ({
+                          value: `portfolio:${p.id}`,
+                          label: p.nombre,
+                          group: 'Portafolio'
+                        }))
+                    ]}
+                  />
+                )}
+              </div>
+
+              )}
+
+              {/* Si es transferencia entre monedas distintas, mostrar conversión TRM */}
+              {movementType === 'transfer' && (() => {
+                const isSrcPort = movementSourceId.startsWith('portfolio:');
+                const rSrcId = movementSourceId.replace('portfolio:', '').replace('billetera:', '');
+                const srcAcc = isSrcPort
+                  ? (data.portfolioItems || []).find(p => p.id === rSrcId)
+                  : (data.billeteraItems || []).find(b => b.id === rSrcId);
+                const srcCurr = srcAcc?.moneda || 'COP';
+
+                const isDstPort = movementDestTransferId.startsWith('portfolio:');
+                const rDstId = movementDestTransferId.replace('portfolio:', '').replace('billetera:', '');
+                const dstAcc = isDstPort
+                  ? (data.portfolioItems || []).find(p => p.id === rDstId)
+                  : (data.billeteraItems || []).find(b => b.id === rDstId);
+                const dstCurr = dstAcc?.moneda || 'COP';
+
+                const isDiff = srcCurr !== dstCurr;
+                const numAmt = parseFloat(movementAmount) || 0;
+                const rate = data.dolarRate || 3600;
+                const convertedAmt =
+                  srcCurr === 'USD' && dstCurr === 'COP'
+                    ? numAmt * rate
+                    : rate > 0
+                    ? numAmt / rate
+                    : 0;
+
+                if (!isDiff || numAmt <= 0) return null;
+
+                return (
+                  <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 rounded-2xl text-xs space-y-1.5 animate-fadeIn">
+                    <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
+                      <span>Tasa de cambio (TRM):</span>
+                      <span className="font-mono font-bold text-slate-800 dark:text-white">
+                        1 USD = {formatCurrency(rate, 'COP')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
+                      <span>Se descuenta ({srcCurr}):</span>
+                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                        {hideBalances ? '••••••' : formatCurrency(numAmt, srcCurr)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
+                      <span>Se acredita ({dstCurr}):</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {hideBalances ? '••••••' : formatCurrency(convertedAmt, dstCurr)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
-            )}
+            <div className="flex items-center gap-2 pt-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+              >
+                Cancelar
+              </button>
 
-            {/* Si es transferencia entre monedas distintas, mostrar conversión TRM */}
-            {movementType === 'transfer' && (() => {
-              const isSrcPort = movementSourceId.startsWith('portfolio:');
-              const rSrcId = movementSourceId.replace('portfolio:', '').replace('billetera:', '');
-              const srcAcc = isSrcPort
-                ? (data.portfolioItems || []).find(p => p.id === rSrcId)
-                : (data.billeteraItems || []).find(b => b.id === rSrcId);
-              const srcCurr = srcAcc?.moneda || 'COP';
-
-              const isDstPort = movementDestTransferId.startsWith('portfolio:');
-              const rDstId = movementDestTransferId.replace('portfolio:', '').replace('billetera:', '');
-              const dstAcc = isDstPort
-                ? (data.portfolioItems || []).find(p => p.id === rDstId)
-                : (data.billeteraItems || []).find(b => b.id === rDstId);
-              const dstCurr = dstAcc?.moneda || 'COP';
-
-              const isDiff = srcCurr !== dstCurr;
-              const numAmt = parseFloat(movementAmount) || 0;
-              const rate = data.dolarRate || 3600;
-              const convertedAmt =
-                srcCurr === 'USD' && dstCurr === 'COP'
-                  ? numAmt * rate
-                  : rate > 0
-                  ? numAmt / rate
-                  : 0;
-
-              if (!isDiff || numAmt <= 0) return null;
-
-              return (
-                <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 rounded-2xl text-xs space-y-1.5 animate-fadeIn">
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
-                    <span>Tasa de cambio (TRM):</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-white">
-                      1 USD = {formatCurrency(rate, 'COP')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
-                    <span>Se descuenta ({srcCurr}):</span>
-                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                      {hideBalances ? '••••••' : formatCurrency(numAmt, srcCurr)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
-                    <span>Se acredita ({dstCurr}):</span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {hideBalances ? '••••••' : formatCurrency(convertedAmt, dstCurr)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-
-          <div className="flex items-center gap-2 pt-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
-            >
-              Guardar Registro
-            </button>
-          </div>
-        </form>
+              <button
+                type="submit"
+                className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+              >
+                Guardar Registro
+              </button>
+            </div>
+          </form>
+        </div>
+        {/* Selector manual de categoría */}
+        <IconPickerModal
+          isOpen={iconPickerOpen}
+          onClose={() => setIconPickerOpen(false)}
+          selectedIconId={movementIcon}
+          onSelectIcon={id => { setMovementIcon(id); setIconLocked(true); }}
+        />
       </div>
-      {/* Selector manual de categoría */}
-      <IconPickerModal
-        isOpen={iconPickerOpen}
-        onClose={() => setIconPickerOpen(false)}
-        selectedIconId={movementIcon}
-        onSelectIcon={id => { setMovementIcon(id); setIconLocked(true); }}
-      />
-    </div>
+    </ModalPortal>
   );
 };

@@ -17,6 +17,7 @@ import {
   RefreshCw,
   GripVertical,
 } from 'lucide-react';
+import { ModalPortal } from '../../components/ui/ModalPortal';
 
 /** Sección Portafolio (ahorros e inversiones); se muestra dentro de Presupuesto. */
 export const PortafolioView: React.FC = () => {
@@ -228,7 +229,7 @@ export const PortafolioView: React.FC = () => {
                             onConfirm: () => deletePortfolioItem(item.id)
                           });
                         }}
-                        className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-300/80 dark:border-transparent transition-colors"
+                        className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
                         title="Eliminar activo"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -252,105 +253,107 @@ export const PortafolioView: React.FC = () => {
 
       {/* Modal: Crear / Editar Item de Portafolio */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-800 dark:text-white">
-                {editingItemObj ? 'Editar Activo' : 'Nuevo Activo'}
-              </h3>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
-                <input
-                  type="text"
-                  value={itemName}
-                  onChange={e => setItemName(e.target.value)}
-                  placeholder="Ej. Activo 1, Fondo de ahorro, Inversión"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-                  required
-                />
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                  {editingItemObj ? 'Editar Activo' : 'Nuevo Activo'}
+                </h3>
+                <button
+                  onClick={() => setShowAddModal(false)}
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              {/* Selector de Moneda en Menú Desplegable */}
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Moneda</label>
-                <CustomSelect
-                  value={itemCurrency}
-                  onChange={val => setItemCurrency(val as 'COP' | 'USD')}
-                  options={[
-                    { value: 'COP', label: 'Pesos (COP)' },
-                    { value: 'USD', label: 'Dólares (USD)' }
-                  ]}
-                />
-              </div>
+              <form onSubmit={handleSave} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Nombre</label>
+                  <input
+                    type="text"
+                    value={itemName}
+                    onChange={e => setItemName(e.target.value)}
+                    placeholder="Ej. Activo 1, Fondo de ahorro, Inversión"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
 
-              {/* Tasa TRM cuando la moneda del activo difiere de la Moneda Base */}
-              {itemCurrency !== baseCurrency && (
-                <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-950/70 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 animate-fadeIn">
-                  <div>
-                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
-                      Tasa de Cambio (TRM)
-                    </span>
-                    <div className="flex items-center gap-1.5 font-mono font-bold text-xs text-blue-700 dark:text-blue-400 mt-0.5">
-                      <Globe className="w-3.5 h-3.5" />
-                      <span>1 USD = {formatCurrency(dolarRate, 'COP')}</span>
-                    </div>
-                    {data.dolarRateLiveUpdated && (
-                      <span className="text-[9px] text-slate-400 dark:text-slate-500 block mt-0.5">
-                        Actualizado: {data.dolarRateLiveUpdated}
+                {/* Selector de Moneda en Menú Desplegable */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Moneda</label>
+                  <CustomSelect
+                    value={itemCurrency}
+                    onChange={val => setItemCurrency(val as 'COP' | 'USD')}
+                    options={[
+                      { value: 'COP', label: 'Pesos (COP)' },
+                      { value: 'USD', label: 'Dólares (USD)' }
+                    ]}
+                  />
+                </div>
+
+                {/* Tasa TRM cuando la moneda del activo difiere de la Moneda Base */}
+                {itemCurrency !== baseCurrency && (
+                  <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-950/70 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 animate-fadeIn">
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
+                        Tasa de Cambio (TRM)
                       </span>
-                    )}
-                  </div>
+                      <div className="flex items-center gap-1.5 font-mono font-bold text-xs text-blue-700 dark:text-blue-400 mt-0.5">
+                        <Globe className="w-3.5 h-3.5" />
+                        <span>1 USD = {formatCurrency(dolarRate, 'COP')}</span>
+                      </div>
+                      {data.dolarRateLiveUpdated && (
+                        <span className="text-[9px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                          Actualizado: {data.dolarRateLiveUpdated}
+                        </span>
+                      )}
+                    </div>
 
+                    <button
+                      type="button"
+                      onClick={refreshLiveDolarRate}
+                      disabled={isFetchingRate}
+                      title="Actualizar TRM en vivo"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 shadow-sm transition-all"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isFetchingRate ? 'animate-spin' : ''}`} />
+                      <span>Actualizar</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Saldo con Calculadora */}
+                <AmountCalculatorInput
+                  label="Saldo"
+                  value={itemBalance}
+                  onChange={setItemBalance}
+                  placeholder="0"
+                  title="Ajuste"
+                />
+
+                <div className="flex items-center gap-2 pt-3">
                   <button
                     type="button"
-                    onClick={refreshLiveDolarRate}
-                    disabled={isFetchingRate}
-                    title="Actualizar TRM en vivo"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 shadow-sm transition-all"
+                    onClick={() => setShowAddModal(false)}
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isFetchingRate ? 'animate-spin' : ''}`} />
-                    <span>Actualizar</span>
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+                  >
+                    {editingItemObj ? 'Actualizar' : 'Guardar'}
                   </button>
                 </div>
-              )}
-
-              {/* Saldo con Calculadora */}
-              <AmountCalculatorInput
-                label="Saldo"
-                value={itemBalance}
-                onChange={setItemBalance}
-                placeholder="0"
-                title="Ajuste"
-              />
-
-              <div className="flex items-center gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
-                >
-                  {editingItemObj ? 'Actualizar' : 'Guardar'}
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Confirmation Modal */}

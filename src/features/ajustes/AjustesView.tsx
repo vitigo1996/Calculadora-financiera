@@ -18,11 +18,14 @@ import {
   EyeOff,
   Download,
   Upload,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Settings
 } from 'lucide-react';
+import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { StorageService } from '../../services/storageService';
 import { parseBackupText } from '../../services/dataValidation';
 import { AppFinanceData } from '../../models/finance';
+import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 
 export const AjustesView: React.FC = () => {
   const {
@@ -39,6 +42,7 @@ export const AjustesView: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
   // --- Respaldo de datos ---
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -121,9 +125,17 @@ export const AjustesView: React.FC = () => {
     <div className="space-y-6 animate-fadeIn pb-24">
       {/* Contenedor Principal Unificado con divisiones idénticas */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors divide-y divide-slate-200 dark:divide-slate-800">
-        
+        {/* Encabezado */}
+        <div className="p-4 rounded-t-3xl bg-slate-100 dark:bg-slate-800/70 flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
+            <Settings className="w-4 h-4" />
+          </div>
+          <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">AJUSTES</span>
+          <InfoButton onClick={() => setInfoModalTitle('Ajustes')} />
+        </div>
+
         {/* 1. MODO VISUAL */}
-        <div className="p-4 flex items-center justify-between rounded-t-3xl">
+        <div className="p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
               {theme === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -140,13 +152,13 @@ export const AjustesView: React.FC = () => {
           >
             {theme === 'dark' ? (
               <>
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
-                <span>Claro</span>
+                <Moon className="w-3.5 h-3.5 text-blue-400" />
+                <span>Oscuro</span>
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-blue-600" />
-                <span>Oscuro</span>
+                <Sun className="w-3.5 h-3.5 text-amber-500" />
+                <span>Claro</span>
               </>
             )}
           </button>
@@ -249,12 +261,11 @@ export const AjustesView: React.FC = () => {
                       {label}
                     </span>
 
-                    <input
-                      type="number"
-                      value={person.monthlyIncome === 0 ? '' : person.monthlyIncome}
-                      onChange={e => handleUpdateIncome(idx, parseFloat(e.target.value) || 0)}
-                      placeholder="0"
-                      className="w-32 sm:w-44 text-right bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-white focus:outline-none focus:border-blue-500 transition-colors flex-shrink-0"
+                    <AmountCalculatorInput
+                      label=""
+                      value={person.monthlyIncome ? String(person.monthlyIncome) : ''}
+                      onChange={v => handleUpdateIncome(idx, parseFloat(v) || 0)}
+                      className="w-44 flex-shrink-0"
                     />
                   </div>
                 );
@@ -335,7 +346,7 @@ export const AjustesView: React.FC = () => {
           className="w-full p-4 flex items-center justify-between hover:bg-rose-50/50 dark:hover:bg-rose-950/30 transition-colors text-left group rounded-b-3xl"
         >
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200/60 dark:border-rose-800/40 shadow-xs flex-shrink-0">
               <RefreshCw className="w-4 h-4" />
             </div>
             <div>
@@ -397,6 +408,8 @@ export const AjustesView: React.FC = () => {
         onConfirm={() => setBackupNotice(null)}
         onCancel={() => setBackupNotice(null)}
       />
+
+      <InfoModal isOpen={!!infoModalTitle} title={infoModalTitle} onClose={() => setInfoModalTitle(null)} />
     </div>
   );
 };
