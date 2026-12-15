@@ -17,7 +17,10 @@
 //    obligaciones y saldo pendiente.
 //  - Vivienda: gastos registrados de arriendo, hipoteca, administración,
 //    servicios e internet; si no hay, el presupuesto de vivienda.
-//  - Suscripciones: costo mensual de las suscripciones activas.
+//  - Gastos variables: los gastos sin vivienda ni obligaciones (gastos fijos);
+//    sobre ellos se miden el análisis de gastos y el ritmo de gasto, frente
+//    a lo que queda de los ingresos después de los gastos fijos.
+//  - Suscripciones: activas, separando las mensuales de las anuales.
 // Referencias: gastos ≤ 70 %, ahorro ≥ 20 %, vivienda ≤ 30 %,
 // cuotas de deuda ≤ 30 %, suscripciones ≤ 5 % de los ingresos;
 // colchón de emergencia de 3 a 6 meses de gastos.
@@ -43,14 +46,15 @@ export interface FinancialAnalysis {
   pagosDeudas: number;             // Abonos a deudas y obligaciones (incluidos en gastos)
   cuotasObligaciones: number;      // Cuota mensual de las obligaciones (presupuesto)
   deudaPendiente: number;          // Saldo que aún se debe hoy (deudas por pagar + obligaciones)
+  gastosVariables: number;         // Gastos sin vivienda ni obligaciones
+  fijosEsperados: number;          // Vivienda + obligaciones del mes (registrado o presupuesto, el mayor)
   vivienda: number;                // Gasto de vivienda registrado en el mes
   viviendaPresupuesto: number;     // Vivienda configurada en Presupuesto
-  suscripciones: { total: number; count: number }; // Suscripciones activas (costo mensual)
-  promedioDiario: number;          // Gasto promedio por día del periodo
-  promedioDiarioPrevio: number;    // Promedio diario del mes anterior al analizado
-  proyeccion: number | null;       // Gasto estimado al cierre del mes (solo mes actual)
+  suscripciones: { mensuales: number; costoMensual: number; anuales: number; costoAnual: number }; // Suscripciones activas
+  promedioDiario: number;          // Gasto variable promedio por día del periodo
+  promedioDiarioPrevio: number;    // Promedio diario variable del mes anterior al analizado
+  proyeccion: number | null;       // Gasto variable estimado al cierre del mes (solo mes actual)
   mayorGasto: { name: string; amount: number; esencial: boolean } | null; // El gasto individual más grande
-  hormiga: { count: number; total: number };           // Gastos pequeños (≤ 1 % de los ingresos)
 }
 
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -100,14 +104,13 @@ function kinds(data: AppFinanceData, mov: ExpenseMovement): { src: 'billetera' |
 function resumenRango(data: AppFinanceData, from: Date, to: Date) {
   const inRange = (d: Date | null) => !!d && !isNaN(d.getTime()) && d >= from && d <= to;
   const deudasPorCobrar = new Set((data.deudaItems || []).filter(d => d.tipo === 'por_cobrar').map(d => d.id));
-  let ingresos = 0, gastos = 0, ahorrado = 0, retirado = 0, pagosDeudas = 0, vivienda = 0;
+  let ingresos = 0, gastos = 0, ahorrado = 0, retirado = 0, pagosDeudas = 0, vivienda = 0, obligaciones = 0;
   let mayorGasto: FinancialAnalysis['mayorGasto'] = null;
-  const montos: number[] = [];
-  const addGasto = (name: string, amount: number, icon: string | undefined, esDeuda: boolean) => {
+  const addGasto = (name: string, amount: number, icon: string | undefined, esDeuda: boolean, esObligacion = false) => {
     gastos += amount;
-    montos.push(amount);
     const cat = normalizeIconId(icon);
-    if (VIVIENDA.has(cat)) vivienda += amount;
+    if (esObligacion) obligaciones += amount;
+    else if (VIVIENDA.has(cat)) vivienda += amount;
     const esencial = esDeuda || NECESIDADES.has(cat);
     if (!mayorGasto || amount > mayorGasto.amount) mayorGasto = { name, amount, esencial };
   };
@@ -129,7 +132,7 @@ function resumenRango(data: AppFinanceData, from: Date, to: Date) {
       const esDeuda = mov.destinationType === 'obligation' ||
         (mov.destinationType === 'deuda' && !deudasPorCobrar.has(mov.destinationId || ''));
       if (esDeuda) pagosDeudas += amount;
-      addGasto(mov.name || 'Gasto', amount, mov.icon, esDeuda);
+      addGasto(mov.name || 'Gasto', amount, mov.icon, esDeuda, mov.destinationType === 'obligation');
     }
   }
 
@@ -142,7 +145,11 @@ function resumenRango(data: AppFinanceData, from: Date, to: Date) {
     }
   }
 
-  return { ingresos, gastos, ahorrado: ahorrado - retirado, pagosDeudas, vivienda, mayorGasto: mayorGasto as FinancialAnalysis['mayorGasto'], montos };
+  return {
+    ingresos, gastos, ahorrado: ahorrado - retirado, pagosDeudas, vivienda, obligaciones,
+    variables: gastos - vivienda - obligaciones,
+    mayorGasto: mayorGasto as FinancialAnalysis['mayorGasto'],
+  };
 }
 
 /** Analiza el mes indicado (actual o anterior). */
@@ -164,11 +171,21 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   // Promedio diario y proyección al cierre (solo mes actual)
   const dias = partial ? now.getDate() : to.getDate();
   const diasMes = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
-  const promedioDiario = dias > 0 ? r.gastos / dias : 0;
+  const promedioDiario = dias > 0 ? r.variables / dias : 0;
 
-  // Gastos hormiga: pequeños y frecuentes (≤ 1 % de los ingresos)
-  const umbral = r.ingresos * 0.01;
-  const pequenos = umbral > 0 ? r.montos.filter(m => m <= umbral) : [];
+  // Gastos fijos del mes: lo registrado o lo presupuestado, el mayor (en el mes en curso
+  // puede que aún no se hayan pagado)
+  const fijosEsperados =
+    Math.max(r.vivienda, summary.presupuesto.m4_vivienda) + Math.max(r.obligaciones, summary.presupuesto.m6_obligaciones);
+
+  // Suscripciones activas: mensuales y anuales por separado (parte de cada uno si es compartida)
+  let mensuales = 0, costoMensual = 0, anuales = 0, costoAnual = 0;
+  for (const sub of data.subscriptions || []) {
+    if (sub.active === false) continue;
+    const costo = toBaseCurrency((sub.totalPrice || 0) / Math.max(1, sub.members || 1), sub.moneda || 'COP', data);
+    if (sub.billing === 'yearly') { anuales++; costoAnual += costo; }
+    else { mensuales++; costoMensual += costo; }
+  }
 
   return {
     periodLabel: label,
@@ -177,6 +194,8 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     diasTranscurridos: dias,
     ingresos: r.ingresos,
     gastos: r.gastos,
+    gastosVariables: r.variables,
+    fijosEsperados,
     categorias: getCategorySpendingBetween(data, from, to, true),
     ahorrado: r.ahorrado,
     portafolioTotal: summary.portafolio.totalPortafolio,
@@ -185,21 +204,17 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     deudaPendiente,
     vivienda: r.vivienda,
     viviendaPresupuesto: summary.presupuesto.m4_vivienda,
-    suscripciones: {
-      total: summary.suscripciones.totalMonthly,
-      count: (data.subscriptions || []).filter(x => x.active !== false).length,
-    },
+    suscripciones: { mensuales, costoMensual, anuales, costoAnual },
     promedioDiario,
-    promedioDiarioPrevio: prev.gastos / prevTo.getDate(),
+    promedioDiarioPrevio: prev.variables / prevTo.getDate(),
     proyeccion: partial ? promedioDiario * diasMes : null,
     mayorGasto: r.mayorGasto,
-    hormiga: { count: pequenos.length, total: pequenos.reduce((s, v) => s + v, 0) },
   };
 }
 
 /** Un punto del diagnóstico: dato principal, recomendación corta y nivel de alerta. */
 export interface Insight {
-  key: 'gastos' | 'ritmo' | 'ahorro' | 'deudas' | 'vivienda' | 'suscripciones' | 'hormiga' | 'mayor';
+  key: 'gastos' | 'ritmo' | 'ahorro' | 'deudas' | 'vivienda' | 'suscripciones' | 'mayor';
   title: string;
   value: string;
   text: string;
@@ -222,54 +237,61 @@ export function buildInsights(a: FinancialAnalysis, fmt: (v: number) => string):
   const I = a.ingresos;
   const diasRestantes = Math.max(0, a.diasMes - a.diasTranscurridos);
 
-  // 1. Gastos frente a ingresos
+  // 1. Gastos variables (sin vivienda ni obligaciones) frente a lo que queda tras los gastos fijos
+  const V = a.gastosVariables;
+  const D = I - a.fijosEsperados; // disponible después de los gastos fijos
   if (I <= 0) {
     push({
-      key: 'gastos', title: 'Gastos', value: fmt(a.gastos), score: null,
-      text: a.gastos > 0
-        ? 'No hay ingresos registrados este mes: registra lo que entra a tus billeteras para saber si tus gastos son sostenibles.'
+      key: 'gastos', title: 'Gastos', value: fmt(V), score: null,
+      text: V > 0
+        ? 'Sin contar vivienda ni obligaciones. Registra lo que entra a tus billeteras para saber si estos gastos son sostenibles.'
         : 'Aún no hay ingresos ni gastos registrados en este mes.',
     });
+  } else if (D <= 0) {
+    push({
+      key: 'gastos', title: 'Gastos', value: fmt(V), score: 1,
+      text: `Vivienda y obligaciones (${fmt(a.fijosEsperados)}) ya consumen todo lo que entró; los otros ${fmt(V)} en gastos salen de ahorros o deuda.`,
+    });
   } else {
-    const p = (a.gastos / I) * 100;
+    const p = (V / D) * 100;
     push({
       key: 'gastos', title: 'Gastos', value: pct(p), score: nivel(p, 60, 100),
-      text: `Gastaste ${fmt(a.gastos)} de ${fmt(I)} que entraron. ` + (p <= 70
-        ? 'Buen margen: te queda espacio para ahorrar.'
-        : p <= 90
-          ? 'Margen estrecho: cualquier imprevisto te deja sin colchón.'
+      text: `Sin vivienda ni obligaciones gastaste ${fmt(V)}, el ${pct(p)} de los ${fmt(D)} que te quedan tras esos gastos fijos. ` + (p <= 60
+        ? 'Buen margen para ahorrar.'
+        : p <= 85
+          ? 'Margen estrecho: cuida los gastos que no sean necesarios.'
           : p <= 100
-            ? 'Casi todo lo que entra se va en gastos; revisa qué puedes recortar.'
-            : `Gastas más de lo que entra (${fmt(a.gastos - I)} de más). Estás usando ahorros o deuda.`),
+            ? 'Casi no te queda margen: revisa qué puedes recortar.'
+            : `Te pasaste en ${fmt(V - D)}: estás usando ahorros o deuda.`),
     });
   }
 
-  // 2. Ritmo de gasto: promedio diario, comparación y margen por día
-  if (a.gastos > 0) {
+  // 2. Ritmo de gasto variable: promedio diario, comparación y margen por día
+  if (V > 0) {
     const cambio = a.promedioDiarioPrevio > 0 ? ((a.promedioDiario - a.promedioDiarioPrevio) / a.promedioDiarioPrevio) * 100 : null;
     const comp = cambio == null ? '' : ` (${cambio >= 0 ? '+' : ''}${pct(cambio)} frente al mes previo)`;
     if (a.partial && a.proyeccion != null) {
-      const sobre = I > 0 ? (a.proyeccion / I) * 100 : null;
-      let text = `Gastas ${fmt(a.promedioDiario)} al día${comp}; cerrarías el mes en ${fmt(a.proyeccion)}.`;
+      const sobre = I > 0 && D > 0 ? (a.proyeccion / D) * 100 : null;
+      let text = `Sin gastos fijos, gastas ${fmt(a.promedioDiario)} al día${comp}; cerrarías el mes en ${fmt(a.proyeccion)}.`;
       if (I > 0 && diasRestantes > 0) {
-        text += I > a.gastos
-          ? ` Te quedan ${fmt(I - a.gastos)} para ${diasRestantes} días: máximo ${fmt((I - a.gastos) / diasRestantes)} al día.`
-          : ' Ya gastaste todo lo que entró: limita el resto del mes a lo esencial.';
+        text += D > V
+          ? ` Te quedan ${fmt(D - V)} para ${diasRestantes} días: máximo ${fmt((D - V) / diasRestantes)} al día.`
+          : ' Ya usaste lo que quedaba tras los gastos fijos: limita el resto del mes a lo esencial.';
       }
-      push({ key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`, score: sobre == null ? null : nivel(sobre, 70, 110), text });
+      push({ key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`, score: sobre == null ? (I > 0 ? 1 : null) : nivel(sobre, 70, 110), text });
     } else {
       push({
         key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`,
         score: cambio == null ? null : nivel(cambio, -10, 25),
-        text: `Ese fue tu gasto promedio diario${comp}. ` + (cambio != null && cambio > 10
-          ? 'Tu gasto viene subiendo: fija ese promedio como tope para el mes siguiente.'
+        text: `Ese fue tu gasto diario sin vivienda ni obligaciones${comp}. ` + (cambio != null && cambio > 10
+          ? 'Viene subiendo: fija ese promedio como tope para el mes siguiente.'
           : 'Úsalo como tope diario para mantener o mejorar el resultado.'),
       });
     }
   }
 
   // 3. Ahorro e inversión: tasa del mes y colchón de emergencia
-  const gastoMensual = a.proyeccion ?? a.gastos;
+  const gastoMensual = a.fijosEsperados + (a.proyeccion ?? V);
   const colchon = gastoMensual > 0 ? a.portafolioTotal / gastoMensual : null;
   const colchonTxt = colchon == null ? ''
     : a.portafolioTotal <= 0 ? ' Aún no tienes un colchón de emergencia (ideal: 3 a 6 meses de gastos).'
@@ -331,30 +353,25 @@ export function buildInsights(a: FinancialAnalysis, fmt: (v: number) => string):
     });
   }
 
-  // 6. Suscripciones
-  if (a.suscripciones.count > 0) {
-    const ps = I > 0 ? (a.suscripciones.total / I) * 100 : null;
+  // 6. Suscripciones: las anuales se reparten en 12 meses
+  const su = a.suscripciones;
+  if (su.mensuales + su.anuales > 0) {
+    const equivMes = su.costoMensual + su.costoAnual / 12;
+    const ps = I > 0 ? (equivMes / I) * 100 : null;
+    const partes = [
+      su.mensuales > 0 ? `${su.mensuales} ${su.mensuales === 1 ? 'mensual' : 'mensuales'} (${fmt(su.costoMensual)}/mes)` : '',
+      su.anuales > 0 ? `${su.anuales} ${su.anuales === 1 ? 'anual' : 'anuales'} (${fmt(su.costoAnual)}/año)` : '',
+    ].filter(Boolean).join(' y ');
     push({
-      key: 'suscripciones', title: 'Suscripciones', value: fmt(a.suscripciones.total), score: ps == null ? null : nivel(ps, 2, 8),
-      text: `${a.suscripciones.count} activas` + (ps == null ? '' : `, el ${pct(ps)} de tus ingresos`) +
-        ` (${fmt(a.suscripciones.total * 12)} al año). ` + (ps != null && ps > 5
+      key: 'suscripciones', title: 'Suscripciones', value: `${fmt(equivMes)}/mes`, score: ps == null ? null : nivel(ps, 2, 8),
+      text: `${partes}: equivalen a ${fmt(equivMes)} al mes` + (ps == null ? '' : `, el ${pct(ps)} de tus ingresos`) +
+        ` (${fmt(equivMes * 12)} al año). ` + (ps != null && ps > 5
           ? 'Cancela las que no uses cada semana.'
-          : 'Revisa cada trimestre que sigas usándolas.'),
+          : su.anuales > 0 ? 'Aparta cada mes la parte de las anuales para que su cobro no te sorprenda.' : 'Revisa cada trimestre que sigas usándolas.'),
     });
   }
 
-  // 7. Gastos hormiga
-  if (a.hormiga.count >= 5 && a.gastos > 0) {
-    const ph = (a.hormiga.total / a.gastos) * 100;
-    push({
-      key: 'hormiga', title: 'Gastos pequeños', value: fmt(a.hormiga.total), score: nivel(ph, 5, 15),
-      text: `${a.hormiga.count} gastos pequeños suman el ${pct(ph)} de tus gastos. ` + (ph >= 10
-        ? 'Son fáciles de recortar y su efecto se nota.'
-        : 'Están bajo control.'),
-    });
-  }
-
-  // 8. Peso del gasto más grande (solo si no es esencial: arriendo o mercado son fijos)
+  // 7. Peso del gasto más grande (solo si no es esencial: arriendo o mercado son fijos)
   if (a.mayorGasto && !a.mayorGasto.esencial && a.gastos > 0) {
     const pm = (a.mayorGasto.amount / a.gastos) * 100;
     if (pm >= 30) {

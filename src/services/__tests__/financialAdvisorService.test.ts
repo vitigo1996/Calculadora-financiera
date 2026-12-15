@@ -73,7 +73,10 @@ describe('analyzeFinances', () => {
     people: [{ id: 'p1', name: 'Yo', monthlyIncome: 99999, healthPensionRate: 0.08, enabled: true }],
     billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }, { id: 'b2', nombre: 'Nequi', moneda: 'COP', saldo: 0 }],
     deudaItems: [{ id: 'd1', nombre: 'Juan', monto: 500, moneda: 'COP', tipo: 'por_pagar' }],
-    subscriptions: [{ id: 's1', name: 'Netflix', totalPrice: 50, members: 1, billing: 'monthly', active: true }],
+    subscriptions: [
+      { id: 's1', name: 'Netflix', totalPrice: 50, members: 1, billing: 'monthly', active: true },
+      { id: 's2', name: 'Prime', totalPrice: 120, members: 1, billing: 'yearly', active: true },
+    ],
     creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
       purchases: [{ id: 'p1', concept: 'TV', amount: 300, installments: 6, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
     expenseMovements: [
@@ -93,12 +96,14 @@ describe('analyzeFinances', () => {
     expect(a.ingresos).toBe(2000);        // no usa el sueldo ni ingresos al portafolio
     expect(a.gastos).toBe(800);           // 400 + 100 deuda + 300 tarjeta (valor total)
     expect(a.vivienda).toBe(400);         // arriendo registrado
-    expect(a.suscripciones).toEqual({ total: 50, count: 1 });
+    expect(a.gastosVariables).toBe(400);  // sin el arriendo (vivienda)
+    expect(a.fijosEsperados).toBe(400);
+    expect(a.suscripciones).toEqual({ mensuales: 1, costoMensual: 50, anuales: 1, costoAnual: 120 });
     expect(a.pagosDeudas).toBe(100);
     expect(a.deudaPendiente).toBe(500);
     expect(a.ahorrado).toBe(200);         // sin la transferencia entre billeteras
-    expect(a.promedioDiario).toBe(40);    // 800 / 20 días
-    expect(a.proyeccion).toBe(40 * 31);
+    expect(a.promedioDiario).toBe(20);    // 400 variables / 20 días
+    expect(a.proyeccion).toBe(20 * 31);
     expect(a.mayorGasto).toMatchObject({ name: 'Arriendo', amount: 400 });
   });
 
@@ -113,11 +118,12 @@ describe('analyzeFinances', () => {
   it('el diagnóstico se basa en los ingresos registrados', () => {
     const ins = buildInsights(analyzeFinances(data, day20, 'actual'), v => String(Math.round(v)));
     const by = (k: string) => ins.find(i => i.key === k)!;
-    expect(by('gastos').value).toBe('40%');           // 800 / 2000
+    expect(by('gastos').value).toBe('25%');           // 400 variables / (2000 − 400 de vivienda)
     expect(by('ahorro').value).toBe('10%');           // 200 / 2000
     expect(by('deudas').text).toContain('5 meses');   // 500 / 100
     expect(by('vivienda').value).toBe('20%');         // 400 / 2000
-    expect(by('suscripciones').text).toContain('600');  // 50 × 12 al año
+    expect(by('suscripciones').value).toBe('60/mes');  // 50 + 120 / 12
+    expect(by('suscripciones').text).toContain('720');  // 60 × 12 al año
     expect(ins.some(i => (i.key as string) === 'estructura')).toBe(false);
   });
 });

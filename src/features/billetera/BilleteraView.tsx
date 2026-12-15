@@ -17,8 +17,9 @@ function entryCategory(e: RegistroEntry): string {
 }
 
 /** Fecha (texto) de una entrada del Registro. */
-/** Valor del filtro para ver solo los registros hechos con tarjeta de crédito. */
-const CARD_FILTER = '__tarjetas';
+/** Filtros especiales: registros hechos con una tarjeta (prefijo + id de la tarjeta) e ingresos. */
+const CARD_FILTER_PREFIX = '__tarjeta:';
+const INCOME_FILTER = '__ingresos';
 
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 import { getIconComponent, getIconLabel, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
@@ -239,12 +240,27 @@ export const BilleteraView: React.FC = () => {
   }, [timeFilteredMovements]);
 
   // Registros hechos con tarjeta de crédito en el período
-  const cardEntriesCount = React.useMemo(() => timeFilteredMovements.filter(e => e.kind === 'card').length, [timeFilteredMovements]);
+  // Registros por tarjeta (cada tarjeta es un filtro independiente) e ingresos
+  const cardFilterOptions = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const e of timeFilteredMovements) if (e.kind === 'card') counts[e.card.id] = (counts[e.card.id] || 0) + 1;
+    return (data.creditCards || [])
+      .filter(c => counts[c.id])
+      .map(c => ({ value: CARD_FILTER_PREFIX + c.id, label: `Tarjeta ${c.name} (${counts[c.id]})`, icon: CreditCard }));
+  }, [timeFilteredMovements, data.creditCards]);
+  const incomeCount = React.useMemo(
+    () => timeFilteredMovements.filter(e => e.kind === 'mov' && e.mov.type === 'income').length,
+    [timeFilteredMovements]
+  );
 
   // 3. Filtrar por categoría (o por compras con tarjeta) sobre el período
   const filteredMovements = React.useMemo(() => {
     if (categoryFilter === 'all') return timeFilteredMovements;
-    if (categoryFilter === CARD_FILTER) return timeFilteredMovements.filter(e => e.kind === 'card');
+    if (categoryFilter.startsWith(CARD_FILTER_PREFIX)) {
+      const cardId = categoryFilter.slice(CARD_FILTER_PREFIX.length);
+      return timeFilteredMovements.filter(e => e.kind === 'card' && e.card.id === cardId);
+    }
+    if (categoryFilter === INCOME_FILTER) return timeFilteredMovements.filter(e => e.kind === 'mov' && e.mov.type === 'income');
     return timeFilteredMovements.filter(e => entryCategory(e) === categoryFilter);
   }, [timeFilteredMovements, categoryFilter]);
 
@@ -467,11 +483,12 @@ export const BilleteraView: React.FC = () => {
                         label: `Todas (${timeFilteredMovements.length})`,
                         icon: Filter
                       },
-                      ...(cardEntriesCount > 0 ? [{
-                        value: CARD_FILTER,
-                        label: `Con tarjetas (${cardEntriesCount})`,
-                        icon: CreditCard
+                      ...(incomeCount > 0 ? [{
+                        value: INCOME_FILTER,
+                        label: `Ingresos (${incomeCount})`,
+                        icon: ArrowDownLeft
                       }] : []),
+                      ...cardFilterOptions,
                       ...categoryCounts.map(cat => ({
                         value: cat.id,
                         label: `${cat.label} (${cat.count})`,

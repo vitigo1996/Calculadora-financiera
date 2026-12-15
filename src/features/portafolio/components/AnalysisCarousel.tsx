@@ -11,7 +11,7 @@ import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { analyzeFinances, buildInsights, AnalysisMonth, Insight, getAnalysisPeriod } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
-import { Wallet, PiggyBank, Landmark, Gauge, Coins, AlertTriangle, Home, Tv } from 'lucide-react';
+import { Wallet, PiggyBank, Landmark, Gauge, AlertTriangle, Home, Tv } from 'lucide-react';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
@@ -118,7 +118,7 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   const a = analysis;
   const insights = buildInsights(a, money);
   const ICONS: Record<Insight['key'], React.ComponentType<{ className?: string }>> = {
-    gastos: Wallet, ritmo: Gauge, ahorro: PiggyBank, deudas: Landmark, vivienda: Home, suscripciones: Tv, hormiga: Coins, mayor: AlertTriangle,
+    gastos: Wallet, ritmo: Gauge, ahorro: PiggyBank, deudas: Landmark, vivienda: Home, suscripciones: Tv, mayor: AlertTriangle,
   };
   const TONE: Record<Insight['tone'], { value: string }> = {
     good: { value: 'text-emerald-600 dark:text-emerald-400' },
