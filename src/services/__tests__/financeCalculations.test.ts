@@ -221,3 +221,17 @@ describe('Cuotas por compra en tarjetas', () => {
     expect(calculateAllFinances(data).presupuesto.m5_tarjetas).toBe(200_000);
   });
 });
+
+describe('Suscripciones: equivalente mensual', () => {
+  it('reparte las anuales en 12 meses y omite las inactivas', () => {
+    const data: AppFinanceData = {
+      ...initialFinanceData,
+      subscriptions: [
+        { id: 's1', name: 'Netflix', totalPrice: 40_000, members: 1, billing: 'monthly', active: true },
+        { id: 's2', name: 'Prime', totalPrice: 120_000, members: 1, billing: 'yearly', active: true },
+        { id: 's3', name: 'Vieja', totalPrice: 99_000, members: 1, billing: 'monthly', active: false },
+      ] as SubscriptionItem[],
+    };
+    expect(calculateAllFinances(data).suscripciones.totalMonthly).toBe(50_000);
+  });
+});

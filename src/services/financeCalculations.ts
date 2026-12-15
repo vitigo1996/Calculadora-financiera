@@ -302,7 +302,13 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
     monthlyCost: calculateSubscriptionMonthlyCost(sub),
     active: sub.active
   }));
-  const totalMonthlySubs = processedSubs.reduce((sum, s) => sum + s.monthlyCost, 0);
+  // Equivalente mensual de las suscripciones activas: las anuales se reparten en 12 meses
+  const totalMonthlySubs = (data.subscriptions || [])
+    .filter(sub => sub.active !== false)
+    .reduce((sum, sub) => {
+      const cost = toBase(calculateSubscriptionMonthlyCost(sub), sub.moneda);
+      return sum + (sub.billing === 'yearly' ? cost / 12 : cost);
+    }, 0);
 
   // M7: Total Gastos del Mes (Deducciones de ley excluidas de presupuesto según requerimiento)
   const m7_totalGastos = m4_vivienda + m6_obligaciones + m5_tarjetas;
