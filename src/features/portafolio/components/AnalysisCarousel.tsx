@@ -120,11 +120,11 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   const ICONS: Record<Insight['key'], React.ComponentType<{ className?: string }>> = {
     gastos: Wallet, ritmo: Gauge, ahorro: PiggyBank, deudas: Landmark, vivienda: Home, suscripciones: Tv, hormiga: Coins, mayor: AlertTriangle,
   };
-  const TONE: Record<Insight['tone'], { icon: string; value: string }> = {
-    good: { icon: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400', value: 'text-emerald-600 dark:text-emerald-400' },
-    warn: { icon: 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400', value: 'text-amber-600 dark:text-amber-400' },
-    bad: { icon: 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400', value: 'text-rose-600 dark:text-rose-400' },
-    info: { icon: 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400', value: 'text-slate-800 dark:text-slate-100' },
+  const TONE: Record<Insight['tone'], { value: string }> = {
+    good: { value: 'text-emerald-600 dark:text-emerald-400' },
+    warn: { value: 'text-amber-600 dark:text-amber-400' },
+    bad: { value: 'text-rose-600 dark:text-rose-400' },
+    info: { value: 'text-slate-800 dark:text-slate-100' },
   };
 
   // ----- Mapa de calor: el color de cada punto va de verde (bien) a amarillo y rojo (alerta) -----
@@ -132,67 +132,39 @@ export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
   const hue = (score: number | null) => (score == null ? 217 : score <= 0.5 ? 150 - (score / 0.5) * 105 : 45 - ((score - 0.5) / 0.5) * 45);
   const heatVars = (score: number | null) => {
     const h = hue(score);
-    const k = score ?? 0.15; // intensidad: más fuerte cuanto peor
     return {
       '--h-solid': `hsl(${h} 72% 44%)`,
-      '--h-soft-l': `hsl(${h} 85% 95%)`,
-      '--h-soft-d': `hsl(${h} 45% 14%)`,
       '--h-grad-l': `linear-gradient(90deg, hsl(${h} 85% 50% / 0.22), hsl(${h} 85% 50% / 0) 85%)`,
       '--h-grad-d': `linear-gradient(90deg, hsl(${h} 85% 50% / 0.28), hsl(${h} 85% 50% / 0) 85%)`,
-      '--h-int-l': `hsl(${h} 85% 50% / ${0.07 + 0.25 * k})`,
-      '--h-int-d': `hsl(${h} 85% 50% / ${0.1 + 0.3 * k})`,
     } as React.CSSProperties;
   };
-  // Estilo: A = fondo suave, B = barra lateral con degradado, C = intensidad de calor, D = mosaico
-  // (temporal: ?heat= permite comparar las opciones antes de elegir una)
-  const heatStyle = ((new URLSearchParams(window.location.search).get('heat') || 'A') as 'A' | 'B' | 'C' | 'D');
 
-  const insightBody = (it: Insight, light = false) => (
-    <>
-      <div className={light ? '' : 'flex items-baseline justify-between gap-2'}>
-        <p className={`text-xs font-bold ${light ? 'text-white' : 'text-slate-800 dark:text-white'}`}>{it.title}</p>
-        <span className={`font-mono font-bold flex-shrink-0 ${light ? 'block text-sm text-white' : `text-xs ${TONE[it.tone].value}`}`}>{it.value}</span>
-      </div>
-      <p className={`text-[11px] leading-snug mt-0.5 ${light ? 'text-white/90' : 'text-slate-600 dark:text-slate-300'}`}>{it.text}</p>
-    </>
-  );
-
-  const renderInsights = () => {
-    if (heatStyle === 'D') {
-      return (
-        <div className="grid grid-cols-2 gap-2">
-          {insights.map(it => {
-            const Icon = ICONS[it.key];
-            return (
-              <div key={it.key} style={heatVars(it.score)} className={`rounded-2xl p-2.5 bg-[var(--h-solid)] ${it.key === 'gastos' || it.key === 'ritmo' ? 'col-span-2' : ''}`}>
-                <Icon className="w-4 h-4 text-white/90 mb-1" />
-                {insightBody(it, true)}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-    const bg =
-      heatStyle === 'A' ? 'bg-[var(--h-soft-l)] dark:bg-[var(--h-soft-d)]'
-      : heatStyle === 'B' ? 'border-l-4 border-[var(--h-solid)] [background:var(--h-grad-l)] dark:[background:var(--h-grad-d)]'
-      : 'bg-[var(--h-int-l)] dark:bg-[var(--h-int-d)]';
-    return (
-      <div className="space-y-2">
-        {insights.map(it => {
-          const Icon = ICONS[it.key];
-          return (
-            <div key={it.key} style={heatVars(it.score)} className={`flex gap-3 p-2.5 rounded-2xl ${bg}`}>
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-[var(--h-solid)] text-white">
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">{insightBody(it)}</div>
+  // Cada punto: barra lateral del color de su estado y un degradado que se desvanece a la derecha
+  const renderInsights = () => (
+    <div className="space-y-2">
+      {insights.map(it => {
+        const Icon = ICONS[it.key];
+        return (
+          <div
+            key={it.key}
+            style={heatVars(it.score)}
+            className="flex gap-3 p-2.5 rounded-2xl border-l-4 border-[var(--h-solid)] [background:var(--h-grad-l)] dark:[background:var(--h-grad-d)]"
+          >
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-[var(--h-solid)] text-white">
+              <Icon className="w-4 h-4" />
             </div>
-          );
-        })}
-      </div>
-    );
-  };
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-xs font-bold text-slate-800 dark:text-white">{it.title}</p>
+                <span className={`text-xs font-mono font-bold flex-shrink-0 ${TONE[it.tone].value}`}>{it.value}</span>
+              </div>
+              <p className="text-[11px] leading-snug mt-0.5 text-slate-600 dark:text-slate-300">{it.text}</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   const slideFinanzas = (
     <>
