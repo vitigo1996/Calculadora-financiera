@@ -71,7 +71,6 @@ export interface CreditCardPurchase {
   date?: string;
   icon?: string;
   isAfterCutoff?: boolean;
-  hidden?: boolean;
   installments?: number; // Número de cuotas de la compra (1 o vacío = contado)
   paidAmount?: number;   // Monto abonado a esta compra con pagos registrados desde "Registro"
 }
@@ -111,7 +110,6 @@ export interface SubscriptionItem {
   paymentDay?: number;
   billingMonth?: string;
   moneda?: 'COP' | 'USD';
-  active: boolean;
   icon?: string;
 }
 

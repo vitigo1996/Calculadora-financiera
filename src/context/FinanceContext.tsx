@@ -572,7 +572,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const addSubscription = (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; billingMonth?: string; moneda?: 'COP' | 'USD'; icon?: string }) => {
     const newSub: SubscriptionItem = {
       id: generateId('sub'),
-      active: true,
       period: item.period || '1st_fortnight',
       billingMonth: item.billingMonth,
       moneda: item.moneda || 'COP',

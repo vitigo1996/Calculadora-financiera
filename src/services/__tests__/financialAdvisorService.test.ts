@@ -75,8 +75,8 @@ describe('analyzeFinances', () => {
     billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }, { id: 'b2', nombre: 'Nequi', moneda: 'COP', saldo: 0 }],
     deudaItems: [{ id: 'd1', nombre: 'Juan', monto: 500, moneda: 'COP', tipo: 'por_pagar' }],
     subscriptions: [
-      { id: 's1', name: 'Netflix', totalPrice: 50, members: 1, billing: 'monthly', active: true },
-      { id: 's2', name: 'Prime', totalPrice: 120, members: 1, billing: 'yearly', active: true },
+      { id: 's1', name: 'Netflix', totalPrice: 50, members: 1, billing: 'monthly' },
+      { id: 's2', name: 'Prime', totalPrice: 120, members: 1, billing: 'yearly' },
     ],
     creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
       purchases: [{ id: 'p1', concept: 'TV', amount: 300, installments: 6, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],

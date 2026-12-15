@@ -32,7 +32,15 @@ interface MovementModalProps {
     destinationName?: string;
     icon?: string;
   }) => void;
-  setConfirmConfig: (config: any) => void;
+  setConfirmConfig: (config: {
+    isOpen: boolean;
+    title?: string;
+    message: string;
+    confirmText?: string;
+    cancelText?: string | null;
+    variant?: 'danger' | 'warning' | 'info';
+    onConfirm: () => void;
+  }) => void;
   // Registra una compra con tarjeta de crédito (origen = tarjeta)
   onSaveCardPurchase: (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => void;
 }

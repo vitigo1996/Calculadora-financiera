@@ -197,7 +197,6 @@ export const BilleteraView: React.FC = () => {
     const time = (d: Date | null) => (d ? d.getTime() : 0);
     const purchases = (data.creditCards || [])
       .flatMap(card => (card.purchases || [])
-        .filter(p => !p.hidden)
         .map(purchase => ({ entry: { kind: 'card', card, purchase } as RegistroEntry, t: time(parsePurchaseDate(purchase.date, purchase.id)) })))
       .sort((a, b) => b.t - a.t);
     const out: RegistroEntry[] = [];

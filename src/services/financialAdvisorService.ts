@@ -178,10 +178,9 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const fijosEsperados =
     Math.max(r.vivienda, summary.presupuesto.m4_vivienda) + Math.max(r.obligaciones, summary.presupuesto.m6_obligaciones);
 
-  // Suscripciones activas: mensuales y anuales por separado (parte de cada uno si es compartida)
+  // Suscripciones: mensuales y anuales por separado (parte de cada uno si es compartida)
   let mensuales = 0, costoMensual = 0, anuales = 0, costoAnual = 0;
   for (const sub of data.subscriptions || []) {
-    if (sub.active === false) continue;
     const costo = toBaseCurrency((sub.totalPrice || 0) / Math.max(1, sub.members || 1), sub.moneda || 'COP', data);
     if (sub.billing === 'yearly') { anuales++; costoAnual += costo; }
     else { mensuales++; costoMensual += costo; }

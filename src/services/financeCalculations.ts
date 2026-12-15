@@ -20,7 +20,7 @@ export interface CalculatedSummary {
     isShared: boolean;
   };
   suscripciones: {
-    totalMonthly: number; // Equivalente mensual de las suscripciones activas
+    totalMonthly: number; // Equivalente mensual de las suscripciones
   };
   presupuesto: {
     m4_vivienda: number;
@@ -199,13 +199,11 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   const m5_tarjetas = (data.creditCards || []).reduce(
     (sum, cc) => sum + toBase(calculateCardPaymentDue(cc) || 0, cc.moneda), 0);
 
-  // Equivalente mensual de las suscripciones activas: las anuales se reparten en 12 meses
-  const totalMonthlySubs = (data.subscriptions || [])
-    .filter(sub => sub.active !== false)
-    .reduce((sum, sub) => {
-      const cost = toBase(calculateSubscriptionMonthlyCost(sub), sub.moneda);
-      return sum + (sub.billing === 'yearly' ? cost / 12 : cost);
-    }, 0);
+  // Equivalente mensual de las suscripciones: las anuales se reparten en 12 meses
+  const totalMonthlySubs = (data.subscriptions || []).reduce((sum, sub) => {
+    const cost = toBase(calculateSubscriptionMonthlyCost(sub), sub.moneda);
+    return sum + (sub.billing === 'yearly' ? cost / 12 : cost);
+  }, 0);
 
   // Portafolio: valor en moneda base y proporción de cada activo
   const distinctPalette = [

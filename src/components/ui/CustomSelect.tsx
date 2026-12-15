@@ -2,17 +2,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, X } from 'lucide-react';
 
-interface CustomSelectOption {
-  value: string | number;
+interface CustomSelectOption<T extends string | number> {
+  value: T;
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   group?: string;
 }
 
-interface CustomSelectProps {
-  value: string | number;
-  onChange: (value: any) => void;
-  options: CustomSelectOption[];
+interface CustomSelectProps<T extends string | number> {
+  value: T;
+  onChange: (value: T) => void;
+  options: CustomSelectOption<T>[];
   placeholder?: string;
   disabled?: boolean;
   className?: string; // Container wrapper classes
@@ -24,7 +24,7 @@ interface CustomSelectProps {
   title?: string; // Título de la ventana de selección (por defecto, el placeholder)
 }
 
-export const CustomSelect: React.FC<CustomSelectProps> = ({
+export const CustomSelect = <T extends string | number>({
   value,
   onChange,
   options,
@@ -37,7 +37,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   fullWidth = true,
   size = 'md',
   title
-}) => {
+}: CustomSelectProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -71,11 +71,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   // Group options if any option has a group
   const hasGroups = options.some(opt => Boolean(opt.group));
-  const groupedOptions: { group?: string; items: CustomSelectOption[] }[] = [];
+  const groupedOptions: { group?: string; items: CustomSelectOption<T>[] }[] = [];
 
   if (hasGroups) {
-    const groupMap = new Map<string, CustomSelectOption[]>();
-    const ungrouped: CustomSelectOption[] = [];
+    const groupMap = new Map<string, CustomSelectOption<T>[]>();
+    const ungrouped: CustomSelectOption<T>[] = [];
 
     options.forEach(opt => {
       if (opt.group) {

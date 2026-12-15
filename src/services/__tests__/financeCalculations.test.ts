@@ -113,8 +113,7 @@ describe('financeCalculations Service', () => {
         name: 'Spotify Familiar',
         totalPrice: 30000,
         members: 3,
-        billing: 'monthly',
-        active: true
+        billing: 'monthly'
       };
       expect(calculateSubscriptionMonthlyCost(sub)).toBe(10000);
     });
@@ -183,13 +182,12 @@ describe('Cuotas por compra en tarjetas', () => {
 });
 
 describe('Suscripciones: equivalente mensual', () => {
-  it('reparte las anuales en 12 meses y omite las inactivas', () => {
+  it('reparte las anuales en 12 meses', () => {
     const data: AppFinanceData = {
       ...initialFinanceData,
       subscriptions: [
-        { id: 's1', name: 'Netflix', totalPrice: 40_000, members: 1, billing: 'monthly', active: true },
-        { id: 's2', name: 'Prime', totalPrice: 120_000, members: 1, billing: 'yearly', active: true },
-        { id: 's3', name: 'Vieja', totalPrice: 99_000, members: 1, billing: 'monthly', active: false },
+        { id: 's1', name: 'Netflix', totalPrice: 40_000, members: 1, billing: 'monthly' },
+        { id: 's2', name: 'Prime', totalPrice: 120_000, members: 1, billing: 'yearly' },
       ] as SubscriptionItem[],
     };
     expect(calculateAllFinances(data).suscripciones.totalMonthly).toBe(50_000);

@@ -43,10 +43,6 @@ Aplicación moderna, modular y offline-first de finanzas personales, adaptada pa
 
 ## Cómo Probar la Aplicación en tu PC (Navegador)
 
-### Opción Rápida (1 Clic):
-Haz doble clic sobre el archivo **`Iniciar_App_Web.bat`** en esta carpeta. Se abrirá automáticamente tu navegador en `http://localhost:3000`.
-
-### Opción Terminal:
 ```bash
 npm run dev
 ```
@@ -94,6 +90,5 @@ d:/App Finanzas/
 │   │   └── subscriptions/     # Suscripciones inteligentes
 │   ├── models/                # Tipos TypeScript
 │   └── services/              # Motor de cálculo y exportador Excel
-├── package.json
-└── Iniciar_App_Web.bat        # Acceso directo para probar en PC
+└── package.json
 ```
