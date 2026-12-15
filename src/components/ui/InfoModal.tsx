@@ -16,7 +16,7 @@ interface InfoContent {
 }
 
 /** Textos de ayuda por sección (clave = título que se pasa al modal). */
-export const INFO_CONTENT: Record<string, InfoContent> = {
+const INFO_CONTENT: Record<string, InfoContent> = {
   'Billetera': {
     resumen: 'Tus cuentas: donde tienes el dinero.',
     puntos: [

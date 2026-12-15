@@ -2,14 +2,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, X } from 'lucide-react';
 
-export interface CustomSelectOption {
+interface CustomSelectOption {
   value: string | number;
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   group?: string;
 }
 
-export interface CustomSelectProps {
+interface CustomSelectProps {
   value: string | number;
   onChange: (value: any) => void;
   options: CustomSelectOption[];

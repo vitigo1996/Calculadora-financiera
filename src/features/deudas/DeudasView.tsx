@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency, calculateSubscriptionMonthlyCost } from '../../services/financeCalculations';
-import { DeudaItem, SubscriptionItem } from '../../models/finance';
+import { formatCurrency } from '../../services/financeCalculations';
+import { DeudaItem } from '../../models/finance';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
@@ -13,7 +13,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
-  Calendar,
   Check,
   GripVertical
 } from 'lucide-react';
@@ -357,7 +356,3 @@ export const DeudasSection: React.FC = () => {
     </div>
   );
 };
-
-// Re-exportación para retrocompatibilidad
-export { SuscripcionesView } from '../suscripciones/SuscripcionesView';
-

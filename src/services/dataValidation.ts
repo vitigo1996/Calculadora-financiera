@@ -2,7 +2,7 @@ import { AppFinanceData } from '../models/finance';
 import { initialFinanceData } from './defaultData';
 
 /** Resultado de validar un respaldo importado. */
-export type ValidationResult =
+type ValidationResult =
   | { ok: true; data: AppFinanceData; warnings: string[] }
   | { ok: false; error: string };
 

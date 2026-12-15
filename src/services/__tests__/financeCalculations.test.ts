@@ -4,10 +4,7 @@ import {
   calculateCardPurchasesTotal,
   calculateCardPaymentDue,
   calculateSubscriptionMonthlyCost,
-  getCardBillingCycleStartDate,
-  isPurchaseBeforeCurrentMonthBillingDate,
   parsePurchaseDate,
-  isWithinMonths,
   formatCurrency,
   getPurchaseInstallmentInfo
 } from '../financeCalculations';
@@ -79,43 +76,6 @@ describe('financeCalculations Service', () => {
     });
   });
 
-  describe('getCardBillingCycleStartDate & isPurchaseBeforeCurrentMonthBillingDate', () => {
-    const referenceDate = new Date(2026, 10, 12); // Nov 12, 2026
-
-    it('calculates cycle start on previous month when today < cutoffDay', () => {
-      // Today is 12, cutoff is 15 -> cycle start is Oct 15, 2026
-      const cycleStart = getCardBillingCycleStartDate(15, referenceDate);
-      expect(cycleStart.getFullYear()).toBe(2026);
-      expect(cycleStart.getMonth()).toBe(9); // October
-      expect(cycleStart.getDate()).toBe(15);
-    });
-
-    it('calculates cycle start on current month when today >= cutoffDay', () => {
-      // Today is 12, cutoff is 10 -> cycle start is Nov 10, 2026
-      const cycleStart = getCardBillingCycleStartDate(10, referenceDate);
-      expect(cycleStart.getFullYear()).toBe(2026);
-      expect(cycleStart.getMonth()).toBe(10); // November
-      expect(cycleStart.getDate()).toBe(10);
-    });
-
-    it('marks purchases strictly before cycle start as old (true)', () => {
-      // With cutoffDay = 15 and reference = Nov 12 (cycle start = Oct 15):
-      // September 28 should be old (true)
-      expect(isPurchaseBeforeCurrentMonthBillingDate('2026-09-28', 15, referenceDate)).toBe(true);
-      expect(isPurchaseBeforeCurrentMonthBillingDate('28 de sept', 15, referenceDate)).toBe(true);
-      expect(isPurchaseBeforeCurrentMonthBillingDate('14 de octubre', 15, referenceDate)).toBe(true);
-
-      // October 15 and onward should be current (false)
-      expect(isPurchaseBeforeCurrentMonthBillingDate('15 de octubre', 15, referenceDate)).toBe(false);
-      expect(isPurchaseBeforeCurrentMonthBillingDate('20 de octubre', 15, referenceDate)).toBe(false);
-      expect(isPurchaseBeforeCurrentMonthBillingDate('12 de noviembre', 15, referenceDate)).toBe(false);
-    });
-
-    it('treats missing date as old record when cutoff is set', () => {
-      expect(isPurchaseBeforeCurrentMonthBillingDate(undefined, 15, referenceDate)).toBe(true);
-    });
-  });
-
   describe('calculateCardPurchasesTotal & calculateCardPaymentDue', () => {
     const sampleCard: CreditCardItem = {
       id: 'c-1',
@@ -166,7 +126,7 @@ describe('financeCalculations Service', () => {
       expect(summary).toBeDefined();
       expect(summary.presupuesto).toBeDefined();
       expect(summary.ingresos).toBeDefined();
-      expect(typeof summary.presupuesto.m11_disponible).toBe('number');
+      expect(typeof summary.presupuesto.m7_totalGastos).toBe('number');
     });
   });
 });

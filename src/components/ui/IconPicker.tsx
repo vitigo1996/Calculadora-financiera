@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Banknote, CreditCard, TrendingUp, PiggyBank, ArrowLeftRight, ShoppingCart, Utensils, Coffee, Bike,
   Key, Home, Zap, Fuel, Bus, Wrench, Navigation, Car, Gamepad2, Tv, PartyPopper, Palmtree,
-  Sparkles, ShoppingBag, HeartPulse, GraduationCap, PawPrint, X, ChevronRight, Sparkle, Search,
+  Sparkles, ShoppingBag, HeartPulse, GraduationCap, PawPrint, X, Sparkle, Search,
   Pizza, Wine, Croissant, Candy, Building2, Wifi, Smartphone, SprayCan, Sofa, WashingMachine, Hammer,
   Milestone, ShieldCheck, Pill, Smile, Glasses, Dumbbell, Brain, Scissors, Bath, Shirt, Footprints,
   Laptop, Gem, Gift, Package, Clapperboard, Camera, Plane, Hotel, Map, BookOpen, Pencil, Baby, Users,
@@ -10,20 +10,20 @@ import {
 } from 'lucide-react';
 import { CATEGORY_KEYWORDS, normalizeText } from '../../services/categoryPredictor';
 
-export interface IconItem {
+interface IconItem {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export interface IconCategory {
+interface IconCategory {
   title: string;
   items: IconItem[];
 }
 
 // Catálogo de categorías agrupado por tema.
 // Los ids existentes se conservan para no alterar los registros guardados.
-export const ICON_CATEGORIES: IconCategory[] = [
+const ICON_CATEGORIES: IconCategory[] = [
   {
     title: 'Alimentación',
     items: [
@@ -264,7 +264,7 @@ function matchesQuery(item: IconItem, groupTitle: string, q: string): boolean {
   return (CATEGORY_KEYWORDS[item.id] || []).some(k => k.startsWith(q) || (q.length >= 4 && k.includes(q)));
 }
 
-export const IconPicker: React.FC<IconPickerProps> = ({ selectedIconId = 'pago', onSelectIcon }) => {
+const IconPicker: React.FC<IconPickerProps> = ({ selectedIconId = 'pago', onSelectIcon }) => {
   const activeNormalized = normalizeIconId(selectedIconId);
   const [query, setQuery] = useState('');
   const q = normalizeText(query);
@@ -374,44 +374,6 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
           />
         </div>
       </div>
-    </div>
-  );
-};
-
-interface IconPickerTriggerProps {
-  selectedIconId?: string;
-  onClick: () => void;
-  label?: string;
-}
-
-export const IconPickerTrigger: React.FC<IconPickerTriggerProps> = ({
-  selectedIconId = 'pago',
-  onClick,
-  label = 'Ícono'
-}) => {
-  const IconComponent = getIconComponent(selectedIconId);
-  const iconLabel = getIconLabel(selectedIconId);
-
-  return (
-    <div>
-      {label && (
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-          {label}
-        </label>
-      )}
-      <button
-        type="button"
-        onClick={onClick}
-        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 hover:border-blue-500 rounded-2xl p-2.5 flex items-center justify-between transition-all group"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50">
-            <IconComponent className="w-4 h-4" />
-          </div>
-          <span className="text-xs font-semibold text-slate-800 dark:text-white">{iconLabel}</span>
-        </div>
-        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
-      </button>
     </div>
   );
 };

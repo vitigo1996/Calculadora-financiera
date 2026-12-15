@@ -1,65 +1,36 @@
 import {
   AppFinanceData,
   CreditCardPurchase,
-  HousingExpense,
-  ObligationItem,
   CreditCardItem,
   SubscriptionItem
 } from '../models/finance';
 
+/** Ítem del portafolio con su valor en moneda base y su proporción. */
+interface PortfolioSlice {
+  id: string;
+  label: string;
+  valorCOP: number;
+  color: string;
+  percentage: number;
+}
+
 export interface CalculatedSummary {
   ingresos: {
-    p1Income: number;
-    p2Income: number;
-    totalIncome: number;
-    ratioYo: number;
-    ratioDaniela: number;
+    ratioYo: number;     // Proporción que aporta "Yo" a los gastos compartidos
     isShared: boolean;
   };
-  gastosFijos: {
-    viviendaDaniela: number;
-    viviendaHogar: number;
-    obligacionesDaniela: number;
-    firstFortnightHousing: number;
-    secondFortnightHousing: number;
-    firstFortnightObligations: number;
-    secondFortnightObligations: number;
-    firstFortnightCards: number;
-    secondFortnightCards: number;
-    totalMonthlyGastosFijos: number;
-  };
-  vivienda: {
-    totalMonth: number;
-    totalYear: number;
-    items: HousingExpense[];
-  };
-  obligaciones: {
-    totalMonthly: number;
-    totalDebtBalance: number;
-    items: ObligationItem[];
-  };
-  tarjetasCredito: {
-    totalCreditLimit: number;
-    totalDueThisMonth: number;
-    cards: CreditCardItem[];
-  };
   suscripciones: {
-    items: any[];
-    totalMonthly: number;
+    totalMonthly: number; // Equivalente mensual de las suscripciones activas
   };
   presupuesto: {
-    m3_saludPension: number;
     m4_vivienda: number;
     m5_tarjetas: number;
     m6_obligaciones: number;
     m7_totalGastos: number;
-    m9_mitadDeMes: number;
-    m10_finDeMes: number;
-    m11_disponible: number;
   };
   portafolio: {
     totalPortafolio: number;
-    items: any[];
+    items: PortfolioSlice[];
   };
 }
 
@@ -75,7 +46,7 @@ export function calculateCardPurchasesTotal(cc: CreditCardItem): number {
 }
 
 /** Información de cuotas de una compra de tarjeta. */
-export interface PurchaseInstallmentInfo {
+interface PurchaseInstallmentInfo {
   installments: number;   // Total de cuotas (1 = contado)
   quota: number;          // Cuota mensual fija = monto / cuotas
   paid: number;           // Monto abonado a la compra con pagos desde "Registro"
@@ -193,115 +164,41 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   const toBase = (amount: number, moneda?: 'COP' | 'USD') => toBaseCurrency(amount, moneda, data);
   const activePeople = (data.people || []).filter((p, idx) => idx === 0 ? true : (p.enabled && (p.monthlyIncome || 0) > 0));
   const isShared = data.mode === 'shared' && activePeople.length > 1;
-  const p1 = activePeople[0] || { name: 'Yo', monthlyIncome: 0, healthPensionRate: 0.08, enabled: true };
-  const p2 = activePeople[1] || { name: 'Persona 2', monthlyIncome: 0, healthPensionRate: 0.0, enabled: false };
-
+  const p1 = activePeople[0];
   const totalIncome = activePeople.reduce((sum, p) => sum + toBase(p.monthlyIncome || 0, p.moneda), 0);
-  const p1Income = toBase(p1.monthlyIncome || 0, (p1 as { moneda?: 'COP' | 'USD' }).moneda);
-  const p2Income = toBase(p2.monthlyIncome || 0, (p2 as { moneda?: 'COP' | 'USD' }).moneda);
+  const p1Income = p1 ? toBase(p1.monthlyIncome || 0, p1.moneda) : 0;
 
-  const splitMethod = data.expenseSplitMethod || 'proportional';
-
-  // Calculate H4 (p1 ratio / aporte proporcional de Yo)
+  // Proporción de "Yo" en los gastos compartidos según el método de reparto
   let h4 = 1.0;
-  let i4 = 0.0;
-
-  if (isShared && activePeople.length >= 2) {
+  if (isShared) {
+    const splitMethod = data.expenseSplitMethod || 'proportional';
     if (splitMethod === 'equal') {
       h4 = 1.0 / activePeople.length;
-      i4 = 1.0 / activePeople.length;
     } else if (splitMethod === 'equal_remaining') {
       const avgIncome = totalIncome / activePeople.length;
-      h4 = totalIncome > 0 ? Math.max(0, Math.min(1, 0.5 + (p1Income - avgIncome) / (totalIncome || 1))) : 0.5;
-      i4 = Math.max(0, 1.0 - h4);
+      h4 = totalIncome > 0 ? Math.max(0, Math.min(1, 0.5 + (p1Income - avgIncome) / totalIncome)) : 0.5;
     } else {
       h4 = totalIncome > 0 ? p1Income / totalIncome : 1.0;
-      i4 = totalIncome > 0 ? p2Income / totalIncome : 0.0;
     }
   }
+  const myShare = (amount: number, shared?: boolean) => (shared !== false && isShared ? amount * h4 : amount);
 
-  // M3: Salud / Pensión (Deducciones de ley sobre ingreso de Yo)
-  const m3_saludPension = p1Income * (p1.healthPensionRate || 0.08);
+  // Vivienda: parte de "Yo" de cada gasto
+  const m4_vivienda = (data.housingExpenses || []).reduce(
+    (sum, item) => sum + myShare(toBase(item.totalAmount || 0, item.moneda), item.isShared), 0);
 
-  // 1. Vivienda (Dinámica sumando cada registro según su quincena y distribución)
-  let m4_vivienda = 0;
-  let viviendaDaniela = 0;
-  let viviendaHogar = 0;
-  let mitadDeMesHousing = 0;
-  let finDeMesHousing = 0;
-
-  (data.housingExpenses || []).forEach(item => {
-    const itemAmount = toBase(item.totalAmount || 0, item.moneda);
-    const isItemShared = item.isShared !== false && isShared;
-    const myShare = isItemShared ? itemAmount * h4 : itemAmount;
-    const partnerShare = isItemShared ? itemAmount * i4 : 0;
-
-    m4_vivienda += myShare;
-    viviendaDaniela += partnerShare;
-    viviendaHogar += itemAmount;
-
-    const isMitad = item.paymentDay !== undefined ? item.paymentDay >= 16 : item.period === '2nd_fortnight';
-    if (isMitad) {
-      mitadDeMesHousing += myShare;
-    } else {
-      finDeMesHousing += myShare;
-    }
-  });
-
-  // 2. Obligaciones (Dinámica sumando cuota mensual de cada registro según su quincena y distribución)
-  let m6_obligaciones = 0;
-  let obligacionesDaniela = 0;
-  let mitadDeMesObligations = 0;
-  let finDeMesObligations = 0;
-
-  (data.obligations || []).forEach(ob => {
+  // Obligaciones: cuota mensual (parte de "Yo")
+  const m6_obligaciones = (data.obligations || []).reduce((sum, ob) => {
     const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
       ? ob.davidAmount
       : ob.totalAmount;
-    const obAmount = toBase(monthlyVal || 0, ob.moneda);
-    const isObShared = ob.isShared !== false && isShared;
-    const myShare = isObShared ? obAmount * h4 : obAmount;
-    const partnerShare = isObShared ? obAmount * i4 : 0;
+    return sum + myShare(toBase(monthlyVal || 0, ob.moneda), ob.isShared);
+  }, 0);
 
-    m6_obligaciones += myShare;
-    obligacionesDaniela += partnerShare;
+  // Tarjetas de crédito: pago del mes de cada tarjeta
+  const m5_tarjetas = (data.creditCards || []).reduce(
+    (sum, cc) => sum + toBase(calculateCardPaymentDue(cc) || 0, cc.moneda), 0);
 
-    const isMitad = ob.paymentDay !== undefined ? ob.paymentDay >= 16 : ob.period === '2nd_fortnight';
-    if (isMitad) {
-      mitadDeMesObligations += myShare;
-    } else {
-      finDeMesObligations += myShare;
-    }
-  });
-
-  // 3. Tarjetas de Crédito (Dinámica sumando pago de cada tarjeta registrada)
-  let m5_tarjetas = 0;
-  let mitadDeMesCards = 0;
-  let finDeMesCards = 0;
-
-  (data.creditCards || []).forEach(cc => {
-    const dueAmount = toBase(calculateCardPaymentDue(cc) || 0, cc.moneda);
-
-    m5_tarjetas += dueAmount;
-
-    const isMitad = cc.paymentDay !== undefined ? cc.paymentDay >= 16 : cc.period === '2nd_fortnight';
-    if (isMitad) {
-      mitadDeMesCards += dueAmount;
-    } else {
-      finDeMesCards += dueAmount;
-    }
-  });
-
-  // 4. Suscripciones
-  const processedSubs = (data.subscriptions || []).map(sub => ({
-    id: sub.id,
-    name: sub.name,
-    totalPrice: sub.totalPrice,
-    members: sub.members,
-    billing: sub.billing,
-    monthlyCost: calculateSubscriptionMonthlyCost(sub),
-    active: sub.active
-  }));
   // Equivalente mensual de las suscripciones activas: las anuales se reparten en 12 meses
   const totalMonthlySubs = (data.subscriptions || [])
     .filter(sub => sub.active !== false)
@@ -310,117 +207,34 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
       return sum + (sub.billing === 'yearly' ? cost / 12 : cost);
     }, 0);
 
-  // M7: Total Gastos del Mes (Deducciones de ley excluidas de presupuesto según requerimiento)
-  const m7_totalGastos = m4_vivienda + m6_obligaciones + m5_tarjetas;
-
-  // M9: Mitad de mes (Vencimientos del 16 al último día del mes, pagados con la quincena del 15)
-  const m9_mitadDeMes = mitadDeMesHousing + mitadDeMesObligations + mitadDeMesCards;
-
-  // M10: Fin de mes (Vencimientos del 1 al 15, pagados con la quincena de fin de mes)
-  const m10_finDeMes = finDeMesHousing + finDeMesObligations + finDeMesCards;
-
-  // M11: Disponible del Mes
-  const m11_disponible = p1Income - m7_totalGastos;
-
-  // Portafolio Dinámico
+  // Portafolio: valor en moneda base y proporción de cada activo
   const distinctPalette = [
     '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
     '#ec4899', '#06b6d4', '#f97316', '#14b8a6', '#6366f1'
   ];
-
-  const rawPortItems = data.portfolioItems || [];
-  const baseCurrency = data.baseCurrency || 'COP';
-  const dolarRate = data.dolarRate || 3600;
-
-  const calculatedPortItems = rawPortItems.map((item, idx) => {
-    const itemMoneda = item.moneda || 'COP';
-    const valorCOP = convertToBase(item.saldo || 0, itemMoneda, baseCurrency, dolarRate);
-    return {
-      id: item.id,
-      label: item.nombre,
-      moneda: itemMoneda,
-      saldoOriginal: item.saldo,
-      valorCOP,
-      icon: item.icon,
-      color: item.color || distinctPalette[idx % distinctPalette.length]
-    };
-  });
-
-  const totalPortafolio = calculatedPortItems.reduce((sum, item) => sum + item.valorCOP, 0);
-
-  const portfolioItemsWithPercentages = calculatedPortItems.map(item => {
-    const percentage = totalPortafolio > 0 ? (item.valorCOP / totalPortafolio) * 100 : 0;
-    return {
-      ...item,
-      percentage
-    };
-  });
-
-  // Totales de vivienda
-  const totalHousingMonth = (data.housingExpenses || []).reduce((acc, h) => acc + toBase(h.totalAmount || 0, h.moneda), 0);
-  const totalHousingYear = totalHousingMonth * 12;
-
-  // Totales de obligaciones
-  const totalMonthlyObligations = (data.obligations || []).reduce((acc, ob) => acc + toBase(ob.totalAmount || 0, ob.moneda), 0);
-  const totalDebtBalance = (data.obligations || []).reduce((acc, ob) => acc + toBase(ob.totalDebtBalance || 0, ob.moneda), 0);
-
-  // Totales de tarjetas
-  const totalCreditLimit = (data.creditCards || []).reduce((acc, c) => acc + toBase(c.creditLimit || 0, c.moneda), 0);
-  const totalCreditCardDue = m5_tarjetas;
+  const portItems = (data.portfolioItems || []).map((item, idx) => ({
+    id: item.id,
+    label: item.nombre,
+    valorCOP: toBase(item.saldo || 0, item.moneda),
+    color: item.color || distinctPalette[idx % distinctPalette.length]
+  }));
+  const totalPortafolio = portItems.reduce((sum, item) => sum + item.valorCOP, 0);
 
   return {
-    ingresos: {
-      p1Income,
-      p2Income,
-      totalIncome,
-      ratioYo: h4,
-      ratioDaniela: i4,
-      isShared
-    },
-    gastosFijos: {
-      viviendaDaniela,
-      viviendaHogar,
-      obligacionesDaniela,
-      firstFortnightHousing: finDeMesHousing,
-      secondFortnightHousing: mitadDeMesHousing,
-      firstFortnightObligations: finDeMesObligations,
-      secondFortnightObligations: mitadDeMesObligations,
-      firstFortnightCards: finDeMesCards,
-      secondFortnightCards: mitadDeMesCards,
-      totalMonthlyGastosFijos: m4_vivienda + m6_obligaciones
-    },
-    vivienda: {
-      totalMonth: totalHousingMonth,
-      totalYear: totalHousingYear,
-      items: data.housingExpenses || []
-    },
-    obligaciones: {
-      totalMonthly: totalMonthlyObligations,
-      totalDebtBalance,
-      items: data.obligations || []
-    },
-    tarjetasCredito: {
-      totalCreditLimit,
-      totalDueThisMonth: totalCreditCardDue,
-      cards: data.creditCards || []
-    },
-    suscripciones: {
-      items: processedSubs,
-      totalMonthly: totalMonthlySubs
-    },
+    ingresos: { ratioYo: h4, isShared },
+    suscripciones: { totalMonthly: totalMonthlySubs },
     presupuesto: {
-      m3_saludPension,
       m4_vivienda,
       m5_tarjetas,
       m6_obligaciones,
-      m7_totalGastos,
-      m9_mitadDeMes,
-      m10_finDeMes,
-      m11_disponible
+      m7_totalGastos: m4_vivienda + m6_obligaciones + m5_tarjetas
     },
     portafolio: {
       totalPortafolio,
-      items: portfolioItemsWithPercentages
+      items: portItems.map(item => ({
+        ...item,
+        percentage: totalPortafolio > 0 ? (item.valorCOP / totalPortafolio) * 100 : 0
+      }))
     }
   };
 }
@@ -435,24 +249,6 @@ export function convertToBase(
   if (itemCurrency === 'USD' && baseCurrency === 'COP') return amount * dolarRate;
   if (itemCurrency === 'COP' && baseCurrency === 'USD') return dolarRate > 0 ? amount / dolarRate : 0;
   return amount;
-}
-
-export function formatWithEquivalence(
-  amount: number,
-  itemCurrency: 'COP' | 'USD' = 'COP',
-  baseCurrency: 'COP' | 'USD' = 'COP',
-  dolarRate: number = 3600
-) {
-  const isDifferent = itemCurrency !== baseCurrency;
-  const equivalent = convertToBase(amount, itemCurrency, baseCurrency, dolarRate);
-  return {
-    isDifferent,
-    itemCurrency,
-    baseCurrency,
-    equivalentAmount: equivalent,
-    formattedOriginal: formatCurrency(amount, itemCurrency),
-    formattedEquivalent: formatCurrency(equivalent, baseCurrency)
-  };
 }
 
 export function formatCurrency(amount: number, currency: 'COP' | 'USD' = 'COP'): string {
@@ -567,53 +363,4 @@ export function isWithinMonths(dateStr?: string, months?: number): boolean {
   const now = new Date();
   const cutoff = new Date(now.getFullYear(), now.getMonth() - months, now.getDate(), 0, 0, 0, 0);
   return d >= cutoff;
-}
-
-/**
- * Calcula la fecha de inicio del ciclo de facturación actual de una tarjeta
- * según su día de corte (cutoffDay). El período dura 1 mes.
- * Si hoy es >= cutoffDay, el ciclo actual inició el cutoffDay del mes actual.
- * Si hoy es < cutoffDay, el ciclo actual inició el cutoffDay del mes anterior.
- */
-export function getCardBillingCycleStartDate(cutoffDay: number, referenceDate: Date = new Date()): Date {
-  const currentYear = referenceDate.getFullYear();
-  const currentMonth = referenceDate.getMonth();
-  const currentDay = referenceDate.getDate();
-
-  let cycleYear = currentYear;
-  let cycleMonth = currentMonth;
-
-  if (currentDay < cutoffDay) {
-    cycleMonth -= 1;
-    if (cycleMonth < 0) {
-      cycleMonth = 11;
-      cycleYear -= 1;
-    }
-  }
-
-  const maxDays = new Date(cycleYear, cycleMonth + 1, 0).getDate();
-  const safeDay = Math.min(cutoffDay, maxDays);
-
-  return new Date(cycleYear, cycleMonth, safeDay, 0, 0, 0, 0);
-}
-
-/**
- * Determina si una compra es un registro viejo (anterior a la fecha de inicio del corte actual).
- * Si el día de corte es 15 y hoy es 12 de nov: el corte actual inició el 15 de oct.
- * Todo lo que esté entre el 15 de oct y hoy está en el corte actual (normal).
- * Todo lo que sea anterior al 15 de oct hacia atrás es registro viejo (en gris / tono tenue).
- * Si un registro no tiene fecha o no es parseable, al haber día de corte configurado,
- * se trata como registro anterior para que quede en gris.
- */
-export function isPurchaseBeforeCurrentMonthBillingDate(
-  purchaseDateStr?: string,
-  cutoffDay?: number,
-  now: Date = new Date(),
-  id?: string
-): boolean {
-  if (!cutoffDay || cutoffDay <= 0) return false;
-  const cycleStart = getCardBillingCycleStartDate(cutoffDay, now);
-  const pDate = parsePurchaseDate(purchaseDateStr, id);
-  if (!pDate) return true; // Todo registro anterior o sin fecha debe quedar en gris
-  return pDate < cycleStart;
 }

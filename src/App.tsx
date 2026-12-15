@@ -7,7 +7,7 @@ import { PresupuestoView } from './features/presupuesto/PresupuestoView';
 import { AnalisisView } from './features/analisis/AnalisisView';
 import { AjustesView } from './features/ajustes/AjustesView';
 
-export const AppContent: React.FC = () => {
+const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('billetera');
   const { storageError } = useFinance();
 
@@ -138,7 +138,7 @@ export const AppContent: React.FC = () => {
   );
 };
 
-export const App: React.FC = () => {
+const App: React.FC = () => {
   return (
     <ThemeProvider>
       <FinanceProvider>

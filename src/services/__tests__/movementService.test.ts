@@ -175,6 +175,5 @@ describe('calculateAllFinances: conversión a moneda base (punto 5)', () => {
     };
     const s = calculateAllFinances(data);
     expect(s.presupuesto.m4_vivienda).toBe(1_040_000);
-    expect(s.vivienda.totalMonth).toBe(1_040_000);
   });
 });

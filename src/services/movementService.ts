@@ -91,7 +91,7 @@ function adjustAccount(
  * 2. Si el pago supera las cuotas y la deuda de contado, el excedente abona saldo de las compras en cuotas.
  * Devuelve las asignaciones (para poder revertirlas) y las compras actualizadas.
  */
-export function allocateCardPayment(
+function allocateCardPayment(
   card: CreditCard,
   payAmount: number
 ): { allocations: { purchaseId: string; amount: number }[]; purchases: CreditCard['purchases'] } {

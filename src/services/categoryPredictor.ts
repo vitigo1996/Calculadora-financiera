@@ -9,7 +9,7 @@
 //     de ingreso.
 // =============================================================
 
-export type MovementKind = 'expense' | 'income' | 'transfer';
+type MovementKind = 'expense' | 'income' | 'transfer';
 
 interface CategoryRule {
   categoryId: string;
@@ -25,7 +25,7 @@ const GENERIC_WORDS = new Set([
 ]);
 
 // Reglas por categoría (los ids coinciden con el catálogo de IconPicker)
-export const CATEGORY_RULES: CategoryRule[] = [
+const CATEGORY_RULES: CategoryRule[] = [
   // ---------- Alimentación ----------
   { categoryId: 'mercado', keywords: [
     'mercado', 'supermercado', 'super', 'exito', 'jumbo', 'carulla', 'olimpica', 'd1', 'tiendas d1',

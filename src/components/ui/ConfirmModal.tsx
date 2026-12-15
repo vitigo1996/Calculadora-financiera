@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Info, CheckCircle2, X } from 'lucide-react';
 
-export interface ConfirmModalProps {
+interface ConfirmModalProps {
   isOpen: boolean;
   title?: string;
   message: string;

@@ -27,70 +27,50 @@ interface FinanceContextType {
   isFetchingRate: boolean;
   setBaseCurrency: (currency: 'COP' | 'USD') => void;
   refreshLiveDolarRate: () => Promise<boolean>;
-  setMode: (mode: 'single' | 'shared') => void;
   updatePeople: (people: PersonProfile[]) => void;
   updateExpenseSplitMethod: (method: ExpenseSplitMethod) => void;
-  updateDolarRate: (rate: number) => void;
   addBilleteraItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string }) => void;
   updateBilleteraItem: (id: string, updated: Partial<BilleteraAccountItem>) => void;
   deleteBilleteraItem: (id: string) => void;
-  moveBilleteraItem: (index: number, direction: 'up' | 'down') => void;
   reorderBilleteraItems: (fromIndex: number, toIndex: number) => void;
   addExpenseMovement: (movement: NewMovementInput) => void;
   updateExpenseMovement: (id: string, updated: Partial<ExpenseMovement>) => void;
   deleteExpenseMovement: (id: string) => void;
   reorderExpenseMovements: (fromIndex: number, toIndex: number) => void;
-  clearExpenseMovements: () => void;
   addDeudaItem: (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => void;
   updateDeudaItem: (id: string, updated: Partial<DeudaItem>) => void;
   deleteDeudaItem: (id: string) => void;
-  moveDeudaItem: (index: number, direction: 'up' | 'down') => void;
   reorderDeudaItems: (fromIndex: number, toIndex: number) => void;
   addPortfolioItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string; color?: string }) => void;
   updatePortfolioItem: (id: string, updated: Partial<PortfolioAccountItem>) => void;
   deletePortfolioItem: (id: string) => void;
-  movePortfolioItem: (index: number, direction: 'up' | 'down') => void;
   reorderPortfolioItems: (fromIndex: number, toIndex: number) => void;
   addCreditCard: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; cutoffDay?: number; creditLimit: number; moneda?: 'COP' | 'USD'; minPaymentOverride?: number }) => void;
   updateCreditCard: (id: string, updated: Partial<CreditCardItem>) => void;
   deleteCreditCard: (id: string) => void;
-  moveCreditCard: (index: number, direction: 'up' | 'down') => void;
-  reorderCreditCards: (fromIndex: number, toIndex: number) => void;
   performCardCutoff: (cardId: string) => void;
-  payCardCutoff: (cardId: string) => void;
   cancelCardCutoff: (cardId: string) => void;
-  clearCardPurchases: (cardId: string) => void;
-  clearCardPurchasesVisual: (cardId: string) => void;
   addCardPurchase: (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => void;
   updateCardPurchase: (cardId: string, purchaseId: string, updated: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string }) => void;
-  cancelCardPurchase: (cardId: string, purchaseId: string) => void;
   deleteCardPurchaseRecord: (cardId: string, purchaseId: string) => void;
-  deleteCardPurchase: (cardId: string, purchaseId: string) => void;
-  toggleCardPurchasePaid: (cardId: string, purchaseId: string) => void;
-  moveCardPurchase: (cardId: string, fromIndex: number, toIndex: number) => void;
   addHousingExpense: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => void;
   updateHousingExpense: (id: string, updated: Partial<HousingExpense>) => void;
   deleteHousingExpense: (id: string) => void;
-  moveHousingExpense: (index: number, direction: 'up' | 'down') => void;
   reorderHousingExpenses: (fromIndex: number, toIndex: number) => void;
   toggleHousingShared: (id: string) => void;
   addObligation: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => void;
   updateObligation: (id: string, updated: Partial<ObligationItem>) => void;
   deleteObligation: (id: string) => void;
-  moveObligation: (index: number, direction: 'up' | 'down') => void;
   reorderObligations: (fromIndex: number, toIndex: number) => void;
   toggleObligationShared: (id: string) => void;
   addSubscription: (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; paymentDay?: number; billingMonth?: string; moneda?: 'COP' | 'USD'; icon?: string }) => void;
   updateSubscription: (id: string, updated: Partial<SubscriptionItem>) => void;
   deleteSubscription: (id: string) => void;
-  moveSubscription: (index: number, direction: 'up' | 'down') => void;
   reorderSubscriptions: (fromIndex: number, toIndex: number) => void;
-  toggleSubscription: (id: string) => void;
   resetToDefault: () => void;
   importData: (imported: unknown) => { ok: true; warnings: string[] } | { ok: false; error: string };
   storageError: boolean;
   hideBalances: boolean;
-  setHideBalances: (hide: boolean) => void;
   toggleHideBalances: () => void;
 }
 
@@ -103,19 +83,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const saved = localStorage.getItem('app_hide_balances');
       return saved === 'true';
-    } catch (e) {
+    } catch {
       return false;
     }
   });
-
-  const setHideBalances = (hide: boolean) => {
-    setHideBalancesState(hide);
-    try {
-      localStorage.setItem('app_hide_balances', hide ? 'true' : 'false');
-    } catch {
-      // Almacenamiento no disponible (modo privado o bloqueado): se ignora sin afectar la app
-    }
-  };
 
   const toggleHideBalances = () => {
     setHideBalancesState(prev => {
@@ -171,13 +142,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const summary = calculateAllFinances(data);
 
-  const setMode = (mode: 'single' | 'shared') => {
-    setData(prev => ({
-      ...prev,
-      mode
-    }));
-  };
-
   const updatePeople = (people: PersonProfile[]) => {
     const activeContributors = people.filter((p, idx) => idx === 0 ? true : (p.enabled && (p.monthlyIncome || 0) > 0));
     setData(prev => ({
@@ -192,10 +156,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       expenseSplitMethod: method
     }));
-  };
-
-  const updateDolarRate = (rate: number) => {
-    setData(prev => ({ ...prev, dolarRate: rate }));
   };
 
   const addBilleteraItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string }) => {
@@ -231,18 +191,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const [removed] = result.splice(fromIndex, 1);
     result.splice(toIndex, 0, removed);
     return result;
-  };
-
-  const moveBilleteraItem = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...prev.billeteraItems];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, billeteraItems: list };
-    });
   };
 
   const reorderBilleteraItems = (fromIndex: number, toIndex: number) => {
@@ -284,13 +232,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   };
 
-  const clearExpenseMovements = () => {
-    setData(prev => ({
-      ...prev,
-      expenseMovements: []
-    }));
-  };
-
   const addDeudaItem = (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => {
     const newItem: DeudaItem = {
       id: generateId('deuda'),
@@ -314,18 +255,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       deudaItems: prev.deudaItems.filter(d => d.id !== id)
     }));
-  };
-
-  const moveDeudaItem = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...prev.deudaItems];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, deudaItems: list };
-    });
   };
 
   const reorderDeudaItems = (fromIndex: number, toIndex: number) => {
@@ -358,18 +287,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       portfolioItems: (prev.portfolioItems || []).filter(p => p.id !== id)
     }));
-  };
-
-  const movePortfolioItem = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...(prev.portfolioItems || [])];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, portfolioItems: list };
-    });
   };
 
   const reorderPortfolioItems = (fromIndex: number, toIndex: number) => {
@@ -411,25 +328,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const moveCreditCard = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...prev.creditCards];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, creditCards: list };
-    });
-  };
-
-  const reorderCreditCards = (fromIndex: number, toIndex: number) => {
-    setData(prev => ({
-      ...prev,
-      creditCards: reorderArray(prev.creditCards, fromIndex, toIndex)
-    }));
-  };
-
   // Realizar Corte de Tarjeta
   const performCardCutoff = (cardId: string) => {
     setData(prev => ({
@@ -453,24 +351,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Pagar Corte de Tarjeta
-  const payCardCutoff = (cardId: string) => {
-    setData(prev => ({
-      ...prev,
-      creditCards: prev.creditCards.map(c => {
-        if (c.id === cardId) {
-          return {
-            ...c,
-            billingCutoffAmount: undefined,
-            billingCutoffDate: undefined,
-            cutoffBasePayments: undefined
-          };
-        }
-        return c;
-      })
-    }));
-  };
-
   // Cancelar / Deshacer Corte
   const cancelCardCutoff = (cardId: string) => {
     setData(prev => ({
@@ -484,26 +364,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             lastCutoffDate: undefined,
             cutoffBasePayments: undefined,
             purchases: (c.purchases || []).map(p => ({ ...p, isAfterCutoff: false }))
-          };
-        }
-        return c;
-      })
-    }));
-  };
-
-  // Limpiar Registro de Tarjeta (Borra los registros de compras y pagos)
-  const clearCardPurchases = (cardId: string) => {
-    setData(prev => ({
-      ...prev,
-      creditCards: prev.creditCards.map(c => {
-        if (c.id === cardId) {
-          return {
-            ...c,
-            billingCutoffAmount: undefined,
-            billingCutoffDate: undefined,
-            lastCutoffDate: undefined,
-            purchases: [],
-            payments: []
           };
         }
         return c;
@@ -576,7 +436,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Cancelar Compra (Anular la compra y restaurar el cupo / disminuir deuda)
-  const cancelCardPurchase = (cardId: string, purchaseId: string) => {
+  const deleteCardPurchaseRecord = (cardId: string, purchaseId: string) => {
     setData(prev => ({
       ...prev,
       creditCards: prev.creditCards.map(c => {
@@ -616,61 +476,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Eliminar Registro (Anular la compra y restaurar el cupo disponible / disminuir deuda)
-  const deleteCardPurchaseRecord = cancelCardPurchase;
-
-  const deleteCardPurchase = cancelCardPurchase;
-
-  const toggleCardPurchasePaid = (cardId: string, purchaseId: string) => {
-    setData(prev => ({
-      ...prev,
-      creditCards: prev.creditCards.map(c => {
-        if (c.id === cardId) {
-          return {
-            ...c,
-            purchases: (c.purchases || []).map(p =>
-              p.id === purchaseId ? { ...p, isPaid: !p.isPaid } : p
-            )
-          };
-        }
-        return c;
-      })
-    }));
-  };
-
-  const moveCardPurchase = (cardId: string, fromIndex: number, toIndex: number) => {
-    setData(prev => ({
-      ...prev,
-      creditCards: prev.creditCards.map(c => {
-        if (c.id === cardId) {
-          const list = [...(c.purchases || [])];
-          if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length) {
-            return c;
-          }
-          const [movedItem] = list.splice(fromIndex, 1);
-          list.splice(toIndex, 0, movedItem);
-          return { ...c, purchases: list };
-        }
-        return c;
-      })
-    }));
-  };
-
-  const clearCardPurchasesVisual = (cardId: string) => {
-    setData(prev => ({
-      ...prev,
-      creditCards: prev.creditCards.map(c => {
-        if (c.id === cardId) {
-          return {
-            ...c,
-            purchases: (c.purchases || []).map(p => ({ ...p, hidden: true }))
-          };
-        }
-        return c;
-      })
-    }));
-  };
-
   // Housing CRUD
   const addHousingExpense = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => {
     const newH: HousingExpense = {
@@ -699,18 +504,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       housingExpenses: prev.housingExpenses.filter(h => h.id !== id)
     }));
-  };
-
-  const moveHousingExpense = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...prev.housingExpenses];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, housingExpenses: list };
-    });
   };
 
   const reorderHousingExpenses = (fromIndex: number, toIndex: number) => {
@@ -759,18 +552,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const moveObligation = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...prev.obligations];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, obligations: list };
-    });
-  };
-
   const reorderObligations = (fromIndex: number, toIndex: number) => {
     setData(prev => ({
       ...prev,
@@ -817,29 +598,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const moveSubscription = (index: number, direction: 'up' | 'down') => {
-    setData(prev => {
-      const list = [...prev.subscriptions];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      return { ...prev, subscriptions: list };
-    });
-  };
-
   const reorderSubscriptions = (fromIndex: number, toIndex: number) => {
     setData(prev => ({
       ...prev,
       subscriptions: reorderArray(prev.subscriptions || [], fromIndex, toIndex)
-    }));
-  };
-
-  const toggleSubscription = (id: string) => {
-    setData(prev => ({
-      ...prev,
-      subscriptions: prev.subscriptions.map(s => (s.id === id ? { ...s, active: !s.active } : s))
     }));
   };
 
@@ -865,70 +627,50 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isFetchingRate,
         setBaseCurrency,
         refreshLiveDolarRate,
-        setMode,
         updatePeople,
         updateExpenseSplitMethod,
-        updateDolarRate,
         addBilleteraItem,
         updateBilleteraItem,
         deleteBilleteraItem,
-        moveBilleteraItem,
         reorderBilleteraItems,
         addExpenseMovement,
         updateExpenseMovement,
         deleteExpenseMovement,
         reorderExpenseMovements,
-        clearExpenseMovements,
         addDeudaItem,
         updateDeudaItem,
         deleteDeudaItem,
-        moveDeudaItem,
         reorderDeudaItems,
         addPortfolioItem,
         updatePortfolioItem,
         deletePortfolioItem,
-        movePortfolioItem,
         reorderPortfolioItems,
         addCreditCard,
         updateCreditCard,
         deleteCreditCard,
-        moveCreditCard,
-        reorderCreditCards,
         performCardCutoff,
-        payCardCutoff,
         cancelCardCutoff,
-        clearCardPurchases,
-        clearCardPurchasesVisual,
         addCardPurchase,
         updateCardPurchase,
-        cancelCardPurchase,
         deleteCardPurchaseRecord,
-        deleteCardPurchase,
-        toggleCardPurchasePaid,
-        moveCardPurchase,
         addHousingExpense,
         updateHousingExpense,
         deleteHousingExpense,
-        moveHousingExpense,
         reorderHousingExpenses,
         toggleHousingShared,
         addObligation,
         updateObligation,
         deleteObligation,
-        moveObligation,
         reorderObligations,
         toggleObligationShared,
         addSubscription,
         updateSubscription,
         deleteSubscription,
-        moveSubscription,
         reorderSubscriptions,
-        toggleSubscription,
         resetToDefault,
         importData,
         storageError,
         hideBalances,
-        setHideBalances,
         toggleHideBalances
       }}
     >

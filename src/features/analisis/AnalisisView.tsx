@@ -4,21 +4,11 @@
 // =============================================================
 import React, { useState } from 'react';
 import { PieChart as PieChartIcon } from 'lucide-react';
-import { useFinance } from '../../context/FinanceContext';
-import { convertToBase } from '../../services/financeCalculations';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { AnalysisCarousel } from '../portafolio/components/AnalysisCarousel';
 
 export const AnalisisView: React.FC = () => {
-  const { data, baseCurrency } = useFinance();
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
-
-  // Saldo total de billeteras en moneda base
-  const dolarRate = data.dolarRate || 3600;
-  const totalDisponible = (data.billeteraItems || []).reduce(
-    (sum, b) => sum + convertToBase(b.saldo || 0, b.moneda || 'COP', baseCurrency, dolarRate),
-    0
-  );
 
   return (
     <div className="space-y-6 pb-24 animate-fadeIn">
@@ -32,7 +22,7 @@ export const AnalisisView: React.FC = () => {
           <InfoButton onClick={() => setInfoModalTitle('Análisis')} />
         </div>
         {/* Carrusel de gráficas */}
-        <AnalysisCarousel totalDisponible={totalDisponible} />
+        <AnalysisCarousel />
       </div>
 
       <InfoModal isOpen={!!infoModalTitle} title={infoModalTitle} onClose={() => setInfoModalTitle(null)} />

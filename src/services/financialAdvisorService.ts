@@ -33,7 +33,7 @@ import { normalizeIconId } from '../components/ui/IconPicker';
 
 export type AnalysisMonth = 'actual' | 'anterior';
 
-export interface FinancialAnalysis {
+interface FinancialAnalysis {
   periodLabel: string;             // Solo el mes: 'Noviembre'
   partial: boolean;                // true si es el mes actual (aún no termina)
   diasMes: number;                 // Días del mes analizado
@@ -57,7 +57,7 @@ export interface FinancialAnalysis {
   mayorGasto: { name: string; amount: number; esencial: boolean } | null; // El gasto individual más grande
 }
 
-export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 /** Categorías de vivienda que se miden en el análisis. */
 const VIVIENDA = new Set(['arriendo', 'hipoteca', 'administracion', 'servicios', 'internet']);

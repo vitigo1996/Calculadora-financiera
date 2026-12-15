@@ -37,7 +37,6 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
   const show = (section: 'vivienda' | 'obligaciones' | 'suscripciones') => !only || only === section;
   const {
     data,
-    summary,
     addHousingExpense,
     updateHousingExpense,
     deleteHousingExpense,
@@ -147,24 +146,6 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     setEditingHousingObj(null);
   };
 
-  // Delete Housing
-  const handleDeleteHousing = () => {
-    if (!editingHousingObj) return;
-    setConfirmConfig({
-      isOpen: true,
-      title: 'Eliminar Gasto de Vivienda',
-      message: `¿Estás seguro de eliminar el gasto "${editingHousingObj.name}"?`,
-      confirmText: 'Sí, eliminar',
-      cancelText: 'Cancelar',
-      variant: 'danger',
-      onConfirm: () => {
-        deleteHousingExpense(editingHousingObj.id);
-        setShowHousingModal(false);
-        setEditingHousingObj(null);
-      }
-    });
-  };
-
   // Open Create Obligation
   const openCreateObligation = () => {
     setEditingObligationObj(null);
@@ -212,24 +193,6 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     }
     setShowObligationModal(false);
     setEditingObligationObj(null);
-  };
-
-  // Delete Obligation
-  const handleDeleteObligation = () => {
-    if (!editingObligationObj) return;
-    setConfirmConfig({
-      isOpen: true,
-      title: 'Eliminar Obligación',
-      message: `¿Estás seguro de eliminar "${editingObligationObj.name}"?`,
-      confirmText: 'Sí, eliminar',
-      cancelText: 'Cancelar',
-      variant: 'danger',
-      onConfirm: () => {
-        deleteObligation(editingObligationObj.id);
-        setShowObligationModal(false);
-        setEditingObligationObj(null);
-      }
-    });
   };
 
   return (

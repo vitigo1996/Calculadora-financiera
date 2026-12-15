@@ -22,12 +22,11 @@ const CARD_FILTER_PREFIX = '__tarjeta:';
 const INCOME_FILTER = '__ingresos';
 
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
-import { getIconComponent, getIconLabel, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
-import { predictCategory } from '../../services/categoryPredictor';
+import { getIconComponent, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
-import { CustomSelect, CustomSelectOption } from '../../components/ui/CustomSelect';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 import { DeudasSection } from '../deudas/DeudasView';
 import { MovementModal } from './components/MovementModal';
 import {
@@ -37,14 +36,11 @@ import {
   Trash2,
   X,
   ArrowDownLeft,
-  ArrowUpRight,
   ArrowLeftRight,
   History,
-  ShoppingBag,
   Calendar,
   Check,
   GripVertical,
-  Sparkles,
   Filter,
   CreditCard
 } from 'lucide-react';
@@ -61,7 +57,6 @@ export const BilleteraView: React.FC = () => {
     updateExpenseMovement,
     deleteExpenseMovement,
     reorderExpenseMovements,
-    clearExpenseMovements,
     addCardPurchase,
     updateCardPurchase,
     deleteCardPurchaseRecord

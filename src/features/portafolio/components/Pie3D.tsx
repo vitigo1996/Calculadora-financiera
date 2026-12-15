@@ -5,7 +5,7 @@
 // =============================================================
 import React from 'react';
 
-export interface Pie3DSlice {
+interface Pie3DSlice {
   label: string;
   value: number;
   color: string;

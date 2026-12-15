@@ -16,11 +16,7 @@ import { getIconComponent } from '../../../components/ui/IconPicker';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
 
-interface Props {
-  totalDisponible: number; // Saldo total de billeteras en moneda base
-}
-
-export const AnalysisCarousel: React.FC<Props> = ({ totalDisponible }) => {
+export const AnalysisCarousel: React.FC = () => {
   const { data, summary, baseCurrency, hideBalances } = useFinance();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
