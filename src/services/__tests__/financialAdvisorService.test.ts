@@ -73,6 +73,7 @@ describe('analyzeFinances', () => {
     people: [{ id: 'p1', name: 'Yo', monthlyIncome: 99999, healthPensionRate: 0.08, enabled: true }],
     billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }, { id: 'b2', nombre: 'Nequi', moneda: 'COP', saldo: 0 }],
     deudaItems: [{ id: 'd1', nombre: 'Juan', monto: 500, moneda: 'COP', tipo: 'por_pagar' }],
+    subscriptions: [{ id: 's1', name: 'Netflix', totalPrice: 50, members: 1, billing: 'monthly', active: true }],
     creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
       purchases: [{ id: 'p1', concept: 'TV', amount: 300, installments: 6, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
     expenseMovements: [
@@ -91,8 +92,8 @@ describe('analyzeFinances', () => {
     const a = analyzeFinances(data, day20, 'actual');
     expect(a.ingresos).toBe(2000);        // no usa el sueldo ni ingresos al portafolio
     expect(a.gastos).toBe(800);           // 400 + 100 deuda + 300 tarjeta (valor total)
-    expect(a.necesidades).toBe(500);      // arriendo + abono a deuda
-    expect(a.gustos).toBe(300);
+    expect(a.vivienda).toBe(400);         // arriendo registrado
+    expect(a.suscripciones).toEqual({ total: 50, count: 1 });
     expect(a.pagosDeudas).toBe(100);
     expect(a.deudaPendiente).toBe(500);
     expect(a.ahorrado).toBe(200);         // sin la transferencia entre billeteras
@@ -113,7 +114,10 @@ describe('analyzeFinances', () => {
     const ins = buildInsights(analyzeFinances(data, day20, 'actual'), v => String(Math.round(v)));
     const by = (k: string) => ins.find(i => i.key === k)!;
     expect(by('gastos').value).toBe('40%');           // 800 / 2000
-    expect(by('ahorro').text).toContain('10%');       // 200 / 2000
+    expect(by('ahorro').value).toBe('10%');           // 200 / 2000
     expect(by('deudas').text).toContain('5 meses');   // 500 / 100
+    expect(by('vivienda').value).toBe('20%');         // 400 / 2000
+    expect(by('suscripciones').text).toContain('600');  // 50 × 12 al año
+    expect(ins.some(i => (i.key as string) === 'estructura')).toBe(false);
   });
 });

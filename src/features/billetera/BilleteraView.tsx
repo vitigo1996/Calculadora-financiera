@@ -17,6 +17,9 @@ function entryCategory(e: RegistroEntry): string {
 }
 
 /** Fecha (texto) de una entrada del Registro. */
+/** Valor del filtro para ver solo los registros hechos con tarjeta de crédito. */
+const CARD_FILTER = '__tarjetas';
+
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 import { getIconComponent, getIconLabel, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
 import { predictCategory } from '../../services/categoryPredictor';
@@ -41,7 +44,8 @@ import {
   Check,
   GripVertical,
   Sparkles,
-  Filter
+  Filter,
+  CreditCard
 } from 'lucide-react';
 
 export const BilleteraView: React.FC = () => {
@@ -234,9 +238,13 @@ export const BilleteraView: React.FC = () => {
       .sort((a, b) => b.count - a.count);
   }, [timeFilteredMovements]);
 
-  // 3. Filtrar por categoría sobre el período
+  // Registros hechos con tarjeta de crédito en el período
+  const cardEntriesCount = React.useMemo(() => timeFilteredMovements.filter(e => e.kind === 'card').length, [timeFilteredMovements]);
+
+  // 3. Filtrar por categoría (o por compras con tarjeta) sobre el período
   const filteredMovements = React.useMemo(() => {
     if (categoryFilter === 'all') return timeFilteredMovements;
+    if (categoryFilter === CARD_FILTER) return timeFilteredMovements.filter(e => e.kind === 'card');
     return timeFilteredMovements.filter(e => entryCategory(e) === categoryFilter);
   }, [timeFilteredMovements, categoryFilter]);
 
@@ -459,6 +467,11 @@ export const BilleteraView: React.FC = () => {
                         label: `Todas (${timeFilteredMovements.length})`,
                         icon: Filter
                       },
+                      ...(cardEntriesCount > 0 ? [{
+                        value: CARD_FILTER,
+                        label: `Con tarjetas (${cardEntriesCount})`,
+                        icon: CreditCard
+                      }] : []),
                       ...categoryCounts.map(cat => ({
                         value: cat.id,
                         label: `${cat.label} (${cat.count})`,

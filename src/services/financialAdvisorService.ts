@@ -12,14 +12,19 @@
 //  - Ahorro e inversión: transferencias de billeteras al portafolio,
 //    menos lo retirado del portafolio. Las transferencias entre
 //    billeteras no se cuentan.
-//  - Pagos a deudas: abonos a deudas por pagar y a obligaciones
-//    (ya incluidos en los gastos).
-// Referencia: regla 50/30/20 (necesidades ≤ 50 %, gustos ≤ 30 %,
-// ahorro ≥ 20 % de los ingresos).
+//  - Deudas y obligaciones: abonos registrados a deudas por pagar y a
+//    obligaciones (ya incluidos en los gastos), cuotas mensuales de las
+//    obligaciones y saldo pendiente.
+//  - Vivienda: gastos registrados de arriendo, hipoteca, administración,
+//    servicios e internet; si no hay, el presupuesto de vivienda.
+//  - Suscripciones: costo mensual de las suscripciones activas.
+// Referencias: gastos ≤ 70 %, ahorro ≥ 20 %, vivienda ≤ 30 %,
+// cuotas de deuda ≤ 30 %, suscripciones ≤ 5 % de los ingresos;
+// colchón de emergencia de 3 a 6 meses de gastos.
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate } from './financeCalculations';
+import { toBaseCurrency, parsePurchaseDate, calculateAllFinances } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
 import { normalizeIconId } from '../components/ui/IconPicker';
 
@@ -33,12 +38,16 @@ export interface FinancialAnalysis {
   ingresos: number;                // Ingresos registrados a billeteras
   gastos: number;                  // Gastos de Registro (sin pagos a tarjeta) + compras con tarjeta
   categorias: CategorySpend[];     // En qué se gastó, de mayor a menor
-  necesidades: number;             // Gastos esenciales (vivienda, mercado, transporte, salud, deudas…)
-  gustos: number;                  // Gastos no esenciales (restaurantes, compras, ocio, viajes…)
   ahorrado: number;                // Neto llevado a ahorros e inversiones
+  portafolioTotal: number;         // Saldo actual de ahorros e inversiones
   pagosDeudas: number;             // Abonos a deudas y obligaciones (incluidos en gastos)
+  cuotasObligaciones: number;      // Cuota mensual de las obligaciones (presupuesto)
   deudaPendiente: number;          // Saldo que aún se debe hoy (deudas por pagar + obligaciones)
+  vivienda: number;                // Gasto de vivienda registrado en el mes
+  viviendaPresupuesto: number;     // Vivienda configurada en Presupuesto
+  suscripciones: { total: number; count: number }; // Suscripciones activas (costo mensual)
   promedioDiario: number;          // Gasto promedio por día del periodo
+  promedioDiarioPrevio: number;    // Promedio diario del mes anterior al analizado
   proyeccion: number | null;       // Gasto estimado al cierre del mes (solo mes actual)
   mayorGasto: { name: string; amount: number; esencial: boolean } | null; // El gasto individual más grande
   hormiga: { count: number; total: number };           // Gastos pequeños (≤ 1 % de los ingresos)
@@ -46,7 +55,10 @@ export interface FinancialAnalysis {
 
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
-/** Categorías esenciales (necesidades). El resto se considera gusto. */
+/** Categorías de vivienda que se miden en el análisis. */
+const VIVIENDA = new Set(['arriendo', 'hipoteca', 'administracion', 'servicios', 'internet']);
+
+/** Categorías esenciales. El resto se considera gusto. */
 const NECESIDADES = new Set([
   'mercado',
   'arriendo', 'hipoteca', 'administracion', 'servicios', 'internet', 'celular', 'aseo', 'reparaciones',
@@ -84,19 +96,19 @@ function kinds(data: AppFinanceData, mov: ExpenseMovement): { src: 'billetera' |
   return { src, dst };
 }
 
-/** Analiza el mes indicado (actual o anterior). */
-export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), month: AnalysisMonth = 'actual'): FinancialAnalysis {
-  const { from, to, label, partial } = getAnalysisPeriod(now, month);
+/** Totales de Registro en un rango de fechas. */
+function resumenRango(data: AppFinanceData, from: Date, to: Date) {
   const inRange = (d: Date | null) => !!d && !isNaN(d.getTime()) && d >= from && d <= to;
   const deudasPorCobrar = new Set((data.deudaItems || []).filter(d => d.tipo === 'por_cobrar').map(d => d.id));
-  let ingresos = 0, gastos = 0, ahorrado = 0, retirado = 0, pagosDeudas = 0, necesidades = 0;
+  let ingresos = 0, gastos = 0, ahorrado = 0, retirado = 0, pagosDeudas = 0, vivienda = 0;
   let mayorGasto: FinancialAnalysis['mayorGasto'] = null;
   const montos: number[] = [];
   const addGasto = (name: string, amount: number, icon: string | undefined, esDeuda: boolean) => {
     gastos += amount;
     montos.push(amount);
-    const esencial = esDeuda || NECESIDADES.has(normalizeIconId(icon));
-    if (esencial) necesidades += amount;
+    const cat = normalizeIconId(icon);
+    if (VIVIENDA.has(cat)) vivienda += amount;
+    const esencial = esDeuda || NECESIDADES.has(cat);
     if (!mayorGasto || amount > mayorGasto.amount) mayorGasto = { name, amount, esencial };
   };
 
@@ -130,6 +142,20 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     }
   }
 
+  return { ingresos, gastos, ahorrado: ahorrado - retirado, pagosDeudas, vivienda, mayorGasto: mayorGasto as FinancialAnalysis['mayorGasto'], montos };
+}
+
+/** Analiza el mes indicado (actual o anterior). */
+export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), month: AnalysisMonth = 'actual'): FinancialAnalysis {
+  const { from, to, label, partial } = getAnalysisPeriod(now, month);
+  const r = resumenRango(data, from, to);
+  const summary = calculateAllFinances(data);
+
+  // Mes anterior al analizado (para comparar el ritmo de gasto)
+  const prevFrom = new Date(from.getFullYear(), from.getMonth() - 1, 1);
+  const prevTo = new Date(from.getFullYear(), from.getMonth(), 0, 23, 59, 59, 999);
+  const prev = resumenRango(data, prevFrom, prevTo);
+
   // Lo que aún se debe hoy
   const deudaPendiente =
     (data.deudaItems || []).filter(d => d.tipo === 'por_pagar').reduce((s, d) => s + toBaseCurrency(d.monto || 0, d.moneda, data), 0) +
@@ -138,59 +164,76 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   // Promedio diario y proyección al cierre (solo mes actual)
   const dias = partial ? now.getDate() : to.getDate();
   const diasMes = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
-  const promedioDiario = dias > 0 ? gastos / dias : 0;
+  const promedioDiario = dias > 0 ? r.gastos / dias : 0;
 
   // Gastos hormiga: pequeños y frecuentes (≤ 1 % de los ingresos)
-  const umbral = ingresos * 0.01;
-  const pequenos = umbral > 0 ? montos.filter(m => m <= umbral) : [];
+  const umbral = r.ingresos * 0.01;
+  const pequenos = umbral > 0 ? r.montos.filter(m => m <= umbral) : [];
 
   return {
     periodLabel: label,
     partial,
     diasMes,
     diasTranscurridos: dias,
-    ingresos,
-    gastos,
+    ingresos: r.ingresos,
+    gastos: r.gastos,
     categorias: getCategorySpendingBetween(data, from, to, true),
-    necesidades,
-    gustos: gastos - necesidades,
-    ahorrado: ahorrado - retirado,
-    pagosDeudas,
+    ahorrado: r.ahorrado,
+    portafolioTotal: summary.portafolio.totalPortafolio,
+    pagosDeudas: r.pagosDeudas,
+    cuotasObligaciones: summary.presupuesto.m6_obligaciones,
     deudaPendiente,
+    vivienda: r.vivienda,
+    viviendaPresupuesto: summary.presupuesto.m4_vivienda,
+    suscripciones: {
+      total: summary.suscripciones.totalMonthly,
+      count: (data.subscriptions || []).filter(x => x.active !== false).length,
+    },
     promedioDiario,
+    promedioDiarioPrevio: prev.gastos / prevTo.getDate(),
     proyeccion: partial ? promedioDiario * diasMes : null,
-    mayorGasto,
+    mayorGasto: r.mayorGasto,
     hormiga: { count: pequenos.length, total: pequenos.reduce((s, v) => s + v, 0) },
   };
 }
 
-/** Un punto del diagnóstico: dato principal y recomendación corta. */
+/** Un punto del diagnóstico: dato principal, recomendación corta y nivel de alerta. */
 export interface Insight {
-  key: 'gastos' | 'estructura' | 'ritmo' | 'ahorro' | 'deudas' | 'hormiga' | 'mayor';
+  key: 'gastos' | 'ritmo' | 'ahorro' | 'deudas' | 'vivienda' | 'suscripciones' | 'hormiga' | 'mayor';
   title: string;
   value: string;
   text: string;
+  /** 0 = excelente … 1 = crítico; null = informativo (sin datos para evaluar). */
+  score: number | null;
   tone: 'good' | 'warn' | 'bad' | 'info';
 }
+
+/** Nivel 0…1 lineal entre un valor ideal y uno crítico. */
+const nivel = (v: number, ideal: number, critico: number) =>
+  Math.max(0, Math.min(1, (v - ideal) / (critico - ideal)));
+const tono = (score: number | null): Insight['tone'] =>
+  score == null ? 'info' : score < 0.34 ? 'good' : score < 0.67 ? 'warn' : 'bad';
 
 /** Diagnóstico del mes como lo haría un asesor financiero. `fmt` da formato a los montos. */
 export function buildInsights(a: FinancialAnalysis, fmt: (v: number) => string): Insight[] {
   const pct = (v: number) => `${Math.round(v)}%`;
   const out: Insight[] = [];
+  const push = (i: Omit<Insight, 'tone'>) => out.push({ ...i, tone: tono(i.score) });
   const I = a.ingresos;
+  const diasRestantes = Math.max(0, a.diasMes - a.diasTranscurridos);
 
   // 1. Gastos frente a ingresos
   if (I <= 0) {
-    out.push({
-      key: 'gastos', title: 'Gastos', value: fmt(a.gastos), tone: 'info',
+    push({
+      key: 'gastos', title: 'Gastos', value: fmt(a.gastos), score: null,
       text: a.gastos > 0
         ? 'No hay ingresos registrados este mes: registra lo que entra a tus billeteras para saber si tus gastos son sostenibles.'
         : 'Aún no hay ingresos ni gastos registrados en este mes.',
     });
   } else {
     const p = (a.gastos / I) * 100;
-    out.push({
-      key: 'gastos', title: 'Gastos', value: pct(p), tone: p <= 70 ? 'good' : p <= 90 ? 'warn' : 'bad',
+    push({
+      key: 'gastos', title: 'Gastos', value: pct(p), score: nivel(p, 60, 100),
       text: `Gastaste ${fmt(a.gastos)} de ${fmt(I)} que entraron. ` + (p <= 70
         ? 'Buen margen: te queda espacio para ahorrar.'
         : p <= 90
@@ -201,102 +244,123 @@ export function buildInsights(a: FinancialAnalysis, fmt: (v: number) => string):
     });
   }
 
-  // 2. Estructura del gasto (50/30/20)
-  if (I > 0 && a.gastos > 0) {
-    const pn = (a.necesidades / I) * 100;
-    const pg = (a.gustos / I) * 100;
-    const ok = pn <= 50 && pg <= 30;
-    out.push({
-      key: 'estructura', title: 'Necesidades y gustos', value: `${pct(pn)} · ${pct(pg)}`, tone: ok ? 'good' : pn > 60 || pg > 40 ? 'bad' : 'warn',
-      text: `Necesidades ${pct(pn)} y gustos ${pct(pg)} de tus ingresos (ideal: 50% y 30%). ` + (ok
-        ? 'Tu distribución es sana.'
-        : pg > 30
-          ? `Los gustos superan lo recomendado en ${fmt(a.gustos - I * 0.3)}; es el primer lugar para recortar.`
-          : 'Tus gastos esenciales pesan mucho; revisa vivienda, transporte o deudas.'),
-    });
-  }
-
-  // 3. Ritmo de gasto (promedio diario y proyección)
+  // 2. Ritmo de gasto: promedio diario, comparación y margen por día
   if (a.gastos > 0) {
+    const cambio = a.promedioDiarioPrevio > 0 ? ((a.promedioDiario - a.promedioDiarioPrevio) / a.promedioDiarioPrevio) * 100 : null;
+    const comp = cambio == null ? '' : ` (${cambio >= 0 ? '+' : ''}${pct(cambio)} frente al mes previo)`;
     if (a.partial && a.proyeccion != null) {
       const sobre = I > 0 ? (a.proyeccion / I) * 100 : null;
-      out.push({
-        key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`,
-        tone: sobre == null ? 'info' : sobre <= 80 ? 'good' : sobre <= 100 ? 'warn' : 'bad',
-        text: `A este ritmo cerrarás el mes en ${fmt(a.proyeccion)}` + (sobre == null
-          ? '.'
-          : sobre <= 80
-            ? `, el ${pct(sobre)} de lo que ha entrado. Vas bien.`
-            : sobre <= 100
-              ? `, el ${pct(sobre)} de lo que ha entrado. Vas justo: frena los gastos no necesarios.`
-              : `, más de lo que ha entrado (${pct(sobre)}). ` + (I > a.gastos && a.diasMes > a.diasTranscurridos
-                ? `Para no pasarte, gasta máximo ${fmt((I - a.gastos) / (a.diasMes - a.diasTranscurridos))} al día el resto del mes.`
-                : 'Ya gastaste lo que entró: evita todo gasto que no sea esencial.')),
-      });
+      let text = `Gastas ${fmt(a.promedioDiario)} al día${comp}; cerrarías el mes en ${fmt(a.proyeccion)}.`;
+      if (I > 0 && diasRestantes > 0) {
+        text += I > a.gastos
+          ? ` Te quedan ${fmt(I - a.gastos)} para ${diasRestantes} días: máximo ${fmt((I - a.gastos) / diasRestantes)} al día.`
+          : ' Ya gastaste todo lo que entró: limita el resto del mes a lo esencial.';
+      }
+      push({ key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`, score: sobre == null ? null : nivel(sobre, 70, 110), text });
     } else {
-      out.push({
-        key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`, tone: 'info',
-        text: `Ese fue tu gasto promedio diario. Úsalo como tope para el mes siguiente si quieres mantener o mejorar el resultado.`,
+      push({
+        key: 'ritmo', title: 'Ritmo de gasto', value: `${fmt(a.promedioDiario)}/día`,
+        score: cambio == null ? null : nivel(cambio, -10, 25),
+        text: `Ese fue tu gasto promedio diario${comp}. ` + (cambio != null && cambio > 10
+          ? 'Tu gasto viene subiendo: fija ese promedio como tope para el mes siguiente.'
+          : 'Úsalo como tope diario para mantener o mejorar el resultado.'),
       });
     }
   }
 
-  // 4. Ahorro e inversión
+  // 3. Ahorro e inversión: tasa del mes y colchón de emergencia
+  const gastoMensual = a.proyeccion ?? a.gastos;
+  const colchon = gastoMensual > 0 ? a.portafolioTotal / gastoMensual : null;
+  const colchonTxt = colchon == null ? ''
+    : a.portafolioTotal <= 0 ? ' Aún no tienes un colchón de emergencia (ideal: 3 a 6 meses de gastos).'
+    : ` Tus ahorros cubren ${colchon.toFixed(1).replace('.', ',')} meses de gastos (ideal: 3 a 6).`;
   if (I > 0) {
     const tasa = (a.ahorrado / I) * 100;
     const meta = I * 0.2;
-    out.push({
-      key: 'ahorro', title: 'Ahorro e inversión', value: fmt(a.ahorrado), tone: tasa >= 20 ? 'good' : tasa >= 10 ? 'warn' : 'bad',
-      text: `${pct(Math.max(0, tasa))} de tus ingresos (meta: 20% = ${fmt(meta)}). ` + (tasa >= 20
-        ? 'Cumples la meta; considera invertir el excedente.'
+    const falta = meta - Math.max(0, a.ahorrado);
+    push({
+      key: 'ahorro', title: 'Ahorro e inversión', value: pct(Math.max(0, tasa)), score: nivel(-tasa, -20, 0),
+      text: `Ahorraste ${fmt(a.ahorrado)} (meta: 20% = ${fmt(meta)}). ` + (tasa >= 20
+        ? 'Cumples la meta.'
         : a.partial
-          ? `Aparta ${fmt(meta - Math.max(0, a.ahorrado))} más antes de fin de mes para llegar a la meta.`
-          : `Te faltaron ${fmt(meta - Math.max(0, a.ahorrado))}; programa el ahorro apenas recibas tus ingresos.`),
+          ? `Aparta ${fmt(falta)} más antes de fin de mes.`
+          : `Te faltaron ${fmt(falta)}; programa el ahorro apenas recibas tus ingresos.`) + colchonTxt,
     });
-  } else if (a.ahorrado !== 0) {
-    out.push({ key: 'ahorro', title: 'Ahorro e inversión', value: fmt(a.ahorrado), tone: 'info', text: 'Registra tus ingresos para medir qué parte de ellos estás ahorrando.' });
+  } else if (a.ahorrado !== 0 || a.portafolioTotal > 0) {
+    push({
+      key: 'ahorro', title: 'Ahorro e inversión', value: fmt(a.ahorrado), score: colchon == null ? null : nivel(-colchon, -6, 0),
+      text: `Registra tus ingresos para medir qué parte ahorras.${colchonTxt}`,
+    });
   }
 
-  // 5. Deudas
-  if (a.deudaPendiente > 0 || a.pagosDeudas > 0) {
+  // 4. Deudas y obligaciones
+  if (a.deudaPendiente > 0 || a.pagosDeudas > 0 || a.cuotasObligaciones > 0) {
+    const carga = I > 0 ? (Math.max(a.cuotasObligaciones, a.pagosDeudas) / I) * 100 : null;
     let text: string;
-    let tone: Insight['tone'];
+    let score: number | null;
     if (a.deudaPendiente <= 0) {
-      text = `Abonaste ${fmt(a.pagosDeudas)} y ya no tienes deudas pendientes. Destina ese dinero al ahorro.`;
-      tone = 'good';
+      text = `Abonaste ${fmt(a.pagosDeudas)} y no tienes saldos pendientes. Destina ese dinero al ahorro.`;
+      score = 0;
     } else if (a.pagosDeudas > 0) {
       const meses = Math.ceil(a.deudaPendiente / a.pagosDeudas);
-      text = `Abonaste ${fmt(a.pagosDeudas)}; aún debes ${fmt(a.deudaPendiente)}. Con abonos así terminarías en unos ${meses} ${meses === 1 ? 'mes' : 'meses'}.`;
-      tone = meses <= 12 ? 'good' : 'warn';
+      text = `Abonaste ${fmt(a.pagosDeudas)} y aún debes ${fmt(a.deudaPendiente)}: terminarías en unos ${meses} ${meses === 1 ? 'mes' : 'meses'} a este ritmo.`;
+      score = nivel(meses, 6, 36);
     } else {
-      text = `No registraste abonos y debes ${fmt(a.deudaPendiente)}. Prioriza pagar primero la de mayor interés.`;
-      tone = 'bad';
+      text = `No registraste abonos y debes ${fmt(a.deudaPendiente)}. Prioriza la de mayor interés.`;
+      score = 1;
     }
-    if (I > 0 && a.pagosDeudas / I > 0.3) {
-      text += ' Tus pagos de deuda superan el 30% de tus ingresos: evita endeudarte más.';
-      tone = 'warn';
+    if (carga != null) {
+      text += ` Tus cuotas son el ${pct(carga)} de tus ingresos (sano: hasta 30%).`;
+      score = Math.max(score ?? 0, nivel(carga, 20, 40));
     }
-    out.push({ key: 'deudas', title: 'Deudas', value: fmt(a.pagosDeudas), tone, text });
+    push({ key: 'deudas', title: 'Deudas y obligaciones', value: fmt(a.pagosDeudas), score, text });
   }
 
-  // 6. Gastos hormiga
+  // 5. Vivienda
+  const viv = a.vivienda > 0 ? a.vivienda : a.viviendaPresupuesto;
+  if (viv > 0) {
+    const pv = I > 0 ? (viv / I) * 100 : null;
+    const fuente = a.vivienda > 0 ? 'Registraste' : 'Tu presupuesto de vivienda es de';
+    push({
+      key: 'vivienda', title: 'Vivienda', value: pv == null ? fmt(viv) : pct(pv), score: pv == null ? null : nivel(pv, 25, 45),
+      text: `${fuente} ${fmt(viv)}` + (pv == null
+        ? '.'
+        : `, el ${pct(pv)} de tus ingresos (recomendado: hasta 30%). ` + (pv <= 30
+          ? 'Está en un rango sano.'
+          : 'Pesa mucho: revisa servicios y administración, o considera un cambio a mediano plazo.')),
+    });
+  }
+
+  // 6. Suscripciones
+  if (a.suscripciones.count > 0) {
+    const ps = I > 0 ? (a.suscripciones.total / I) * 100 : null;
+    push({
+      key: 'suscripciones', title: 'Suscripciones', value: fmt(a.suscripciones.total), score: ps == null ? null : nivel(ps, 2, 8),
+      text: `${a.suscripciones.count} activas` + (ps == null ? '' : `, el ${pct(ps)} de tus ingresos`) +
+        ` (${fmt(a.suscripciones.total * 12)} al año). ` + (ps != null && ps > 5
+          ? 'Cancela las que no uses cada semana.'
+          : 'Revisa cada trimestre que sigas usándolas.'),
+    });
+  }
+
+  // 7. Gastos hormiga
   if (a.hormiga.count >= 5 && a.gastos > 0) {
     const ph = (a.hormiga.total / a.gastos) * 100;
-    out.push({
-      key: 'hormiga', title: 'Gastos pequeños', value: fmt(a.hormiga.total), tone: ph >= 10 ? 'warn' : 'info',
+    push({
+      key: 'hormiga', title: 'Gastos pequeños', value: fmt(a.hormiga.total), score: nivel(ph, 5, 15),
       text: `${a.hormiga.count} gastos pequeños suman el ${pct(ph)} de tus gastos. ` + (ph >= 10
         ? 'Son fáciles de recortar y su efecto se nota.'
         : 'Están bajo control.'),
     });
   }
 
-  // 7. Peso del gasto más grande (solo si no es esencial: arriendo o mercado son fijos)
+  // 8. Peso del gasto más grande (solo si no es esencial: arriendo o mercado son fijos)
   if (a.mayorGasto && !a.mayorGasto.esencial && a.gastos > 0) {
     const pm = (a.mayorGasto.amount / a.gastos) * 100;
     if (pm >= 30) {
-      out.push({
-        key: 'mayor', title: 'Gasto concentrado', value: pct(pm), tone: 'warn',
-        text: `"${a.mayorGasto.name}" es el ${pct(pm)} de tus gastos y no es esencial. Antes de una compra así, procura tenerla ahorrada en lugar de cargarla al mes.`,
+      push({
+        key: 'mayor', title: 'Gasto concentrado', value: pct(pm), score: nivel(pm, 25, 60),
+        text: `"${a.mayorGasto.name}" es el ${pct(pm)} de tus gastos y no es esencial. Antes de una compra así, procura tenerla ahorrada.`,
       });
     }
   }
