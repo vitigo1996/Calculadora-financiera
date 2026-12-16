@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.misfinanzas.personales',
-  appName: 'Finanzas Personales',
+  appName: 'Mis Finanzas',
   webDir: 'dist',
   server: {
     androidScheme: 'https'

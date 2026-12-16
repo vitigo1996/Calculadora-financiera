@@ -21,13 +21,17 @@ import {
   Download,
   Upload,
   FileSpreadsheet,
-  Settings
+  Settings,
+  GraduationCap,
+  Info
 } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { StorageService } from '../../services/storageService';
 import { parseBackupText } from '../../services/dataValidation';
 import { AppFinanceData } from '../../models/finance';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
+import { TutorialModal } from './TutorialModal';
+import { AcercaDeModal } from './AcercaDeModal';
 
 export const AjustesView: React.FC = () => {
   const {
@@ -45,6 +49,8 @@ export const AjustesView: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [showAcercaDe, setShowAcercaDe] = useState(false);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
   // --- Respaldo de datos ---
@@ -411,7 +417,37 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 7. RESTABLECER */}
+        {/* 8. TUTORIAL */}
+        <button
+          type="button"
+          onClick={() => setShowTutorial(true)}
+          className="w-full p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+              <GraduationCap className="w-4 h-4" />
+            </div>
+            <h4 className="font-bold text-slate-800 dark:text-white text-sm">Tutorial</h4>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
+        </button>
+
+        {/* 9. ACERCA DE */}
+        <button
+          type="button"
+          onClick={() => setShowAcercaDe(true)}
+          className="w-full p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+              <Info className="w-4 h-4" />
+            </div>
+            <h4 className="font-bold text-slate-800 dark:text-white text-sm">Acerca de</h4>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
+        </button>
+
+        {/* 10. RESTABLECER */}
         <button
           type="button"
           onClick={() => setShowResetConfirm(true)}
@@ -429,6 +465,9 @@ export const AjustesView: React.FC = () => {
         </button>
 
       </div>
+
+      <TutorialModal isOpen={showTutorial} onClose={() => setShowTutorial(false)} />
+      <AcercaDeModal isOpen={showAcercaDe} onClose={() => setShowAcercaDe(false)} />
 
       {/* Modal de confirmación para restablecer datos */}
       <ConfirmModal
