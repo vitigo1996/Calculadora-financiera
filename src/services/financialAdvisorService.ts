@@ -5,88 +5,85 @@
 // Base: el ingreso mensual de "Yo" configurado en Ajustes (aportante
 // principal). En gastos compartidos se usa solo la parte de "Yo".
 //
-//  - Presupuesto: vivienda + obligaciones + tarjetas (pago del mes) frente al ingreso base.
-//  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base.
-//    Solo informativo: ya se pagan con las tarjetas.
+//  - Presupuesto: cumplimiento de las metas del método. Vivienda y
+//    obligaciones son necesidades (gasto fijo vital); tarjetas son gustos.
+//  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base,
+//    con rangos sacados de la meta de gustos del método. Solo informativo:
+//    ya se pagan con las tarjetas.
 //  - Ritmo de gasto: ingresos registrados en el mes frente a todos los gastos
 //    registrados (compras con tarjeta por su valor total). No cuentan los
 //    pagos a tarjetas (la compra ya está contada) ni las transferencias.
 //  - Ahorro e inversión: todo lo que entra al portafolio (transferencias e
 //    ingresos) menos lo que sale de él (transferencias y gastos).
-//  - Deudas: pagos registrados a obligaciones frente a su cuota mensual,
-//    con la proyección del saldo de cada obligación según su cuota.
+//  - Deudas: cuántas obligaciones tienen algún pago registrado en el mes,
+//    con la proyección del saldo de cada una según su cuota.
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, BudgetMethodId, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate, calculateAllFinances, calculateCardPaymentDue, calculateSubscriptionMonthlyCost, obligationMonthlyAmount } from './financeCalculations';
+import { toBaseCurrency, parsePurchaseDate, calculateAllFinances, calculateSubscriptionMonthlyCost, obligationMonthlyAmount } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
-import { normalizeIconId } from '../components/ui/IconPicker';
 
 export type AnalysisMonth = 'actual' | 'anterior';
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** Categorías de vivienda: sus gastos ya están en el presupuesto (no son deseos). */
-const VIVIENDA = new Set(['arriendo', 'hipoteca', 'administracion', 'servicios', 'internet']);
-
 // ---------------- Métodos de análisis ----------------
 
-/** Grupo de un método: qué parte del ingreso base le corresponde. */
-type BucketKey = 'necesidades' | 'deseos' | 'ahorro' | 'gastos' | 'vivienda' | 'fijos' | 'metas';
-interface BucketDef {
-  key: BucketKey;
-  label: string;
-  meta: number;          // % del ingreso base
-  tipo: 'max' | 'min';   // max: no superar; min: alcanzar al menos
+export type Seccion = 'vivienda' | 'obligaciones' | 'tarjetas';
+
+/** Grupo del presupuesto: qué secciones abarca y qué % máximo del ingreso le da el método. */
+interface GrupoDef { label: string; secciones: Seccion[]; meta: number }
+
+interface MethodConfig {
+  grupos: GrupoDef[];
+  ahorro: number;   // % mínimo del ingreso para ahorro
+  gustos: number;   // % de gustos del método: referencia para las suscripciones
 }
 
 export const BUDGET_METHODS: { id: BudgetMethodId; label: string; desc: string }[] = [
-  { id: '50/30/20', label: '50/30/20', desc: '50% necesidades · 30% deseos · 20% ahorro' },
-  { id: '60/20/20', label: '60/20/20', desc: '60% necesidades · 20% deseos · 20% ahorro' },
+  { id: '50/30/20', label: '50/30/20', desc: '50% necesidades · 30% gustos · 20% ahorro' },
+  { id: '60/20/20', label: '60/20/20', desc: '60% necesidades · 20% gustos · 20% ahorro' },
   { id: '80/20', label: '80/20', desc: '20% ahorro primero · 80% libre' },
-  { id: '30/30/30/10', label: '30/30/30/10', desc: '30% vivienda · 30% otros fijos · 30% metas · 10% deseos' },
-  { id: 'custom', label: 'Personalizado', desc: 'Tú defines necesidades, deseos y ahorro' },
+  { id: '30/30/30/10', label: '30/30/30/10', desc: '30% vivienda · 30% otros fijos · 30% metas · 10% gustos' },
+  { id: 'custom', label: 'Personalizado', desc: 'Tú defines necesidades, gustos y ahorro' },
 ];
 
 export const DEFAULT_CUSTOM_SPLIT = { necesidades: 50, deseos: 30, ahorro: 20 };
 
-/** Grupos del método configurado. */
-function methodBuckets(data: AppFinanceData): { id: BudgetMethodId; buckets: BucketDef[] } {
+/** Metas del método configurado. */
+function methodConfig(data: AppFinanceData): { id: BudgetMethodId; cfg: MethodConfig } {
   const id = data.analysisMethod || '50/30/20';
+  const clasico = (necesidades: number, gustos: number, ahorro: number): MethodConfig => ({
+    grupos: [
+      { label: 'Necesidades', secciones: ['vivienda', 'obligaciones'], meta: necesidades },
+      { label: 'Gustos', secciones: ['tarjetas'], meta: gustos },
+    ],
+    ahorro,
+    gustos,
+  });
   switch (id) {
     case '60/20/20':
-      return { id, buckets: [
-        { key: 'necesidades', label: 'Necesidades', meta: 60, tipo: 'max' },
-        { key: 'deseos', label: 'Deseos', meta: 20, tipo: 'max' },
-        { key: 'ahorro', label: 'Ahorro', meta: 20, tipo: 'min' },
-      ] };
+      return { id, cfg: clasico(60, 20, 20) };
     case '80/20':
-      return { id, buckets: [
-        { key: 'gastos', label: 'Gastos', meta: 80, tipo: 'max' },
-        { key: 'ahorro', label: 'Ahorro', meta: 20, tipo: 'min' },
-      ] };
+      // Un solo tope para todo el gasto; sin meta de gustos se toma la de 50/30/20 para las suscripciones
+      return { id, cfg: { grupos: [{ label: 'Gastos', secciones: ['vivienda', 'obligaciones', 'tarjetas'], meta: 80 }], ahorro: 20, gustos: 30 } };
     case '30/30/30/10':
-      return { id, buckets: [
-        { key: 'vivienda', label: 'Vivienda', meta: 30, tipo: 'max' },
-        { key: 'fijos', label: 'Otros fijos', meta: 30, tipo: 'max' },
-        { key: 'metas', label: 'Metas', meta: 30, tipo: 'min' },
-        { key: 'deseos', label: 'Deseos', meta: 10, tipo: 'max' },
-      ] };
+      return { id, cfg: {
+        grupos: [
+          { label: 'Vivienda', secciones: ['vivienda'], meta: 30 },
+          { label: 'Otros fijos', secciones: ['obligaciones'], meta: 30 },
+          { label: 'Gustos', secciones: ['tarjetas'], meta: 10 },
+        ],
+        ahorro: 30,
+        gustos: 10,
+      } };
     case 'custom': {
       const c = data.customBudgetSplit || DEFAULT_CUSTOM_SPLIT;
-      return { id, buckets: [
-        { key: 'necesidades', label: 'Necesidades', meta: c.necesidades, tipo: 'max' },
-        { key: 'deseos', label: 'Deseos', meta: c.deseos, tipo: 'max' },
-        { key: 'ahorro', label: 'Ahorro', meta: c.ahorro, tipo: 'min' },
-      ] };
+      return { id, cfg: clasico(c.necesidades, c.deseos, c.ahorro) };
     }
     default:
-      return { id: '50/30/20', buckets: [
-        { key: 'necesidades', label: 'Necesidades', meta: 50, tipo: 'max' },
-        { key: 'deseos', label: 'Deseos', meta: 30, tipo: 'max' },
-        { key: 'ahorro', label: 'Ahorro', meta: 20, tipo: 'min' },
-      ] };
+      return { id: '50/30/20', cfg: clasico(50, 30, 20) };
   }
 }
 
@@ -101,27 +98,22 @@ interface FinancialAnalysis {
   diasTranscurridos: number;
   ingresoBase: number;           // Ingreso mensual de "Yo" (Ajustes)
   categorias: CategorySpend[];   // Gasto por categoría (diapositiva "Gastos del mes")
-  metodo: {
-    id: BudgetMethodId;
-    label: string;
-    grupos: { key: BucketKey; label: string; meta: number; tipo: 'max' | 'min'; valor: number; pct: number; status: Status }[];
-  };
+  metodo: { id: BudgetMethodId; label: string };
   presupuesto: {
-    vivienda: number;
-    obligaciones: number;
-    tarjetas: number;
+    secciones: Record<Seccion, { monto: number; pct: number }>;
+    grupos: { label: string; secciones: Seccion[]; pct: number; meta: number; status: Status }[];
     total: number;
     libre: number;
     pct: number;                 // total / ingreso base
-    meta: number;                // % máximo según el método
-    status: Status;
-    items: { seccion: 'vivienda' | 'obligaciones' | 'tarjetas'; name: string; amount: number }[];
+    meta: number;                // Suma de las metas de los grupos
+    status: Status;              // El peor estado de los grupos
   };
   suscripciones: {
     mensual: number;             // Equivalente mensual (anuales ÷ 12)
     pct: number;
-    mensuales: number;
-    anuales: number;
+    sano: number;                // % hasta el que es sano
+    moderado: number;            // % hasta el que es moderado; más arriba es alto
+    status: Status;
     items: { name: string; mensual: number; anual: boolean }[];
   };
   ritmo: {
@@ -135,8 +127,6 @@ interface FinancialAnalysis {
     status: Status;
   };
   ahorro: {
-    aportes: number;
-    retiros: number;
     neto: number;
     pct: number;                 // neto / ingreso base
     meta: number;                // % mínimo según el método
@@ -144,14 +134,13 @@ interface FinancialAnalysis {
     cuentas: { name: string; neto: number }[];
   };
   deudas: {
-    pagado: number;              // Pagos registrados a obligaciones en el mes
-    cuota: number;               // Cuota mensual (parte de "Yo")
-    pct: number;
+    pagadas: number;             // Obligaciones con algún pago registrado en el mes
+    total: number;
+    pct: number;                 // pagadas / total
     status: Status;
     obligaciones: {
       name: string;
-      pagado: number;
-      cuota: number;             // Parte de "Yo"
+      pagada: boolean;
       saldo: number;             // Saldo pendiente hoy
       cuotasRestantes: number | null;
       fin: string | null;        // Mes estimado en que termina: 'may 2028'
@@ -191,6 +180,7 @@ const rawId = (id?: string) => (id && /^[do]-/.test(id) ? id.slice(2) : id || ''
 const statusMax = (pct: number, meta: number): Status => (pct <= meta ? 'good' : pct <= meta * 1.15 ? 'warn' : 'bad');
 /** Estado de un valor que debe alcanzar la meta. */
 const statusMin = (pct: number, meta: number): Status => (pct >= meta ? 'good' : pct >= meta / 2 ? 'warn' : 'bad');
+const PEOR: Status[] = ['bad', 'warn', 'good', 'info'];
 
 /** Analiza el mes indicado (actual o anterior) con el método configurado. */
 export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), month: AnalysisMonth = 'actual'): FinancialAnalysis {
@@ -199,8 +189,6 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const base = summary.ingresos.principal;
   const pctOf = (v: number) => (base > 0 ? (v / base) * 100 : 0);
   const toBase = (v: number, m?: 'COP' | 'USD') => toBaseCurrency(v, m, data);
-  const myShare = (amount: number, shared?: boolean) =>
-    shared !== false && summary.ingresos.isShared ? amount * summary.ingresos.ratioYo : amount;
 
   const diasMes = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
   const dias = partial ? now.getDate() : diasMes;
@@ -210,11 +198,10 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   // ---------- Registro del mes ----------
   const ingresosDia = new Array<number>(dias).fill(0);
   const gastosDia = new Array<number>(dias).fill(0);
-  let aportes = 0, retiros = 0, deseos = 0, abonosDeudas = 0;
+  let neto = 0;
   const porCuenta = new Map<string, number>();
-  const pagosObligacion = new Map<string, number>();
-  const deudasPorPagar = new Set((data.deudaItems || []).filter(d => d.tipo === 'por_pagar').map(d => d.id));
-  const addCuenta = (id: string, v: number) => porCuenta.set(id, (porCuenta.get(id) || 0) + v);
+  const obligacionesPagadas = new Set<string>();
+  const addCuenta = (id: string, v: number) => { neto += v; porCuenta.set(id, (porCuenta.get(id) || 0) + v); };
 
   for (const mov of data.expenseMovements || []) {
     const d = new Date(mov.date);
@@ -226,23 +213,16 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
 
     if (type === 'income') {
       ingresosDia[dayIdx(d)] += amount;
-      if (src === 'portfolio') { aportes += amount; addCuenta(mov.sourceAccountId, amount); }
+      if (src === 'portfolio') addCuenta(mov.sourceAccountId, amount);
     } else if (type === 'transfer') {
       // Solo cuenta lo que entra o sale del portafolio
-      if (src === 'billetera' && dst === 'portfolio') { aportes += amount; addCuenta(mov.destinationId || '', amount); }
-      else if (src === 'portfolio' && dst === 'billetera') { retiros += amount; addCuenta(mov.sourceAccountId, -amount); }
+      if (src === 'billetera' && dst === 'portfolio') addCuenta(mov.destinationId || '', amount);
+      else if (src === 'portfolio' && dst === 'billetera') addCuenta(mov.sourceAccountId, -amount);
     } else {
-      if (src === 'portfolio') { retiros += amount; addCuenta(mov.sourceAccountId, -amount); }
+      if (src === 'portfolio') addCuenta(mov.sourceAccountId, -amount);
       if (mov.destinationType === 'card') continue; // la compra ya está contada
       gastosDia[dayIdx(d)] += amount;
-      if (mov.destinationType === 'obligation') {
-        const id = rawId(mov.destinationId);
-        pagosObligacion.set(id, (pagosObligacion.get(id) || 0) + amount);
-      } else if (mov.destinationType === 'deuda') {
-        if (deudasPorPagar.has(rawId(mov.destinationId))) abonosDeudas += amount;
-      } else if (src === 'billetera' && !VIVIENDA.has(normalizeIconId(mov.icon))) {
-        deseos += amount; // gasto variable: no está en el presupuesto
-      }
+      if (mov.destinationType === 'obligation') obligacionesPagadas.add(rawId(mov.destinationId));
     }
   }
 
@@ -263,74 +243,55 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const gastos = gastosAcum[dias - 1] || 0;
   const promedioDiario = dias > 0 ? gastos / dias : 0;
 
-  // ---------- Presupuesto ----------
+  // ---------- Presupuesto: cumplimiento de las metas del método ----------
+  const { id: methodId, cfg } = methodConfig(data);
   const pres = summary.presupuesto;
-  const items: FinancialAnalysis['presupuesto']['items'] = [
-    ...(data.housingExpenses || []).map(h => ({ seccion: 'vivienda' as const, name: h.name, amount: myShare(toBase(h.totalAmount || 0, h.moneda), h.isShared) })),
-    ...(data.obligations || []).map(o => ({ seccion: 'obligaciones' as const, name: o.name, amount: myShare(toBase(obligationMonthlyAmount(o), o.moneda), o.isShared) })),
-    ...(data.creditCards || []).map(c => ({ seccion: 'tarjetas' as const, name: c.name, amount: toBase(calculateCardPaymentDue(c) || 0, c.moneda) })),
-  ].filter(i => i.amount > 0);
-
-  // ---------- Método ----------
-  const neto = aportes - retiros;
-  const valores: Record<BucketKey, number> = {
-    necesidades: pres.m7_totalGastos,
-    deseos,
-    ahorro: neto,
-    gastos: pres.m7_totalGastos + deseos,
-    vivienda: pres.m4_vivienda,
-    fijos: pres.m6_obligaciones + pres.m5_tarjetas,
-    metas: neto + abonosDeudas,
-  };
-  const { id: methodId, buckets } = methodBuckets(data);
-  const grupos = buckets.map(b => {
-    const pct = pctOf(valores[b.key]);
-    const status: Status = base > 0 ? (b.tipo === 'max' ? statusMax(pct, b.meta) : statusMin(pct, b.meta)) : 'info';
-    return { ...b, valor: valores[b.key], pct, status };
+  const montos: Record<Seccion, number> = { vivienda: pres.m4_vivienda, obligaciones: pres.m6_obligaciones, tarjetas: pres.m5_tarjetas };
+  const secciones = (Object.keys(montos) as Seccion[]).reduce(
+    (out, k) => ({ ...out, [k]: { monto: montos[k], pct: pctOf(montos[k]) } }),
+    {} as Record<Seccion, { monto: number; pct: number }>
+  );
+  const grupos = cfg.grupos.map(g => {
+    const pct = g.secciones.reduce((s, k) => s + secciones[k].pct, 0);
+    return { ...g, pct, status: (base > 0 ? statusMax(pct, g.meta) : 'info') as Status };
   });
-  // Tope del presupuesto según el método (en 30/30/30/10: vivienda + otros fijos)
-  const metaGasto = methodId === '30/30/30/10' ? 60 : buckets.find(b => b.key === 'necesidades' || b.key === 'gastos')?.meta ?? 50;
-  const metaAhorro = buckets.find(b => b.key === 'ahorro' || b.key === 'metas')?.meta ?? 20;
+  const metaPres = cfg.grupos.reduce((s, g) => s + g.meta, 0);
 
-  // ---------- Suscripciones (equivalente mensual de la parte de cada uno) ----------
+  // ---------- Suscripciones: sanas hasta 1/6 de la meta de gustos, moderadas hasta 1/3 ----------
   const subItems = (data.subscriptions || []).map(s => {
     const costo = toBase(calculateSubscriptionMonthlyCost(s), s.moneda);
     return { name: s.name, mensual: s.billing === 'yearly' ? costo / 12 : costo, anual: s.billing === 'yearly' };
   });
+  const pctSubs = pctOf(summary.suscripciones.totalMonthly);
+  const sano = cfg.gustos / 6;
+  const moderado = cfg.gustos / 3;
 
-  // ---------- Deudas: obligaciones ----------
+  // ---------- Deudas: obligaciones con algún pago registrado ----------
   const mesActual = now.getFullYear() * 12 + now.getMonth();
-  // Pagos a obligaciones del mes en curso (la proyección parte de hoy, sin importar el mes que se mire)
-  const pagosHoy = new Map<string, number>();
+  // Obligaciones pagadas en el mes en curso (la proyección parte de hoy, sin importar el mes que se mire)
+  const pagadasHoy = new Set<string>();
   for (const mov of data.expenseMovements || []) {
     const d = new Date(mov.date);
     if (mov.destinationType !== 'obligation' || (mov.type || 'expense') !== 'expense') continue;
-    if (d.getFullYear() * 12 + d.getMonth() !== mesActual || d > now) continue;
-    const id = rawId(mov.destinationId);
-    pagosHoy.set(id, (pagosHoy.get(id) || 0) + toBase(mov.amount, mov.moneda));
+    if (d.getFullYear() * 12 + d.getMonth() === mesActual && d <= now) pagadasHoy.add(rawId(mov.destinationId));
   }
   const obligaciones = (data.obligations || []).map(o => {
     const cuotaTotal = toBase(obligationMonthlyAmount(o), o.moneda);
-    const cuota = myShare(cuotaTotal, o.isShared);
-    const pagado = pagosObligacion.get(o.id) || 0;
     const saldo = toBase(o.totalDebtBalance || 0, o.moneda);
     // El saldo baja con la cuota completa de la obligación
     const cuotasRestantes = saldo > 0 ? (cuotaTotal > 0 ? Math.ceil(saldo / cuotaTotal) : null) : 0;
     let fin: string | null = null;
     if (cuotasRestantes) {
       // Si la cuota de este mes ya se pagó, la siguiente es la del mes que viene
-      const yaPagoEsteMes = cuota > 0 && (pagosHoy.get(o.id) || 0) >= cuota;
-      const ultimo = mesActual + (yaPagoEsteMes ? 1 : 0) + cuotasRestantes - 1;
+      const ultimo = mesActual + (pagadasHoy.has(o.id) ? 1 : 0) + cuotasRestantes - 1;
       fin = `${MONTHS_SHORT[ultimo % 12]} ${Math.floor(ultimo / 12)}`;
     }
-    return { name: o.name, pagado, cuota, saldo, cuotasRestantes, fin };
+    return { name: o.name, pagada: obligacionesPagadas.has(o.id), saldo, cuotasRestantes, fin };
   });
-  const pagado = obligaciones.reduce((s, o) => s + o.pagado, 0);
-  const cuota = obligaciones.reduce((s, o) => s + o.cuota, 0);
-  const pctDeuda = cuota > 0 ? (pagado / cuota) * 100 : 0;
+  const pagadas = obligaciones.filter(o => o.pagada).length;
+  const pctDeuda = obligaciones.length > 0 ? (pagadas / obligaciones.length) * 100 : 0;
 
   const pctRitmo = ingresos > 0 ? (gastos / ingresos) * 100 : 0;
-  const pctPres = pctOf(pres.m7_totalGastos);
   const pctAhorro = pctOf(neto);
   const nombreCuenta = (id: string) => (data.portfolioItems || []).find(p => p.id === id)?.nombre || 'Portafolio';
 
@@ -341,23 +302,22 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     diasTranscurridos: dias,
     ingresoBase: base,
     categorias: getCategorySpendingBetween(data, from, to, true),
-    metodo: { id: methodId, label: BUDGET_METHODS.find(m => m.id === methodId)?.label || methodId, grupos },
+    metodo: { id: methodId, label: BUDGET_METHODS.find(m => m.id === methodId)?.label || methodId },
     presupuesto: {
-      vivienda: pres.m4_vivienda,
-      obligaciones: pres.m6_obligaciones,
-      tarjetas: pres.m5_tarjetas,
+      secciones,
+      grupos,
       total: pres.m7_totalGastos,
       libre: base - pres.m7_totalGastos,
-      pct: pctPres,
-      meta: metaGasto,
-      status: base > 0 ? statusMax(pctPres, metaGasto) : 'info',
-      items,
+      pct: pctOf(pres.m7_totalGastos),
+      meta: metaPres,
+      status: base > 0 ? PEOR.find(s => grupos.some(g => g.status === s)) || 'good' : 'info',
     },
     suscripciones: {
       mensual: summary.suscripciones.totalMonthly,
-      pct: pctOf(summary.suscripciones.totalMonthly),
-      mensuales: subItems.filter(s => !s.anual).length,
-      anuales: subItems.filter(s => s.anual).length,
+      pct: pctSubs,
+      sano,
+      moderado,
+      status: base > 0 ? (pctSubs <= sano ? 'good' : pctSubs <= moderado ? 'warn' : 'bad') : 'info',
       items: subItems.sort((a, b) => b.mensual - a.mensual),
     },
     ritmo: {
@@ -371,20 +331,18 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       status: ingresos > 0 ? (pctRitmo <= 80 ? 'good' : pctRitmo <= 100 ? 'warn' : 'bad') : gastos > 0 ? 'bad' : 'info',
     },
     ahorro: {
-      aportes,
-      retiros,
       neto,
       pct: pctAhorro,
-      meta: metaAhorro,
-      status: base > 0 ? statusMin(pctAhorro, metaAhorro) : 'info',
+      meta: cfg.ahorro,
+      status: base > 0 ? statusMin(pctAhorro, cfg.ahorro) : 'info',
       cuentas: Array.from(porCuenta.entries()).map(([id, v]) => ({ name: nombreCuenta(id), neto: v })).sort((a, b) => b.neto - a.neto),
     },
     deudas: {
-      pagado,
-      cuota,
+      pagadas,
+      total: obligaciones.length,
       pct: pctDeuda,
-      // En el mes en curso una cuota pendiente aún puede pagarse
-      status: cuota <= 0 ? 'info' : pctDeuda >= 100 ? 'good' : partial || pctDeuda >= 50 ? 'warn' : 'bad',
+      // En el mes en curso una obligación pendiente aún puede pagarse
+      status: obligaciones.length === 0 ? 'info' : pctDeuda >= 100 ? 'good' : partial || pctDeuda >= 50 ? 'warn' : 'bad',
       obligaciones,
     },
   };

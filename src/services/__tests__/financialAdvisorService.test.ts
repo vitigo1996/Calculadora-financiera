@@ -97,12 +97,29 @@ describe('analyzeFinances', () => {
   } as unknown as Partial<AppFinanceData>);
 
   it('la base es el ingreso de "Yo" configurado en Ajustes', () => {
-    const a = analyzeFinances(data, day20, 'actual');
-    expect(a.ingresoBase).toBe(1000);
-    expect(a.presupuesto.vivienda).toBe(300);
-    expect(a.presupuesto.obligaciones).toBe(100);
-    expect(a.presupuesto.total).toBe(a.presupuesto.vivienda + a.presupuesto.obligaciones + a.presupuesto.tarjetas);
-    expect(a.presupuesto.pct).toBeCloseTo(a.presupuesto.total / 10);
+    const p = analyzeFinances(data, day20, 'actual').presupuesto;
+    expect(p.secciones.vivienda).toEqual({ monto: 300, pct: 30 });
+    expect(p.secciones.obligaciones).toEqual({ monto: 100, pct: 10 });
+    expect(p.total).toBe(300 + 100 + p.secciones.tarjetas.monto);
+    expect(p.pct).toBeCloseTo(p.total / 10);
+  });
+
+  it('presupuesto 50/30/20: vivienda y obligaciones son necesidades; tarjetas, gustos', () => {
+    const p = analyzeFinances(data, day20, 'actual').presupuesto;
+    expect(p.grupos.map(g => [g.label, g.secciones, g.meta])).toEqual([
+      ['Necesidades', ['vivienda', 'obligaciones'], 50],
+      ['Gustos', ['tarjetas'], 30],
+    ]);
+    expect(p.grupos[0].pct).toBe(40);
+    expect(p.grupos[0].status).toBe('good');
+    expect(p.meta).toBe(80);
+  });
+
+  it('presupuesto: el estado general es el peor de los grupos', () => {
+    const p = analyzeFinances({ ...data, housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 600 }] }, day20, 'actual').presupuesto;
+    expect(p.grupos[0].pct).toBe(70);
+    expect(p.grupos[0].status).toBe('bad');
+    expect(p.status).toBe('bad');
   });
 
   it('ritmo: ingresos del mes contra gastos, con compras por su valor total y sin pagos a tarjeta ni transferencias', () => {
@@ -117,45 +134,53 @@ describe('analyzeFinances', () => {
 
   it('ahorro: todo lo que entra y sale del portafolio, incluidos los ingresos directos', () => {
     const h = analyzeFinances(data, day20, 'actual').ahorro;
-    expect(h.aportes).toBe(300);             // 100 de ingreso + 200 de transferencia
-    expect(h.retiros).toBe(50);
-    expect(h.neto).toBe(250);
+    expect(h.neto).toBe(250);                // 100 de ingreso + 200 de transferencia − 50 de retiro
     expect(h.pct).toBe(25);
     expect(h.status).toBe('good');
     expect(h.cuentas).toEqual([{ name: 'CDT', neto: 250 }]);
   });
 
-  it('deudas: pagos a obligaciones contra la cuota y proyección del saldo', () => {
-    const d = analyzeFinances(data, day20, 'actual').deudas;
-    expect(d.pagado).toBe(100);
-    expect(d.cuota).toBe(100);
-    expect(d.status).toBe('good');
+  it('deudas: cumplimiento por obligaciones con algún pago registrado', () => {
+    const conTres = {
+      ...data,
+      obligations: [
+        ...data.obligations,
+        { id: 'o2', name: 'Moto', totalAmount: 50, totalDebtBalance: 100 },
+        { id: 'o3', name: 'Celular', totalAmount: 30, totalDebtBalance: 0 },
+      ],
+      expenseMovements: [
+        ...(data.expenseMovements || []),
+        mov({ type: 'expense', amount: 10, icon: 'otros', destinationType: 'obligation', destinationId: 'o3', sourceAccountId: 'b1', date: new Date(2026, 2, 7).toISOString() }),
+      ],
+    } as AppFinanceData;
+    const d = analyzeFinances(conTres, day20, 'actual').deudas;
+    expect(d.pagadas).toBe(2);               // Carro y Celular (un pago parcial basta)
+    expect(d.total).toBe(3);
+    expect(d.pct).toBeCloseTo(66.67, 1);
+    expect(d.status).toBe('warn');
+    expect(d.obligaciones.map(o => o.pagada)).toEqual([true, false, true]);
     // 450 / 100 = 5 cuotas; la de marzo ya se pagó, así que van de abril a agosto
     expect(d.obligaciones[0]).toMatchObject({ name: 'Carro', saldo: 450, cuotasRestantes: 5, fin: 'ago 2026' });
+    expect(d.obligaciones[1]).toMatchObject({ cuotasRestantes: 2, fin: 'abr 2026' });
   });
 
-  it('suscripciones: equivalente mensual, solo informativo', () => {
+  it('suscripciones: equivalente mensual y salud según la meta de gustos', () => {
     const s = analyzeFinances(data, day20, 'actual').suscripciones;
     expect(s.mensual).toBe(60);              // 50 + 120 / 12
     expect(s.pct).toBe(6);
-    expect(s.anuales).toBe(1);
-  });
-
-  it('método 50/30/20 por defecto', () => {
-    const m = analyzeFinances(data, day20, 'actual').metodo;
-    expect(m.id).toBe('50/30/20');
-    expect(m.grupos.map(g => [g.key, g.meta])).toEqual([['necesidades', 50], ['deseos', 30], ['ahorro', 20]]);
-    expect(m.grupos[1].valor).toBe(80);      // solo el mercado: vivienda y obligaciones no son deseos
+    expect([s.sano, s.moderado]).toEqual([5, 10]); // 30 % de gustos ÷ 6 y ÷ 3
+    expect(s.status).toBe('warn');
   });
 
   it('método personalizado y 30/30/30/10', () => {
     const c = analyzeFinances({ ...data, analysisMethod: 'custom', customBudgetSplit: { necesidades: 40, deseos: 30, ahorro: 30 } }, day20, 'actual');
-    expect(c.metodo.grupos.map(g => g.meta)).toEqual([40, 30, 30]);
-    expect(c.presupuesto.meta).toBe(40);
+    expect(c.metodo.id).toBe('custom');
+    expect(c.presupuesto.grupos.map(g => g.meta)).toEqual([40, 30]);
     expect(c.ahorro.meta).toBe(30);
     const q = analyzeFinances({ ...data, analysisMethod: '30/30/30/10' }, day20, 'actual');
-    expect(q.presupuesto.meta).toBe(60);
-    expect(q.metodo.grupos.find(g => g.key === 'metas')?.valor).toBe(250);
+    expect(q.presupuesto.grupos.map(g => [g.label, g.meta])).toEqual([['Vivienda', 30], ['Otros fijos', 30], ['Gustos', 10]]);
+    expect(q.ahorro.meta).toBe(30);
+    expect(q.suscripciones.moderado).toBeCloseTo(10 / 3);
   });
 
   it('gastos compartidos: solo la parte de "Yo"', () => {
@@ -167,8 +192,8 @@ describe('analyzeFinances', () => {
     } as AppFinanceData;
     const a = analyzeFinances(shared, day20, 'actual');
     expect(a.ingresoBase).toBe(1000);
-    expect(a.presupuesto.vivienda).toBe(150);
-    expect(a.deudas.cuota).toBe(50);
+    expect(a.presupuesto.secciones.vivienda.monto).toBe(150);
+    expect(a.presupuesto.secciones.obligaciones.monto).toBe(50);
   });
 
   it('mes anterior: el mes calendario completo y sin proyección', () => {

@@ -316,7 +316,7 @@ export const AjustesView: React.FC = () => {
           {analysisMethod === 'custom' ? (
             <div className="space-y-1.5">
               <div className="grid grid-cols-3 gap-2">
-                {([['necesidades', 'Necesidades'], ['deseos', 'Deseos'], ['ahorro', 'Ahorro']] as const).map(([key, label]) => (
+                {([['necesidades', 'Necesidades'], ['deseos', 'Gustos'], ['ahorro', 'Ahorro']] as const).map(([key, label]) => (
                   <label key={key} className="block">
                     <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">{label}</span>
                     <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 focus-within:border-blue-500">
