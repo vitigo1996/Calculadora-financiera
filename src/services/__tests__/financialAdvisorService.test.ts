@@ -140,28 +140,34 @@ describe('analyzeFinances', () => {
     expect(h.cuentas).toEqual([{ name: 'CDT', neto: 250 }]);
   });
 
-  it('deudas: cumplimiento por obligaciones con algún pago registrado', () => {
-    const conTres = {
+  it('deudas: pagadas si tienen un gasto con destino a ellas en el mes', () => {
+    const conDeudas = {
       ...data,
-      obligations: [
-        ...data.obligations,
-        { id: 'o2', name: 'Moto', totalAmount: 50, totalDebtBalance: 100 },
-        { id: 'o3', name: 'Celular', totalAmount: 30, totalDebtBalance: 0 },
+      deudaItems: [
+        { id: 'd1', nombre: 'Banco', monto: 450, moneda: 'COP', tipo: 'por_pagar' },
+        { id: 'd2', nombre: 'Juan', monto: 100, moneda: 'COP', tipo: 'por_pagar' },
+        { id: 'd3', nombre: 'Tío', monto: 0, moneda: 'COP', tipo: 'por_pagar' },
+        { id: 'd4', nombre: 'Me deben', monto: 900, moneda: 'COP', tipo: 'por_cobrar' },
       ],
       expenseMovements: [
         ...(data.expenseMovements || []),
-        mov({ type: 'expense', amount: 10, icon: 'otros', destinationType: 'obligation', destinationId: 'o3', sourceAccountId: 'b1', date: new Date(2026, 2, 7).toISOString() }),
+        mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'deuda', destinationId: 'd1', sourceAccountId: 'b1', date: new Date(2026, 2, 7).toISOString() }),
+        mov({ type: 'expense', amount: 10, icon: 'otros', destinationType: 'deuda', destinationId: 'd-d3', sourceAccountId: 'b1', date: new Date(2026, 2, 8).toISOString() }),
+        mov({ type: 'expense', amount: 50, icon: 'otros', destinationType: 'deuda', destinationId: 'd2', sourceAccountId: 'b1', date: new Date(2026, 1, 8).toISOString() }), // mes anterior
       ],
     } as AppFinanceData;
-    const d = analyzeFinances(conTres, day20, 'actual').deudas;
-    expect(d.pagadas).toBe(2);               // Carro y Celular (un pago parcial basta)
-    expect(d.total).toBe(3);
+    const d = analyzeFinances(conDeudas, day20, 'actual').deudas;
+    expect(d.total).toBe(3);                 // solo las por pagar
+    expect(d.pagadas).toBe(2);               // Banco y Tío (un abono parcial basta)
     expect(d.pct).toBeCloseTo(66.67, 1);
-    expect(d.status).toBe('warn');
-    expect(d.obligaciones.map(o => o.pagada)).toEqual([true, false, true]);
-    // 450 / 100 = 5 cuotas; la de marzo ya se pagó, así que van de abril a agosto
-    expect(d.obligaciones[0]).toMatchObject({ name: 'Carro', saldo: 450, cuotasRestantes: 5, fin: 'ago 2026' });
-    expect(d.obligaciones[1]).toMatchObject({ cuotasRestantes: 2, fin: 'abr 2026' });
+    expect(d.items.map(i => i.pagada)).toEqual([true, false, true]);
+    // 450 / 100 abonados en marzo = 5 meses: de abril a agosto
+    expect(d.items[0]).toMatchObject({ name: 'Banco', saldo: 450, abono: 100, cuotasRestantes: 5, fin: 'ago 2026' });
+    // Juan: último abono en febrero (50) → 2 meses desde marzo
+    expect(d.items[1]).toMatchObject({ abono: 50, cuotasRestantes: 2, fin: 'abr 2026' });
+    expect(d.items[2].cuotasRestantes).toBe(0);
+    // En el mes anterior, Juan sí quedó pagada
+    expect(analyzeFinances(conDeudas, day20, 'anterior').deudas.items.map(i => i.pagada)).toEqual([false, true, false]);
   });
 
   it('suscripciones: equivalente mensual y salud según la meta de gustos', () => {
@@ -210,13 +216,13 @@ describe('analyzeFinances: proyección de deudas', () => {
     const data = make({
       people: [{ id: 'p1', name: 'Yo', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
       billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
-      obligations: [{ id: 'o1', name: 'Carro', totalAmount: 100, totalDebtBalance: 300 }],
+      deudaItems: [{ id: 'd1', nombre: 'Carro', monto: 300, moneda: 'COP', tipo: 'por_pagar' }],
       expenseMovements: [
-        mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'obligation', destinationId: 'o1', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', amount: 100, icon: 'otros', destinationType: 'deuda', destinationId: 'd1', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
       ],
     } as unknown as Partial<AppFinanceData>);
-    const fin = (m: 'actual' | 'anterior') => analyzeFinances(data, now, m).deudas.obligaciones[0].fin;
-    expect(fin('actual')).toBe('jun 2026'); // marzo pagado: abril, mayo y junio
+    const fin = (m: 'actual' | 'anterior') => analyzeFinances(data, now, m).deudas.items[0].fin;
+    expect(fin('actual')).toBe('jun 2026'); // marzo abonado: abril, mayo y junio
     expect(fin('anterior')).toBe('jun 2026');
   });
 });

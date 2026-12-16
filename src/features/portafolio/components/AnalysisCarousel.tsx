@@ -1,8 +1,8 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Análisis de finanzas: cumplimiento del presupuesto según el método de
-//     Ajustes y gráficos de ritmo, ahorro, deudas y suscripciones; cada
-//     gráfico despliega su detalle
+//  1. Análisis de finanzas: fila de gráficos (presupuesto, ritmo, ahorro,
+//     deudas y suscripciones) según el método de Ajustes; al tocar uno se
+//     abre su análisis
 //  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 //  3. Proporción del portafolio (torta isométrica)
@@ -13,7 +13,7 @@ import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { analyzeFinances, AnalysisMonth, Status, Seccion, getAnalysisPeriod } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
-import { Home, ChevronDown, CheckCircle2, Clock } from 'lucide-react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { getIconComponent } from '../../../components/ui/IconPicker';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
@@ -28,7 +28,7 @@ export const AnalysisCarousel: React.FC = () => {
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
   const [month, setMonth] = useState<AnalysisMonth>('actual'); // Mes analizado: actual o anterior
-  const [open, setOpen] = useState<'ritmo' | 'ahorro' | 'deudas' | 'suscripciones' | null>(null); // Detalle desplegado
+  const [open, setOpen] = useState<'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones' | null>(null); // Detalle desplegado
   const analysis = useMemo(
     () => analyzeFinances(data, now, month),
     [data, month, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,15 +118,6 @@ export const AnalysisCarousel: React.FC = () => {
   const a = analysis;
   const sinBase = a.ingresoBase <= 0;
 
-  // Montos cortos para los mosaicos: $4,4M · $850K
-  const short = (v: number) => {
-    if (hideBalances) return '••••';
-    const abs = Math.abs(v);
-    const sign = v < 0 ? '-' : '';
-    if (abs >= 1e6) return `${sign}$${(abs / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })}M`;
-    if (abs >= 1e4) return `${sign}$${Math.round(abs / 1e3).toLocaleString('es-CO')}K`;
-    return money(v);
-  };
   const pctLabel = (v: number) =>
     Math.abs(v) >= 1000 ? '>999%' : `${Math.abs(v) >= 10 ? Math.round(v) : v.toLocaleString('es-CO', { maximumFractionDigits: 1 })}%`;
   const pts = (v: number) => v.toLocaleString('es-CO', { maximumFractionDigits: 1 });
@@ -147,43 +138,31 @@ export const AnalysisCarousel: React.FC = () => {
   const SECCION_COLOR: Record<Seccion, string> = { vivienda: '#3b82f6', obligaciones: '#8b5cf6', tarjetas: '#f59e0b' };
   const SECCION_LABEL: Record<Seccion, string> = { vivienda: 'Vivienda', obligaciones: 'Obligaciones', tarjetas: 'Tarjetas' };
   const SECCIONES: Seccion[] = ['vivienda', 'obligaciones', 'tarjetas'];
-
-  // Anillo de progreso: fill de 0 a 100 %, con el texto en el centro
   const R = 30;
   const CIRC = 2 * Math.PI * R;
-  const ring = (fill: number, color: string, label: string) => {
-    const d = (Math.min(100, Math.max(0, fill)) / 100) * CIRC;
+
+  // ----- Presupuesto: anillo de tres segmentos (parte de cada sección en el ingreso) -----
+  const p = a.presupuesto;
+  const ringPresupuesto = (size: number) => {
+    const escala = Math.max(a.ingresoBase, p.total) || 1; // Si se supera el ingreso, el anillo se llena completo
+    let offset = 0;
     return (
-      <svg width="64" height="64" viewBox="0 0 74 74" className="text-slate-900 dark:text-white flex-shrink-0">
+      <svg width={size} height={size} viewBox="0 0 74 74" className="text-slate-900 dark:text-white flex-shrink-0">
         <circle cx="37" cy="37" r={R} fill="none" strokeWidth="9" className="stroke-slate-200 dark:stroke-slate-700" />
-        {d > 0 && (
-          <circle cx="37" cy="37" r={R} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${d} ${CIRC}`} transform="rotate(-90 37 37)" />
-        )}
-        <text x="37" y="42" textAnchor="middle" fontSize={label.length > 5 ? 12 : 14} fontWeight="800" fill="currentColor">{label}</text>
+        {SECCIONES.map(k => {
+          const len = (p.secciones[k].monto / escala) * CIRC;
+          const el = len > 0 ? (
+            <circle key={k} cx="37" cy="37" r={R} fill="none" stroke={SECCION_COLOR[k]} strokeWidth="9"
+              strokeDasharray={`${len} ${CIRC}`} strokeDashoffset={-offset} transform="rotate(-90 37 37)" />
+          ) : null;
+          offset += len;
+          return el;
+        })}
+        <text x="37" y={size > 60 ? 38 : 42} textAnchor="middle" fontSize={size > 60 ? 14 : 16} fontWeight="800" fill="currentColor">{sinBase ? '—' : pctLabel(p.pct)}</text>
+        {size > 60 && <text x="37" y="48" textAnchor="middle" fontSize="6.5" className="fill-slate-500 dark:fill-slate-400">del ingreso</text>}
       </svg>
     );
   };
-
-  // ----- Presupuesto: anillo de tres segmentos y cumplimiento de cada meta del método -----
-  const p = a.presupuesto;
-  const escala = Math.max(a.ingresoBase, p.total) || 1; // Si se supera el ingreso, el anillo se llena completo
-  let offset = 0;
-  const ringPresupuesto = (
-    <svg width="88" height="88" viewBox="0 0 74 74" className="text-slate-900 dark:text-white flex-shrink-0">
-      <circle cx="37" cy="37" r={R} fill="none" strokeWidth="9" className="stroke-slate-200 dark:stroke-slate-700" />
-      {SECCIONES.map(k => {
-        const len = (p.secciones[k].monto / escala) * CIRC;
-        const el = len > 0 ? (
-          <circle key={k} cx="37" cy="37" r={R} fill="none" stroke={SECCION_COLOR[k]} strokeWidth="9"
-            strokeDasharray={`${len} ${CIRC}`} strokeDashoffset={-offset} transform="rotate(-90 37 37)" />
-        ) : null;
-        offset += len;
-        return el;
-      })}
-      <text x="37" y="38" textAnchor="middle" fontSize="14" fontWeight="800" fill="currentColor">{sinBase ? '—' : pctLabel(p.pct)}</text>
-      <text x="37" y="48" textAnchor="middle" fontSize="6.5" className="fill-slate-500 dark:fill-slate-400">del ingreso</text>
-    </svg>
-  );
   const PRES_BADGE: Record<Status, string> = { good: 'Cumple el método', warn: 'Cerca del límite', bad: 'Excede el método', info: 'Sin ingreso base' };
 
   // Barra de cumplimiento: la marca es el tope del método
@@ -197,18 +176,7 @@ export const AnalysisCarousel: React.FC = () => {
     );
   };
 
-  // ----- Detalle desplegable -----
-  type Panel = 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones';
-  const toggle = (k: Panel) => setOpen(open === k ? null : k);
-  const kpi = (label: string, value: string, color = 'text-slate-900 dark:text-white') => (
-    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 min-w-0">
-      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
-      <p className={`text-xs font-bold font-mono truncate ${color}`}>{value}</p>
-    </div>
-  );
-  const nota = (t: string) => <p className="text-[10px] text-slate-500 dark:text-slate-400">{t}</p>;
-
-  // Ritmo: ingresos y gastos acumulados día a día
+  // ----- Ritmo: ingresos y gastos acumulados día a día -----
   const r = a.ritmo;
   // dias: días que abarca el eje (el mes completo, o solo los transcurridos en la miniatura)
   const lineas = (W: number, H: number, grosor: number, dias: number) => {
@@ -225,247 +193,250 @@ export const AnalysisCarousel: React.FC = () => {
     );
   };
   const mes = MESES_CORTOS[new Date(now.getFullYear(), now.getMonth() - (month === 'actual' ? 0 : 1), 1).getMonth()];
-  const chartRitmo = (
-    <svg viewBox="0 0 300 110" width="100%" height="110" className="overflow-visible">
-      {lineas(300, 96, 2.5, a.diasMes)}
-      <text x="0" y="110" fontSize="9" className="fill-slate-500 dark:fill-slate-400">1 {mes}</text>
-      <text x="300" y="110" fontSize="9" textAnchor="end" className="fill-slate-500 dark:fill-slate-400">{a.diasMes} {mes}</text>
-    </svg>
-  );
-  const leyendaRitmo = (
-    <div className="flex gap-3 text-[10px] font-semibold">
-      <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><span className="w-2.5 h-0.5 bg-emerald-500" />Ingresos</span>
-      <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400"><span className="w-2.5 h-0.5 bg-rose-600" />Gastos</span>
-    </div>
-  );
 
-  // Ahorro: batería que se llena hasta la meta del método
+  // ----- Ahorro: batería vertical que se llena hasta la meta del método -----
   const h = a.ahorro;
   const carga = h.meta > 0 ? Math.min(100, Math.max(0, (h.pct / h.meta) * 100)) : 0;
   const bateria = (
-    <div className="w-full h-16 flex flex-col items-center justify-end gap-1.5">
-      <p className={`text-sm font-extrabold leading-none ${STATUS_TEXT[h.status]}`}>{sinBase ? '—' : pctLabel(h.pct)}</p>
-      <svg width="76" height="40" viewBox="0 0 76 40" className="flex-shrink-0">
-        <rect x="2" y="2" width="64" height="36" rx="8" fill="none" strokeWidth="3.5" className="stroke-slate-300 dark:stroke-slate-600" />
-        <rect x="68" y="13" width="6" height="14" rx="2" className="fill-slate-300 dark:fill-slate-600" />
-        {carga > 0 && <rect x="7" y="7" width={(54 * carga) / 100} height="26" rx="4" fill={STATUS_COLOR[h.status]} />}
-      </svg>
-    </div>
+    <svg width="28" height="46" viewBox="0 0 28 46" className="flex-shrink-0">
+      <rect x="9" y="0" width="10" height="5" rx="1.5" className="fill-slate-300 dark:fill-slate-600" />
+      <rect x="2" y="5" width="24" height="39" rx="5" fill="none" strokeWidth="3" className="stroke-slate-300 dark:stroke-slate-600" />
+      {carga > 0 && <rect x="6" y={9 + (31 * (100 - carga)) / 100} width="16" height={(31 * carga) / 100} rx="2.5" fill={STATUS_COLOR[h.status]} />}
+    </svg>
   );
 
-  // Suscripciones: velocímetro con zonas sana, moderada y alta
+  // ----- Suscripciones: velocímetro con zonas sana, moderada y alta -----
   const s = a.suscripciones;
   const gMax = s.moderado * 1.5 || 1;
   const polar = (v: number, rad: number) => {
     const ang = Math.PI * (1 - Math.min(1, Math.max(0, v / gMax)));
-    return [48 + rad * Math.cos(ang), 46 - rad * Math.sin(ang)];
+    return [40 + rad * Math.cos(ang), 40 - rad * Math.sin(ang)];
   };
   const arco = (v1: number, v2: number) => {
-    const [x1, y1] = polar(v1, 36);
-    const [x2, y2] = polar(v2, 36);
-    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A 36 36 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+    const [x1, y1] = polar(v1, 32);
+    const [x2, y2] = polar(v2, 32);
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A 32 32 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
   };
-  const [nx, ny] = polar(sinBase ? 0 : s.pct, 28);
+  const [nx, ny] = polar(sinBase ? 0 : s.pct, 24);
   const velocimetro = (
-    <svg width="96" height="64" viewBox="0 0 96 64" className="text-slate-900 dark:text-white flex-shrink-0">
+    <svg width="60" height="34" viewBox="0 0 80 45" className="text-slate-900 dark:text-white flex-shrink-0">
       <path d={arco(0, s.sano)} fill="none" stroke="#10b981" strokeWidth="9" />
       <path d={arco(s.sano, s.moderado)} fill="none" stroke="#f59e0b" strokeWidth="9" />
       <path d={arco(s.moderado, gMax)} fill="none" stroke="#e11d48" strokeWidth="9" />
-      {!sinBase && <line x1="48" y1="46" x2={nx} y2={ny} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />}
-      <circle cx="48" cy="46" r="4" fill="currentColor" />
-      <text x="48" y="62" textAnchor="middle" fontSize="12" fontWeight="800" fill="currentColor">{sinBase ? '—' : pctLabel(s.pct)}</text>
+      {!sinBase && <line x1="40" y1="40" x2={nx} y2={ny} stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />}
+      <circle cx="40" cy="40" r="4.5" fill="currentColor" />
     </svg>
   );
   const SUBS_TEXT: Record<Status, string> = { good: 'Sano', warn: 'Moderado', bad: 'Alto', info: 'Sin ingreso base' };
 
-  const detalle: Record<Panel, () => React.ReactNode> = {
-    ritmo: () => (
-      <div className="space-y-2">
-        {leyendaRitmo}
-        {chartRitmo}
-        <div className="grid grid-cols-2 gap-1.5">
-          {kpi('Ingresado', money(r.ingresos), 'text-emerald-600 dark:text-emerald-400')}
-          {kpi('Gastado', money(r.gastos), 'text-rose-600 dark:text-rose-400')}
-          {kpi('Promedio por día', money(r.promedioDiario))}
-          {r.proyeccion != null
-            ? kpi('Proyección al cierre', money(r.proyeccion), STATUS_TEXT[r.ingresos > 0 && r.proyeccion > r.ingresos ? 'bad' : 'info'])
-            : kpi('Balance', money(r.ingresos - r.gastos), STATUS_TEXT[r.ingresos - r.gastos >= 0 ? 'good' : 'bad'])}
-        </div>
-        {nota('Compras con tarjeta por su valor total; sin pagos a tarjetas ni transferencias.')}
-      </div>
-    ),
-    ahorro: () => (
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-1.5">
-          {kpi('Neto', money(h.neto), STATUS_TEXT[h.neto >= 0 ? 'good' : 'bad'])}
-          {kpi(`Meta ${h.meta}%`, money((a.ingresoBase * h.meta) / 100))}
-        </div>
-        {h.cuentas.map((c, i) => (
-          <div key={i} className="flex justify-between gap-2 text-xs">
-            <span className="text-slate-700 dark:text-slate-200 truncate">{c.name}</span>
-            <span className={`font-mono font-semibold flex-shrink-0 ${STATUS_TEXT[c.neto >= 0 ? 'good' : 'bad']}`}>{c.neto > 0 ? '+' : ''}{money(c.neto)}</span>
-          </div>
-        ))}
-        {nota('Movimientos hacia y desde las cuentas del portafolio.')}
-      </div>
-    ),
-    deudas: () => (
-      <div className="space-y-2.5">
-        {a.deudas.obligaciones.length === 0 ? nota('No hay obligaciones registradas.') : a.deudas.obligaciones.map((o, i) => (
-          <div key={i} className="flex gap-2.5">
-            {o.pagada
-              ? <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
-              : <Clock className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600 dark:text-amber-400" />}
-            <div className="min-w-0 flex-1">
-              <div className="flex justify-between gap-2 text-xs">
-                <span className="font-bold text-slate-800 dark:text-white truncate">{o.name}</span>
-                <span className={`font-semibold flex-shrink-0 ${STATUS_TEXT[o.pagada ? 'good' : 'warn']}`}>{o.pagada ? 'Pagada' : 'Pendiente'}</span>
-              </div>
-              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                {o.cuotasRestantes === 0
-                  ? 'Sin saldo pendiente'
-                  : <>Saldo <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{money(o.saldo)}</span>
-                    {o.cuotasRestantes != null && <> · {o.cuotasRestantes} {o.cuotasRestantes === 1 ? 'cuota' : 'cuotas'} · termina <span className="font-semibold text-slate-700 dark:text-slate-200">{o.fin}</span></>}</>}
-              </p>
-            </div>
-          </div>
-        ))}
-        {nota('Pagada: tiene un pago registrado este mes. La fecha de fin se proyecta con la cuota mensual.')}
-      </div>
-    ),
-    suscripciones: () => (
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold pb-1">
-          <span className="text-emerald-600 dark:text-emerald-400">Sano ≤{pts(s.sano)}%</span>
-          <span className="text-amber-600 dark:text-amber-400">Moderado ≤{pts(s.moderado)}%</span>
-          <span className="text-rose-600 dark:text-rose-400">Alto &gt;{pts(s.moderado)}%</span>
-        </div>
-        {s.items.length === 0 ? nota('No hay suscripciones registradas.') : s.items.map((it, i) => (
-          <div key={i} className="flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span className="text-slate-700 dark:text-slate-200 truncate">{it.name}</span>
-              {it.anual && <span className="px-1.5 rounded-md text-[9px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex-shrink-0">anual</span>}
-            </span>
-            <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 flex-shrink-0">{money(it.mensual)}/mes</span>
-          </div>
-        ))}
-        {nota('Rangos según la meta de gustos del método. Ya incluidas en Tarjetas: solo informativo.')}
-      </div>
-    ),
-  };
-
-  const panelBox = (k: Panel) => (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 p-3">
-      {detalle[k]()}
+  // ----- Deudas: un check por deuda por pagar -----
+  const d = a.deudas;
+  const checks = d.total === 0 ? (
+    <span className="text-sm font-bold text-slate-400 dark:text-slate-500">—</span>
+  ) : (
+    <div className="flex flex-wrap justify-center gap-1 max-w-[56px]">
+      {d.items.slice(0, 6).map((it, i) => it.pagada
+        ? <CheckCircle2 key={i} className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        : <Circle key={i} className="w-4 h-4 text-slate-300 dark:text-slate-600" />)}
+      {d.total > 6 && <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">+{d.total - 6}</span>}
     </div>
   );
 
-  // Mosaicos
-  const tiles: { k: Panel; title: string; visual: React.ReactNode; sub: string }[] = [
-    {
-      k: 'ritmo', title: 'Ritmo',
-      visual: (
-        <div className="w-full h-16 flex flex-col justify-end gap-1.5 px-1">
-          <p className={`text-sm font-extrabold leading-none text-center ${STATUS_TEXT[r.status]}`}>{r.ingresos > 0 ? pctLabel(r.pct) : '—'}</p>
-          <svg viewBox="0 0 120 40" width="100%" height="40" preserveAspectRatio="none" className="overflow-visible">{lineas(120, 40, 3, a.diasTranscurridos)}</svg>
+  // ----- Detalle de cada gráfico -----
+  type Panel = 'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones';
+  const toggle = (k: Panel) => setOpen(open === k ? null : k);
+  const kpi = (label: string, value: string, color = 'text-slate-900 dark:text-white') => (
+    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 min-w-0">
+      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+      <p className={`text-xs font-bold font-mono truncate ${color}`}>{value}</p>
+    </div>
+  );
+  const nota = (t: string) => <p className="text-[10px] text-slate-500 dark:text-slate-400">{t}</p>;
+
+  const paneles: Record<Panel, { title: string; valor: React.ReactNode; body: () => React.ReactNode }> = {
+    presupuesto: {
+      title: `Presupuesto · ${a.metodo.label}`,
+      valor: <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${STATUS_BADGE[p.status]}`}>{PRES_BADGE[p.status]}</span>,
+      body: () => (
+        <div className="flex items-center gap-3">
+          {ringPresupuesto(96)}
+          <div className="flex-1 min-w-0 space-y-2.5">
+            {p.grupos.map(g => {
+              const dif = g.pct - g.meta;
+              const unaSola = g.secciones.length === 1 && SECCION_LABEL[g.secciones[0]] === g.label;
+              return (
+                <div key={g.label}>
+                  <div className="flex items-baseline justify-between gap-2 text-xs mb-1">
+                    <span className="font-bold text-slate-800 dark:text-white truncate">{g.label}</span>
+                    <span className="font-mono font-bold flex-shrink-0">
+                      <span className={STATUS_TEXT[g.status]}>{sinBase ? '—' : pctLabel(g.pct)}</span>
+                      <span className="text-slate-400 dark:text-slate-500 font-semibold"> / {g.meta}%</span>
+                    </span>
+                  </div>
+                  {metaBar(sinBase ? 0 : g.pct, g.meta, STATUS_COLOR[g.status])}
+                  <p className="mt-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400">
+                    {!unaSola && <>{g.secciones.map(k => SECCION_LABEL[k]).join(' + ')} · </>}
+                    {!sinBase && <span className={`font-semibold ${STATUS_TEXT[g.status]}`}>{dif > 0 ? `excede ${pts(dif)} pts` : `margen ${pts(-dif)} pts`}</span>}
+                  </p>
+                </div>
+              );
+            })}
+            <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">Libre</span>
+              <span className={`font-mono font-bold ${STATUS_TEXT[p.pct <= 100 ? 'good' : 'bad']}`}>{sinBase ? '—' : pctLabel(100 - p.pct)}</span>
+            </div>
+          </div>
         </div>
       ),
-      sub: r.ingresos > 0 ? `${short(r.gastos)} de ${short(r.ingresos)} ingresados` : `${short(r.gastos)} gastado · sin ingresos`,
     },
-    { k: 'ahorro', title: 'Ahorro', visual: bateria, sub: `Neto ${short(h.neto)} · meta ${h.meta}%` },
+    ritmo: {
+      title: 'Ritmo de gasto',
+      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[r.status]}`}>{r.ingresos > 0 ? pctLabel(r.pct) : '—'}</span>,
+      body: () => (
+        <div className="space-y-2">
+          <div className="flex gap-3 text-[10px] font-semibold">
+            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><span className="w-2.5 h-0.5 bg-emerald-500" />Ingresos</span>
+            <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400"><span className="w-2.5 h-0.5 bg-rose-600" />Gastos</span>
+          </div>
+          <svg viewBox="0 0 300 110" width="100%" height="110" className="overflow-visible">
+            {lineas(300, 96, 2.5, a.diasMes)}
+            <text x="0" y="110" fontSize="9" className="fill-slate-500 dark:fill-slate-400">1 {mes}</text>
+            <text x="300" y="110" fontSize="9" textAnchor="end" className="fill-slate-500 dark:fill-slate-400">{a.diasMes} {mes}</text>
+          </svg>
+          <div className="grid grid-cols-2 gap-1.5">
+            {kpi('Ingresado', money(r.ingresos), 'text-emerald-600 dark:text-emerald-400')}
+            {kpi('Gastado', money(r.gastos), 'text-rose-600 dark:text-rose-400')}
+            {kpi('Promedio por día', money(r.promedioDiario))}
+            {r.proyeccion != null
+              ? kpi('Proyección al cierre', money(r.proyeccion), STATUS_TEXT[r.ingresos > 0 && r.proyeccion > r.ingresos ? 'bad' : 'info'])
+              : kpi('Balance', money(r.ingresos - r.gastos), STATUS_TEXT[r.ingresos - r.gastos >= 0 ? 'good' : 'bad'])}
+          </div>
+          {nota('Compras con tarjeta por su valor total; sin pagos a tarjetas ni transferencias.')}
+        </div>
+      ),
+    },
+    ahorro: {
+      title: 'Ahorro e inversión',
+      valor: (
+        <span className="font-mono font-bold text-sm">
+          <span className={STATUS_TEXT[h.status]}>{sinBase ? '—' : pctLabel(h.pct)}</span>
+          <span className="text-slate-400 dark:text-slate-500 font-semibold text-xs"> / {h.meta}%</span>
+        </span>
+      ),
+      body: () => (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-1.5">
+            {kpi('Neto', money(h.neto), STATUS_TEXT[h.neto >= 0 ? 'good' : 'bad'])}
+            {kpi(`Meta ${h.meta}%`, money((a.ingresoBase * h.meta) / 100))}
+          </div>
+          {h.cuentas.map((c, i) => (
+            <div key={i} className="flex justify-between gap-2 text-xs">
+              <span className="text-slate-700 dark:text-slate-200 truncate">{c.name}</span>
+              <span className={`font-mono font-semibold flex-shrink-0 ${STATUS_TEXT[c.neto >= 0 ? 'good' : 'bad']}`}>{c.neto > 0 ? '+' : ''}{money(c.neto)}</span>
+            </div>
+          ))}
+          {nota('Movimientos hacia y desde las cuentas del portafolio.')}
+        </div>
+      ),
+    },
+    deudas: {
+      title: 'Deudas',
+      valor: <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{d.pagadas} de {d.total} {d.total === 1 ? 'pagada' : 'pagadas'}</span>,
+      body: () => (
+        <div className="space-y-2.5">
+          {d.items.length === 0 ? nota('No hay deudas por pagar en la sección Deudas.') : d.items.map((it, i) => (
+            <div key={i} className="flex gap-2.5">
+              {it.pagada
+                ? <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+                : <Circle className="w-4 h-4 mt-0.5 flex-shrink-0 text-slate-300 dark:text-slate-600" />}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-slate-800 dark:text-white truncate">{it.name}</p>
+                <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  {it.cuotasRestantes === 0
+                    ? 'Sin saldo pendiente'
+                    : <>Saldo <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{money(it.saldo)}</span>
+                      {it.cuotasRestantes != null
+                        ? <> · abonando {money(it.abono)} al mes termina en <span className="font-semibold text-slate-700 dark:text-slate-200">{it.fin}</span></>
+                        : ' · sin abonos registrados'}</>}
+                </p>
+              </div>
+            </div>
+          ))}
+          {nota('Pagada: tiene un gasto registrado con destino a esa deuda este mes. La fecha de fin se proyecta con el último mes de abonos.')}
+        </div>
+      ),
+    },
+    suscripciones: {
+      title: 'Suscripciones',
+      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} · ${SUBS_TEXT[s.status]}`}</span>,
+      body: () => (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold pb-1">
+            <span className="text-emerald-600 dark:text-emerald-400">Sano ≤{pts(s.sano)}%</span>
+            <span className="text-amber-600 dark:text-amber-400">Moderado ≤{pts(s.moderado)}%</span>
+            <span className="text-rose-600 dark:text-rose-400">Alto &gt;{pts(s.moderado)}%</span>
+          </div>
+          {s.items.length === 0 ? nota('No hay suscripciones registradas.') : s.items.map((it, i) => (
+            <div key={i} className="flex items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className="text-slate-700 dark:text-slate-200 truncate">{it.name}</span>
+                {it.anual && <span className="px-1.5 rounded-md text-[9px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex-shrink-0">anual</span>}
+              </span>
+              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 flex-shrink-0">{money(it.mensual)}/mes</span>
+            </div>
+          ))}
+          {nota(`Total ${money(s.mensual)}/mes. Rangos según la meta de gustos del método; ya incluidas en Tarjetas.`)}
+        </div>
+      ),
+    },
+  };
+
+  // ----- Recuadros: solo el gráfico y el título -----
+  const tiles: { k: Panel; title: string; visual: React.ReactNode }[] = [
+    { k: 'presupuesto', title: 'Presupuesto', visual: ringPresupuesto(48) },
     {
-      k: 'deudas', title: 'Deudas',
-      visual: ring(a.deudas.pct, STATUS_COLOR[a.deudas.status], a.deudas.total > 0 ? pctLabel(a.deudas.pct) : '—'),
-      sub: a.deudas.total > 0 ? `${a.deudas.pagadas} de ${a.deudas.total} ${a.deudas.total === 1 ? 'pagada' : 'pagadas'}` : 'Sin obligaciones',
+      k: 'ritmo', title: 'Ritmo',
+      visual: <svg viewBox="0 0 56 36" width="56" height="36" className="overflow-visible">{lineas(56, 36, 2.5, a.diasTranscurridos)}</svg>,
     },
-    { k: 'suscripciones', title: 'Suscripciones', visual: velocimetro, sub: `${short(s.mensual)}/mes · ${SUBS_TEXT[s.status]}` },
+    { k: 'ahorro', title: 'Ahorro', visual: bateria },
+    { k: 'deudas', title: 'Deudas', visual: checks },
+    { k: 'suscripciones', title: 'Suscripciones', visual: velocimetro },
   ];
-  const tileBtn = (t: typeof tiles[number]) => (
-    <button
-      key={t.k}
-      type="button"
-      onClick={() => toggle(t.k)}
-      aria-expanded={open === t.k}
-      className={`rounded-2xl border p-2.5 flex flex-col items-center text-center transition-colors ${
-        open === t.k
-          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30'
-          : 'border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-      }`}
-    >
-      {t.visual}
-      <p className="mt-1 text-xs font-bold text-slate-900 dark:text-white">{t.title}</p>
-      <p className="text-[10px] leading-tight text-slate-500 dark:text-slate-400">{t.sub}</p>
-    </button>
-  );
 
   const slideFinanzas = (
     <>
       {monthSwitch}
 
-      {/* Presupuesto: cuánto pesa cada sección en el ingreso y si cumple el método */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 p-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-            <Home className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Presupuesto
-          </p>
-          <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${STATUS_BADGE[p.status]}`}>{PRES_BADGE[p.status]}</span>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {ringPresupuesto}
-          <div className="flex-1 min-w-0 space-y-1 text-xs">
-            {SECCIONES.map(k => (
-              <div key={k} className="flex justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: SECCION_COLOR[k] }} />
-                  <span className="truncate">{SECCION_LABEL[k]}</span>
-                </span>
-                <span className="font-mono font-bold text-slate-800 dark:text-slate-100 flex-shrink-0">{sinBase ? '—' : pctLabel(p.secciones[k].pct)}</span>
-              </div>
-            ))}
-            <div className="flex justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
-              <span className="text-slate-500 dark:text-slate-400">Libre</span>
-              <span className={`font-mono font-bold flex-shrink-0 ${STATUS_TEXT[p.libre >= 0 ? 'good' : 'bad']}`}>{money(p.libre)}</span>
-            </div>
-          </div>
-        </div>
-        {/* Cumplimiento de cada meta del método */}
-        <div className="space-y-2.5">
-          {p.grupos.map(g => {
-            const dif = g.pct - g.meta;
-            return (
-              <div key={g.label}>
-                <div className="flex items-baseline justify-between gap-2 text-xs mb-1">
-                  <span className="min-w-0 truncate">
-                    <span className="font-bold text-slate-800 dark:text-white">{g.label}</span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400"> · {g.secciones.map(k => SECCION_LABEL[k]).join(' + ')}</span>
-                  </span>
-                  <span className="font-mono font-bold flex-shrink-0">
-                    <span className={STATUS_TEXT[g.status]}>{sinBase ? '—' : pctLabel(g.pct)}</span>
-                    <span className="text-slate-400 dark:text-slate-500 font-semibold"> / {g.meta}%</span>
-                  </span>
-                </div>
-                {metaBar(sinBase ? 0 : g.pct, g.meta, STATUS_COLOR[g.status])}
-                {!sinBase && (
-                  <p className={`mt-1 text-[10px] font-semibold ${STATUS_TEXT[g.status]}`}>
-                    {dif > 0 ? `Excede ${pts(dif)} pts del ingreso` : `Cumple · margen de ${pts(-dif)} pts`}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      {/* Fila deslizable de gráficos; al tocar uno se abre su análisis */}
+      <div className="-mx-4 px-4 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tiles.map(t => (
+          <button
+            key={t.k}
+            type="button"
+            onClick={() => toggle(t.k)}
+            aria-expanded={open === t.k}
+            className={`w-[84px] flex-shrink-0 rounded-2xl border px-1 pt-2 pb-1.5 flex flex-col items-center transition-colors ${
+              open === t.k
+                ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30'
+                : 'border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <div className="h-12 flex items-center justify-center">{t.visual}</div>
+            <p className="mt-1 text-[10px] font-bold text-slate-800 dark:text-white truncate max-w-full">{t.title}</p>
+          </button>
+        ))}
       </div>
 
-      {/* Ritmo, ahorro, deudas y suscripciones */}
-      <div className="grid grid-cols-2 gap-2">{tiles.slice(0, 2).map(tileBtn)}</div>
-      {(open === 'ritmo' || open === 'ahorro') && panelBox(open)}
-      <div className="grid grid-cols-2 gap-2">{tiles.slice(2).map(tileBtn)}</div>
-      {(open === 'deudas' || open === 'suscripciones') && panelBox(open)}
-
-      {!open && (
-        <p className="flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-          Toca un gráfico para ver el detalle <ChevronDown className="w-3 h-3" />
-        </p>
+      {open ? (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">{paneles[open].title}</p>
+            <span>{paneles[open].valor}</span>
+          </div>
+          {paneles[open].body()}
+        </div>
+      ) : (
+        <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">Toca un gráfico para ver su análisis</p>
       )}
     </>
   );

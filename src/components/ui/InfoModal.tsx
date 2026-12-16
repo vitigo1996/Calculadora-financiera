@@ -108,11 +108,11 @@ const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Te muestra cómo se comportan tus finanzas en el mes, con base en lo que guardas en Registro. Puedes cambiar entre el mes actual y el anterior.',
     puntos: [
-      'Finanzas: se mide con tu ingreso de Ajustes y el método de análisis elegido. Toca un gráfico para ver su detalle.',
+      'Finanzas: una fila de gráficos medidos con tu ingreso de Ajustes y el método de análisis elegido. Toca uno para abrir su análisis.',
       'Presupuesto: cuánto pesa cada sección en tu ingreso y si cumple el método. Vivienda y obligaciones son necesidades; tarjetas, gustos.',
       'Ritmo: lo gastado frente a lo ingresado en el mes; compras con tarjeta por su valor total, sin pagos a tarjetas ni transferencias.',
       'Ahorro: la batería se llena al llegar a la meta del método con lo que entra y sale del portafolio.',
-      'Deudas: cuántas obligaciones tienen un pago registrado este mes, con la fecha estimada en que termina cada una.',
+      'Deudas: cada deuda por pagar queda con check si tiene un gasto registrado con destino a ella este mes; se proyecta cuándo termina según tus abonos.',
       'Suscripciones: velocímetro de salud según la meta de gustos del método; ya están incluidas en Tarjetas.',
       'Gastos del mes: las categorías en las que más gastas.',
       'Portafolio: cómo se reparten tus ahorros e inversiones.',

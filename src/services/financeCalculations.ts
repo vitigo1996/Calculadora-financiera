@@ -162,7 +162,7 @@ export function toBaseCurrency(amount: number, moneda: 'COP' | 'USD' | undefined
 }
 
 /** Cuota mensual configurada de una obligación (en su moneda). */
-export function obligationMonthlyAmount(ob: ObligationItem): number {
+function obligationMonthlyAmount(ob: ObligationItem): number {
   const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
     ? ob.davidAmount
     : ob.totalAmount;

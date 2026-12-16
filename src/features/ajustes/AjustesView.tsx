@@ -103,7 +103,8 @@ export const AjustesView: React.FC = () => {
   const splitMethod: ExpenseSplitMethod = data.expenseSplitMethod || 'proportional';
 
   // Método de análisis de finanzas; el personalizado se guarda solo si suma 100 %
-  const analysisMethod: BudgetMethodId = data.analysisMethod || '50/30/20';
+  // Un método que ya no existe (p. ej. 60/20/20 guardado antes) se muestra como 50/30/20
+  const analysisMethod: BudgetMethodId = BUDGET_METHODS.some(m => m.id === data.analysisMethod) ? data.analysisMethod! : '50/30/20';
   const [customSplit, setCustomSplit] = useState<CustomBudgetSplit>(data.customBudgetSplit || DEFAULT_CUSTOM_SPLIT);
   const customTotal = customSplit.necesidades + customSplit.deseos + customSplit.ahorro;
   const handleCustomSplit = (key: keyof CustomBudgetSplit, value: string) => {

@@ -3,7 +3,7 @@ export type PaymentPeriod = '1st_fortnight' | '2nd_fortnight';
 export type ExpenseSplitMethod = 'proportional' | 'equal' | 'equal_remaining';
 
 /** Método con el que se evalúa el análisis de finanzas. */
-export type BudgetMethodId = '50/30/20' | '60/20/20' | '80/20' | '30/30/30/10' | 'custom';
+export type BudgetMethodId = '50/30/20' | '80/20' | '30/30/30/10' | 'custom';
 
 /** Porcentajes del método personalizado (suman 100). */
 export interface CustomBudgetSplit {
