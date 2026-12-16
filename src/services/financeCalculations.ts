@@ -2,6 +2,7 @@ import {
   AppFinanceData,
   CreditCardPurchase,
   CreditCardItem,
+  ObligationItem,
   SubscriptionItem
 } from '../models/finance';
 
@@ -16,6 +17,7 @@ interface PortfolioSlice {
 
 export interface CalculatedSummary {
   ingresos: {
+    principal: number;   // Ingreso mensual de "Yo" (aportante principal) en moneda base
     ratioYo: number;     // Proporción que aporta "Yo" a los gastos compartidos
     isShared: boolean;
   };
@@ -159,6 +161,14 @@ export function toBaseCurrency(amount: number, moneda: 'COP' | 'USD' | undefined
   return convertToBase(amount || 0, moneda || 'COP', data.baseCurrency || 'COP', data.dolarRate || 3600);
 }
 
+/** Cuota mensual configurada de una obligación (en su moneda). */
+export function obligationMonthlyAmount(ob: ObligationItem): number {
+  const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
+    ? ob.davidAmount
+    : ob.totalAmount;
+  return monthlyVal || 0;
+}
+
 export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   // Todos los totales se expresan en la moneda base (conversión COP/USD con la tasa vigente)
   const toBase = (amount: number, moneda?: 'COP' | 'USD') => toBaseCurrency(amount, moneda, data);
@@ -188,12 +198,8 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
     (sum, item) => sum + myShare(toBase(item.totalAmount || 0, item.moneda), item.isShared), 0);
 
   // Obligaciones: cuota mensual (parte de "Yo")
-  const m6_obligaciones = (data.obligations || []).reduce((sum, ob) => {
-    const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
-      ? ob.davidAmount
-      : ob.totalAmount;
-    return sum + myShare(toBase(monthlyVal || 0, ob.moneda), ob.isShared);
-  }, 0);
+  const m6_obligaciones = (data.obligations || []).reduce(
+    (sum, ob) => sum + myShare(toBase(obligationMonthlyAmount(ob), ob.moneda), ob.isShared), 0);
 
   // Tarjetas de crédito: pago del mes de cada tarjeta
   const m5_tarjetas = (data.creditCards || []).reduce(
@@ -219,7 +225,7 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   const totalPortafolio = portItems.reduce((sum, item) => sum + item.valorCOP, 0);
 
   return {
-    ingresos: { ratioYo: h4, isShared },
+    ingresos: { principal: p1Income, ratioYo: h4, isShared },
     suscripciones: { totalMonthly: totalMonthlySubs },
     presupuesto: {
       m4_vivienda,

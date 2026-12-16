@@ -31,6 +31,7 @@ const INFO_CONTENT: Record<string, InfoContent> = {
     puntos: [
       'Modo visual y ocultar saldos solo cambian cómo se ve.',
       'Ingresos y método de reparto definen cuánto aportas a los gastos compartidos.',
+      'Método de análisis: cómo se evalúan tus finanzas en Análisis; en Personalizado los tres porcentajes deben sumar 100.',
       'Exporta un respaldo con frecuencia; Restablecer borra todos tus datos.',
     ],
   },
@@ -107,7 +108,11 @@ const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis': {
     resumen: 'Te muestra cómo se comportan tus finanzas en el mes, con base en lo que guardas en Registro. Puedes cambiar entre el mes actual y el anterior.',
     puntos: [
-      'Finanzas: tus ingresos, gastos y ahorro del mes, con un diagnóstico y recomendaciones.',
+      'Finanzas: anillos medidos con tu ingreso de Ajustes y el método de análisis elegido. Toca uno para ver su detalle.',
+      'Presupuesto: vivienda, obligaciones y tarjetas (tu parte) frente a tu ingreso.',
+      'Ritmo: lo gastado frente a lo ingresado en el mes; compras con tarjeta por su valor total, sin pagos a tarjetas ni transferencias.',
+      'Ahorro: lo que entra y sale del portafolio. Deudas: pagos a obligaciones frente a la cuota, con la fecha estimada en que termina cada una.',
+      'Suscripciones: solo informativo, ya están incluidas en Tarjetas.',
       'Gastos del mes: las categorías en las que más gastas.',
       'Portafolio: cómo se reparten tus ahorros e inversiones.',
     ],

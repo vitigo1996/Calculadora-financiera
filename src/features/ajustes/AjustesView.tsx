@@ -4,13 +4,15 @@ import { useTheme } from '../../context/ThemeContext';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import { formatCurrency } from '../../services/financeCalculations';
-import { PersonProfile, ExpenseSplitMethod } from '../../models/finance';
+import { PersonProfile, ExpenseSplitMethod, BudgetMethodId, CustomBudgetSplit } from '../../models/finance';
+import { BUDGET_METHODS, DEFAULT_CUSTOM_SPLIT } from '../../services/financialAdvisorService';
 import {
   Sun,
   Moon,
   Coins,
   Sliders,
   RefreshCw,
+  PieChart,
   ChevronRight,
   ChevronDown,
   Wallet,
@@ -32,6 +34,7 @@ export const AjustesView: React.FC = () => {
     data,
     updatePeople,
     updateExpenseSplitMethod,
+    updateAnalysisMethod,
     baseCurrency,
     setBaseCurrency,
     resetToDefault,
@@ -98,6 +101,16 @@ export const AjustesView: React.FC = () => {
   ];
 
   const splitMethod: ExpenseSplitMethod = data.expenseSplitMethod || 'proportional';
+
+  // Método de análisis de finanzas; el personalizado se guarda solo si suma 100 %
+  const analysisMethod: BudgetMethodId = data.analysisMethod || '50/30/20';
+  const [customSplit, setCustomSplit] = useState<CustomBudgetSplit>(data.customBudgetSplit || DEFAULT_CUSTOM_SPLIT);
+  const customTotal = customSplit.necesidades + customSplit.deseos + customSplit.ahorro;
+  const handleCustomSplit = (key: keyof CustomBudgetSplit, value: string) => {
+    const next = { ...customSplit, [key]: Math.max(0, Math.min(100, Math.round(Number(value) || 0))) };
+    setCustomSplit(next);
+    if (next.necesidades + next.deseos + next.ahorro === 100) updateAnalysisMethod('custom', next);
+  };
 
   // Actualizar ingreso de aportante
   const handleUpdateIncome = (index: number, incomeValue: number) => {
@@ -274,7 +287,65 @@ export const AjustesView: React.FC = () => {
           )}
         </div>
 
-        {/* 5. MÉTODO DE REPARTO */}
+        {/* 5. MÉTODO DE ANÁLISIS */}
+        <div className="p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+                <PieChart className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-800 dark:text-white text-sm leading-tight">
+                  <span>Método de</span>
+                  <span className="block">Análisis</span>
+                </h4>
+              </div>
+            </div>
+
+            <CustomSelect
+              value={analysisMethod}
+              onChange={(val) => updateAnalysisMethod(val, val === 'custom' ? customSplit : undefined)}
+              options={BUDGET_METHODS.map(m => ({ value: m.id, label: m.label }))}
+              fullWidth={false}
+              align="right"
+              className="w-40 sm:w-48"
+              title="Método de análisis"
+            />
+          </div>
+
+          {analysisMethod === 'custom' ? (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-3 gap-2">
+                {([['necesidades', 'Necesidades'], ['deseos', 'Deseos'], ['ahorro', 'Ahorro']] as const).map(([key, label]) => (
+                  <label key={key} className="block">
+                    <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">{label}</span>
+                    <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 focus-within:border-blue-500">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={100}
+                        value={customSplit[key]}
+                        onChange={e => handleCustomSplit(key, e.target.value)}
+                        className="w-full min-w-0 py-2 bg-transparent text-sm font-mono font-bold text-slate-900 dark:text-white outline-none"
+                      />
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">%</span>
+                    </div>
+                  </label>
+                ))}
+              </div>
+              <p className={`text-[11px] font-semibold ${customTotal === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {customTotal === 100 ? 'Suma 100 %' : `Suma ${customTotal} %: debe sumar 100 % para guardarse`}
+              </p>
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {BUDGET_METHODS.find(m => m.id === analysisMethod)?.desc}
+            </p>
+          )}
+        </div>
+
+        {/* 6. MÉTODO DE REPARTO */}
         <div className="p-4 flex items-center justify-between gap-2 sm:gap-3 relative z-30">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
@@ -301,7 +372,7 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 6. RESPALDO DE DATOS */}
+        {/* 7. RESPALDO DE DATOS */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
           <h4 className="font-bold text-slate-800 dark:text-white text-sm">Respaldo de datos</h4>
           <div className="grid grid-cols-3 gap-2">
