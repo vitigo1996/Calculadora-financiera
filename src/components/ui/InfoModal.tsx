@@ -106,13 +106,13 @@ const INFO_CONTENT: Record<string, InfoContent> = {
     ],
   },
   'Análisis de finanzas': {
-    resumen: 'Toca cada gráfico de Finanzas para ver su análisis del mes.',
+    resumen: 'Toca cada gráfico para ver su análisis del mes elegido. La base es tu ingreso de Ajustes.',
     puntos: [
-      'Presupuesto: cuánto de tu ingreso se va en gastos fijos y variables frente a los límites del método.',
-      'Ritmo: lo que has gastado frente a lo que te ha entrado en el mes.',
-      'Ahorro: lo que entra y sale del portafolio; la batería se llena al llegar a la meta.',
-      'Deudas: qué deudas por pagar ya abonaste este mes y cuándo terminarías de pagarlas.',
-      'Suscripciones: cuánto pesan en tu ingreso y si ese gasto es sano.',
+      'Presupuesto: tus gastos registrados del mes por grupo del método. Lo que coincide por nombre o categoría con Vivienda cuenta como vivienda, los pagos a deudas como obligaciones y el resto como otros gastos; los pagos de tarjetas no se cuentan. La línea de cada barra es el límite del método y lo gris del círculo es lo libre.',
+      'Ritmo: ingresos frente a gastos registrados, día a día. Las compras con tarjeta cuentan por su valor total; no cuentan pagos de tarjetas ni transferencias.',
+      'Ahorro: lo que entra al portafolio menos lo que sale. La batería se llena al llegar a la meta del método.',
+      'Deudas: ✓ si en el mes hay un pago registrado a la deuda. La fecha de fin divide el saldo entre el último abono mensual.',
+      'Suscripciones: su costo mensual (las anuales ÷ 12) frente a tu ingreso. Es sano hasta 1/6 del límite de gastos variables y moderado hasta 1/3.',
     ],
   },
 };

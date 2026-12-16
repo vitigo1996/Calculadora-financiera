@@ -129,24 +129,26 @@ export const AnalysisCarousel: React.FC = () => {
     bad: 'text-rose-600 dark:text-rose-400',
     info: 'text-blue-600 dark:text-blue-400',
   };
-  const SECCION_COLOR: Record<Seccion, string> = { vivienda: '#3b82f6', obligaciones: '#8b5cf6', tarjetas: '#f59e0b' };
+  // Color de cada grupo del método: el mismo en el anillo, el punto del título y la barra
+  const GRUPO_COLOR: Record<string, string> = { 'Gastos fijos': '#3b82f6', 'Gastos variables': '#f59e0b', Necesidades: '#8b5cf6', Gastos: '#3b82f6' };
+  const colorGrupo = (label: string, i: number) => GRUPO_COLOR[label] || ['#3b82f6', '#f59e0b', '#8b5cf6'][i % 3];
   const SECCION_LABEL: Record<Seccion, string> = { vivienda: 'Vivienda', obligaciones: 'Obligaciones', tarjetas: 'Otros gastos' };
-  const SECCIONES: Seccion[] = ['vivienda', 'obligaciones', 'tarjetas'];
   const R = 30;
   const CIRC = 2 * Math.PI * R;
 
-  // ----- Presupuesto: anillo de tres segmentos (parte de cada sección en el ingreso) -----
+  // ----- Presupuesto: anillo con un segmento por grupo del método; lo que queda gris es lo libre -----
   const p = a.presupuesto;
+  const montoGrupo = (g: { secciones: Seccion[] }) => g.secciones.reduce((t, k) => t + p.secciones[k].monto, 0);
   const ringPresupuesto = (size: number) => {
     const escala = Math.max(a.ingresoBase, p.total) || 1; // Si se supera el ingreso, el anillo se llena completo
     let offset = 0;
     return (
       <svg width={size} height={size} viewBox="0 0 74 74" className="text-slate-900 dark:text-white flex-shrink-0">
         <circle cx="37" cy="37" r={R} fill="none" strokeWidth="9" className="stroke-slate-200 dark:stroke-slate-700" />
-        {SECCIONES.map(k => {
-          const len = (p.secciones[k].monto / escala) * CIRC;
+        {p.grupos.map((g, i) => {
+          const len = (montoGrupo(g) / escala) * CIRC;
           const el = len > 0 ? (
-            <circle key={k} cx="37" cy="37" r={R} fill="none" stroke={SECCION_COLOR[k]} strokeWidth="9"
+            <circle key={g.label} cx="37" cy="37" r={R} fill="none" stroke={colorGrupo(g.label, i)} strokeWidth="9"
               strokeDasharray={`${len} ${CIRC}`} strokeDashoffset={-offset} transform="rotate(-90 37 37)" />
           ) : null;
           offset += len;
@@ -245,11 +247,6 @@ export const AnalysisCarousel: React.FC = () => {
       {sub && <p className="text-[10px] text-slate-500 dark:text-slate-400">{sub}</p>}
     </div>
   );
-  // Explicación al pie de cada análisis
-  const explica = (t: string) => (
-    <p className="pt-2 border-t border-slate-200 dark:border-slate-700 text-[10px] leading-snug text-slate-500 dark:text-slate-400">{t}</p>
-  );
-  const seccionesDe = (g: { secciones: Seccion[] }) => g.secciones.map(k => SECCION_LABEL[k].toLowerCase()).join(' + ');
 
   const paneles: Record<Panel, { title: string; valor?: React.ReactNode; body: () => React.ReactNode }> = {
     presupuesto: {
@@ -259,17 +256,26 @@ export const AnalysisCarousel: React.FC = () => {
           <div className="flex items-center gap-3">
             {ringPresupuesto(96)}
             <div className="flex-1 min-w-0 space-y-3">
-              {p.grupos.map(g => {
+              {p.grupos.map((g, i) => {
                 const max = Math.max(g.meta * 1.5, g.pct) || 1;
                 const marca = (g.meta / max) * 100;
+                const color = colorGrupo(g.label, i);
                 return (
                   <div key={g.label}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-800 dark:text-white truncate">{g.label}</span>
+                      <span className="flex items-center gap-1.5 min-w-0 text-xs font-bold text-slate-800 dark:text-white">
+                        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+                        <span className="leading-tight">{g.label}</span>
+                      </span>
                       <span className={`text-xs font-mono font-bold flex-shrink-0 ${STATUS_TEXT[g.status]}`}>{sinBase ? '—' : `Usas ${pctLabel(g.pct)}`}</span>
                     </div>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mb-1">{seccionesDe(g)}</p>
-                    {metaBar(sinBase ? 0 : g.pct, g.meta, STATUS_COLOR[g.status])}
+                    <p className="text-xs font-mono font-bold text-slate-800 dark:text-white mt-0.5">{money(montoGrupo(g))}</p>
+                    <div className="flex flex-wrap gap-x-2 text-[10px] text-slate-500 dark:text-slate-400 leading-snug mb-1">
+                      {g.secciones.length > 1
+                        ? g.secciones.map(k => <span key={k} className="whitespace-nowrap">{SECCION_LABEL[k]} {money(p.secciones[k].monto)}</span>)
+                        : <span>{SECCION_LABEL[g.secciones[0]]}</span>}
+                    </div>
+                    {metaBar(sinBase ? 0 : g.pct, g.meta, color)}
                     {/* Etiqueta del límite, bajo la línea de la barra */}
                     <div className="relative h-3.5 mt-0.5">
                       <span
@@ -282,13 +288,18 @@ export const AnalysisCarousel: React.FC = () => {
                   </div>
                 );
               })}
-              <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
-                <span className="font-semibold text-slate-600 dark:text-slate-300">Libre</span>
-                <span className={`font-mono font-bold ${STATUS_TEXT[p.pct <= 100 ? 'good' : 'bad']}`}>{sinBase ? '—' : pctLabel(100 - p.pct)}</span>
+              <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 bg-slate-200 dark:bg-slate-700" />
+                    Libre
+                  </span>
+                  <span className={`font-mono font-bold ${STATUS_TEXT[p.pct <= 100 ? 'good' : 'bad']}`}>{sinBase ? '—' : pctLabel(100 - p.pct)}</span>
+                </div>
+                <p className="font-mono font-bold text-slate-800 dark:text-white mt-0.5">{money(p.libre)}</p>
               </div>
             </div>
           </div>
-          {explica('Gastos registrados del mes frente a tu ingreso. La línea marca el límite.')}
         </div>
       ),
     },
@@ -313,7 +324,6 @@ export const AnalysisCarousel: React.FC = () => {
               ? kpi('Proyección al cierre', money(r.proyeccion), STATUS_TEXT[r.ingresos > 0 && r.proyeccion > r.ingresos ? 'bad' : 'info'])
               : kpi('Balance', money(r.ingresos - r.gastos), STATUS_TEXT[r.ingresos - r.gastos >= 0 ? 'good' : 'bad'])}
           </div>
-          {explica('Gastos del mes frente a lo que ha entrado.')}
         </div>
       ),
     },
@@ -331,7 +341,6 @@ export const AnalysisCarousel: React.FC = () => {
               <span className={`font-mono font-semibold flex-shrink-0 ${STATUS_TEXT[c.neto >= 0 ? 'good' : 'bad']}`}>{c.neto > 0 ? '+' : ''}{money(c.neto)}</span>
             </div>
           ))}
-          {explica('Lo que entra al portafolio menos lo que sale. Se llena al llegar a la meta.')}
         </div>
       ),
     },
@@ -367,7 +376,6 @@ export const AnalysisCarousel: React.FC = () => {
               </div>
             </div>
           ))}
-          {explica('✓ si este mes hay un pago registrado a la deuda.')}
         </div>
       ),
     },
@@ -394,7 +402,6 @@ export const AnalysisCarousel: React.FC = () => {
             <span className="text-amber-600 dark:text-amber-400">Moderado ≤{pts(s.moderado)}%</span>
             <span className="text-rose-600 dark:text-rose-400">Alto &gt;{pts(s.moderado)}%</span>
           </div>
-          {explica('Pago mensual en suscripciones frente a tu ingreso.')}
         </div>
       ),
     },
