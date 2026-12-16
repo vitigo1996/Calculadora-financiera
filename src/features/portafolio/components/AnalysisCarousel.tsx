@@ -250,12 +250,6 @@ export const AnalysisCarousel: React.FC = () => {
     <p className="pt-2 border-t border-slate-200 dark:border-slate-700 text-[10px] leading-snug text-slate-500 dark:text-slate-400">{t}</p>
   );
   const seccionesDe = (g: { secciones: Seccion[] }) => g.secciones.map(k => SECCION_LABEL[k].toLowerCase()).join(' + ');
-  const unir = (partes: string[]) => (partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}` : partes[0] || '');
-  // Reparto del método activo: 50% gastos fijos (vivienda + obligaciones), …
-  const reparto = unir([
-    ...p.grupos.map(g => `${g.meta}% ${g.label.toLowerCase()} (${seccionesDe(g)})`),
-    `${h.meta}% ahorro (portafolio)`,
-  ]);
 
   const paneles: Record<Panel, { title: string; valor?: React.ReactNode; body: () => React.ReactNode }> = {
     presupuesto: {
@@ -294,7 +288,7 @@ export const AnalysisCarousel: React.FC = () => {
               </div>
             </div>
           </div>
-          {explica(`Con el método ${a.metodo.label}, ${unir(p.grupos.map(g => `${g.label.toLowerCase()} (${seccionesDe(g)}) no deben pasar del ${g.meta}%`))} de tu ingreso de Ajustes. Se toman tus gastos registrados del mes: los que coinciden por nombre o categoría con Vivienda van a vivienda, los pagos a deudas a obligaciones y el resto (billeteras y compras con tarjeta) a otros gastos; los pagos de tarjetas no se cuentan para no duplicar. La barra es lo que usas y la línea, el límite del método.`)}
+          {explica('Gastos registrados del mes frente a tu ingreso. La línea marca el límite.')}
         </div>
       ),
     },
@@ -319,12 +313,7 @@ export const AnalysisCarousel: React.FC = () => {
               ? kpi('Proyección al cierre', money(r.proyeccion), STATUS_TEXT[r.ingresos > 0 && r.proyeccion > r.ingresos ? 'bad' : 'info'])
               : kpi('Balance', money(r.ingresos - r.gastos), STATUS_TEXT[r.ingresos - r.gastos >= 0 ? 'good' : 'bad'])}
           </div>
-          {explica(
-            (r.ingresos > 0
-              ? `Este mes has gastado el ${pctLabel(r.pct)} de lo que te ha entrado${r.pct > 100 ? ': gastas más de lo que ingresa' : ''}. `
-              : 'Aún no hay ingresos registrados este mes. ') +
-            'Compara los ingresos registrados con todos los gastos registrados, día a día. Las compras con tarjeta cuentan por su valor total; no cuentan los pagos a tarjetas ni las transferencias.'
-          )}
+          {explica('Gastos del mes frente a lo que ha entrado.')}
         </div>
       ),
     },
@@ -342,7 +331,7 @@ export const AnalysisCarousel: React.FC = () => {
               <span className={`font-mono font-semibold flex-shrink-0 ${STATUS_TEXT[c.neto >= 0 ? 'good' : 'bad']}`}>{c.neto > 0 ? '+' : ''}{money(c.neto)}</span>
             </div>
           ))}
-          {explica(`Con el método ${a.metodo.label} deberías ahorrar al menos el ${h.meta}% de tu ingreso. Cuenta todo lo que entra a las cuentas del portafolio (transferencias e ingresos) menos lo que sale de ellas; la batería se llena al alcanzar la meta.`)}
+          {explica('Lo que entra al portafolio menos lo que sale. Se llena al llegar a la meta.')}
         </div>
       ),
     },
@@ -378,7 +367,7 @@ export const AnalysisCarousel: React.FC = () => {
               </div>
             </div>
           ))}
-          {explica('Una deuda por pagar queda con ✓ cuando en el mes hay un gasto registrado con destino a ella. La proyección divide el saldo entre lo abonado en el último mes con abonos para estimar en qué mes terminas de pagarla.')}
+          {explica('✓ si este mes hay un pago registrado a la deuda.')}
         </div>
       ),
     },
@@ -405,7 +394,7 @@ export const AnalysisCarousel: React.FC = () => {
             <span className="text-amber-600 dark:text-amber-400">Moderado ≤{pts(s.moderado)}%</span>
             <span className="text-rose-600 dark:text-rose-400">Alto &gt;{pts(s.moderado)}%</span>
           </div>
-          {explica(`Lo que pagas al mes en suscripciones (las anuales ÷ 12) frente a tu ingreso. ${a.metodo.id === '80/20' ? 'El método 80/20 no separa gastos variables, así que se toma el 30% de referencia' : `Con el método ${a.metodo.label}, los gastos variables pueden llegar al ${a.metodo.variables}%`}: es sano gastar en suscripciones hasta la sexta parte de eso y moderado hasta la tercera.`)}
+          {explica('Pago mensual en suscripciones frente a tu ingreso.')}
         </div>
       ),
     },
@@ -425,8 +414,6 @@ export const AnalysisCarousel: React.FC = () => {
 
   const slideFinanzas = (
     <>
-      {/* Reparto del método activo */}
-      <p className="-mt-2 text-[11px] leading-snug text-slate-600 dark:text-slate-300">Del ingreso: {reparto}.</p>
       {monthSwitch}
 
       {/* Fila deslizable de gráficos; al tocar uno se abre su análisis */}
@@ -542,7 +529,7 @@ export const AnalysisCarousel: React.FC = () => {
       {/* Título de la tarjeta visible */}
       <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
         <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-          {SLIDES[active]}{active === 0 && ` · Método ${analysis.metodo.label}`}
+          {active === 0 ? `Método ${analysis.metodo.label}` : SLIDES[active]}
         </p>
       </div>
 

@@ -105,7 +105,7 @@ const INFO_CONTENT: Record<string, InfoContent> = {
       'Para mover dinero aquí, usa una transferencia en Registro.',
     ],
   },
-  'Análisis': {
+  'Análisis de finanzas': {
     resumen: 'Toca cada gráfico de Finanzas para ver su análisis del mes.',
     puntos: [
       'Presupuesto: cuánto de tu ingreso se va en gastos fijos y variables frente a los límites del método.',

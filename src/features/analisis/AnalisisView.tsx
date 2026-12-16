@@ -19,8 +19,8 @@ export const AnalisisView: React.FC = () => {
           <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
             <PieChartIcon className="w-4 h-4" />
           </div>
-          <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">ANÁLISIS</span>
-          <InfoButton onClick={() => setInfoModalTitle('Análisis')} />
+          <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">ANÁLISIS DE FINANZAS</span>
+          <InfoButton onClick={() => setInfoModalTitle('Análisis de finanzas')} />
         </div>
         {/* Carrusel de gráficas */}
         <div className="flex-1 min-h-0">

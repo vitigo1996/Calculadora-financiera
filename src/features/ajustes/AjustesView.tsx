@@ -25,7 +25,8 @@ import {
   GraduationCap,
   Info,
   Bell,
-  BellOff
+  BellOff,
+  Database
 } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { StorageService } from '../../services/storageService';
@@ -54,6 +55,8 @@ export const AjustesView: React.FC = () => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showAcercaDe, setShowAcercaDe] = useState(false);
+  const [isRecordatorioExpanded, setIsRecordatorioExpanded] = useState(false);
+  const [isRespaldoExpanded, setIsRespaldoExpanded] = useState(false);
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
   const cambiarRecordatorio = async (c: ReminderConfig) => {
@@ -354,11 +357,7 @@ export const AjustesView: React.FC = () => {
                 {customTotal === 100 ? 'Suma 100 %' : `Suma ${customTotal} %: debe sumar 100 % para guardarse`}
               </p>
             </div>
-          ) : (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {BUDGET_METHODS.find(m => m.id === analysisMethod)?.desc}
-            </p>
-          )}
+          ) : null}
         </div>
 
         {/* 6. MÉTODO DE REPARTO */}
@@ -388,78 +387,106 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 7. RECORDATORIO DIARIO */}
-        <div className="p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
+        {/* 7. RECORDATORIO DIARIO (DESPLEGABLE) */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setIsRecordatorioExpanded(!isRecordatorioExpanded)}
+            className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
+          >
+            <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-                {reminder.enabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+                <Bell className="w-4 h-4" />
               </div>
-              <div className="min-w-0">
-                <h4 className="font-bold text-slate-800 dark:text-white text-sm leading-tight">Recordatorio</h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Si en el día no registras nada</p>
+              <h4 className="font-bold text-slate-800 dark:text-white text-sm">Recordatorio</h4>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-transform duration-200 ${isRecordatorioExpanded ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
+          </button>
+          {isRecordatorioExpanded && (
+            <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200/70 dark:divide-slate-800/70 animate-fadeIn">
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="block font-semibold text-slate-700 dark:text-slate-200 text-xs">Aviso diario</span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Si en el día no registras nada</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => cambiarRecordatorio({ ...reminder, enabled: !reminder.enabled })}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all flex-shrink-0 ${
+                    reminder.enabled
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
+                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
+                  }`}
+                >
+                  {reminder.enabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+                  <span>{reminder.enabled ? 'Activo' : 'Apagado'}</span>
+                </button>
               </div>
+              {reminder.enabled && (
+                <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200 text-xs">Hora del aviso</span>
+                  <input
+                    type="time"
+                    value={reminder.time}
+                    onChange={e => e.target.value && cambiarRecordatorio({ ...reminder, time: e.target.value })}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700 dark:[color-scheme:dark]"
+                  />
+                </div>
+              )}
+              {reminder.enabled && reminderSinPermiso && (
+                <p className="px-4 py-3 text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
+                  Permite las notificaciones de Mis Finanzas en los ajustes del teléfono para recibir el aviso.
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => cambiarRecordatorio({ ...reminder, enabled: !reminder.enabled })}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all flex-shrink-0 ${
-                reminder.enabled
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
-                  : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
-              }`}
-            >
-              {reminder.enabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
-              <span>{reminder.enabled ? 'Activo' : 'Apagado'}</span>
-            </button>
-          </div>
-          {reminder.enabled && (
-            <div className="flex items-center justify-between gap-2 pl-12">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Hora del aviso</span>
-              <input
-                type="time"
-                value={reminder.time}
-                onChange={e => e.target.value && cambiarRecordatorio({ ...reminder, time: e.target.value })}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700 dark:[color-scheme:dark]"
-              />
-            </div>
-          )}
-          {reminder.enabled && reminderSinPermiso && (
-            <p className="pl-12 text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
-              Permite las notificaciones de Mis Finanzas en los ajustes del teléfono para recibir el aviso.
-            </p>
           )}
         </div>
 
-        {/* 8. RESPALDO DE DATOS */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
-          <h4 className="font-bold text-slate-800 dark:text-white text-sm">Respaldo de datos</h4>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => runExport('json')}
-              className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
-            >
-              <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              Exportar respaldo
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
-            >
-              <Upload className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              Importar respaldo
-            </button>
-            <button
-              type="button"
-              onClick={() => runExport('excel')}
-              className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              Exportar Excel
-            </button>
-          </div>
+        {/* 8. RESPALDO DE DATOS (DESPLEGABLE) */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setIsRespaldoExpanded(!isRespaldoExpanded)}
+            className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+                <Database className="w-4 h-4" />
+              </div>
+              <h4 className="font-bold text-slate-800 dark:text-white text-sm">Respaldo de datos</h4>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-transform duration-200 ${isRespaldoExpanded ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
+          </button>
+          {isRespaldoExpanded && (
+            <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 animate-fadeIn">
+              <div className="px-4 py-3 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => runExport('json')}
+                  className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  Exportar respaldo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  <Upload className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  Importar respaldo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runExport('excel')}
+                  className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  Exportar Excel
+                </button>
+              </div>
+            </div>
+          )}
           <input
             ref={fileInputRef}
             type="file"
