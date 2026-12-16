@@ -116,7 +116,8 @@ describe('analyzeFinances', () => {
   });
 
   it('presupuesto: el estado general es el peor de los grupos', () => {
-    const p = analyzeFinances({ ...data, housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 600 }] }, day20, 'actual').presupuesto;
+    const extra = mov({ type: 'expense', name: 'Arriendo', amount: 300, icon: 'arriendo', sourceAccountId: 'b1', date: new Date(2026, 2, 9).toISOString() });
+    const p = analyzeFinances({ ...data, expenseMovements: [...(data.expenseMovements || []), extra] } as AppFinanceData, day20, 'actual').presupuesto;
     expect(p.grupos[0].pct).toBe(70);
     expect(p.grupos[0].status).toBe('bad');
     expect(p.status).toBe('bad');
@@ -189,7 +190,7 @@ describe('analyzeFinances', () => {
     expect(q.suscripciones.moderado).toBeCloseTo(10 / 3);
   });
 
-  it('gastos compartidos: solo la parte de "Yo"', () => {
+  it('gastos compartidos: el presupuesto cuenta el valor registrado y la base es el ingreso de "Yo"', () => {
     const shared = {
       ...data,
       mode: 'shared',
@@ -198,8 +199,32 @@ describe('analyzeFinances', () => {
     } as AppFinanceData;
     const a = analyzeFinances(shared, day20, 'actual');
     expect(a.ingresoBase).toBe(1000);
-    expect(a.presupuesto.secciones.vivienda.monto).toBe(150);
-    expect(a.presupuesto.secciones.obligaciones.monto).toBe(50);
+    expect(a.presupuesto.secciones.vivienda.monto).toBe(300);
+    expect(a.presupuesto.secciones.obligaciones.monto).toBe(100);
+  });
+
+  it('presupuesto real: vivienda por nombre o categoría, deudas a obligaciones y el resto a gastos variables', () => {
+    const real = {
+      ...data,
+      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 300 }, { id: 'h2', name: 'Luz', totalAmount: 90, icon: 'servicios' }],
+      creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [], purchases: [
+        { id: 'p1', concept: 'TV', amount: 300, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() },
+        { id: 'p2', concept: 'Pago luz', amount: 60, icon: 'servicios', date: new Date(2026, 2, 4).toISOString() },
+      ] }],
+      expenseMovements: [
+        mov({ type: 'expense', name: ' arriendo ', amount: 300, icon: 'otros', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', name: 'Agua', amount: 40, icon: 'servicios', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+        mov({ type: 'expense', name: 'Abono', amount: 120, icon: 'otros', destinationType: 'deuda', destinationId: 'd1', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
+        mov({ type: 'expense', name: 'Pago Visa', amount: 250, icon: 'otros', destinationType: 'card', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
+        mov({ type: 'expense', name: 'Mercado', amount: 80, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 2, 5).toISOString() }),
+        mov({ type: 'expense', name: 'Otros', amount: 15, icon: 'otros', sourceAccountId: 'b1', date: new Date(2026, 2, 5).toISOString() }),
+      ],
+    } as unknown as AppFinanceData;
+    const p = analyzeFinances(real, day20, 'actual').presupuesto;
+    expect(p.secciones.vivienda.monto).toBe(300 + 40 + 60);
+    expect(p.secciones.obligaciones.monto).toBe(120);
+    expect(p.secciones.tarjetas.monto).toBe(300 + 80 + 15);  // sin el pago de tarjeta
+    expect(p.total).toBe(400 + 120 + 395);
   });
 
   it('mes anterior: el mes calendario completo y sin proyección', () => {

@@ -12,6 +12,10 @@ const config: CapacitorConfig = {
       launchShowDuration: 2000,
       backgroundColor: "#0f172a",
       showSpinner: false
+    },
+    LocalNotifications: {
+      smallIcon: 'ic_stat_notify',
+      iconColor: '#2563eb'
     }
   }
 };

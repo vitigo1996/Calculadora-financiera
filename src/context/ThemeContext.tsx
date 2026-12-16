@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { markActivity } from '../services/reminderService';
 
 type Theme = 'dark' | 'light';
 
@@ -20,6 +21,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     return 'dark'; // default to elegant dark
   });
+
+  // Cambiar el tema cuenta como actividad del día para el recordatorio
+  const primerTema = useRef(true);
+  useEffect(() => {
+    if (primerTema.current) primerTema.current = false;
+    else markActivity();
+  }, [theme]);
 
   useEffect(() => {
     const root = document.documentElement;

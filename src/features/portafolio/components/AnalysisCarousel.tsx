@@ -130,7 +130,7 @@ export const AnalysisCarousel: React.FC = () => {
     info: 'text-blue-600 dark:text-blue-400',
   };
   const SECCION_COLOR: Record<Seccion, string> = { vivienda: '#3b82f6', obligaciones: '#8b5cf6', tarjetas: '#f59e0b' };
-  const SECCION_LABEL: Record<Seccion, string> = { vivienda: 'Vivienda', obligaciones: 'Obligaciones', tarjetas: 'Tarjetas' };
+  const SECCION_LABEL: Record<Seccion, string> = { vivienda: 'Vivienda', obligaciones: 'Obligaciones', tarjetas: 'Otros gastos' };
   const SECCIONES: Seccion[] = ['vivienda', 'obligaciones', 'tarjetas'];
   const R = 30;
   const CIRC = 2 * Math.PI * R;
@@ -294,7 +294,7 @@ export const AnalysisCarousel: React.FC = () => {
               </div>
             </div>
           </div>
-          {explica(`Con el método ${a.metodo.label}, ${unir(p.grupos.map(g => `${g.label.toLowerCase()} (${seccionesDe(g)}) no deben pasar del ${g.meta}%`))} de tu ingreso de Ajustes. La barra es lo que usas y la línea, el límite del método; en gastos compartidos solo cuenta tu parte.`)}
+          {explica(`Con el método ${a.metodo.label}, ${unir(p.grupos.map(g => `${g.label.toLowerCase()} (${seccionesDe(g)}) no deben pasar del ${g.meta}%`))} de tu ingreso de Ajustes. Se toman tus gastos registrados del mes: los que coinciden por nombre o categoría con Vivienda van a vivienda, los pagos a deudas a obligaciones y el resto (billeteras y compras con tarjeta) a otros gastos; los pagos de tarjetas no se cuentan para no duplicar. La barra es lo que usas y la línea, el límite del método.`)}
         </div>
       ),
     },
@@ -405,7 +405,7 @@ export const AnalysisCarousel: React.FC = () => {
             <span className="text-amber-600 dark:text-amber-400">Moderado ≤{pts(s.moderado)}%</span>
             <span className="text-rose-600 dark:text-rose-400">Alto &gt;{pts(s.moderado)}%</span>
           </div>
-          {explica(`Lo que pagas al mes en suscripciones (las anuales ÷ 12) frente a tu ingreso. ${a.metodo.id === '80/20' ? 'El método 80/20 no separa gastos variables, así que se toma el 30% de referencia' : `Con el método ${a.metodo.label}, los gastos variables pueden llegar al ${a.metodo.variables}%`}: es sano gastar en suscripciones hasta la sexta parte de eso y moderado hasta la tercera. Ya están incluidas en Tarjetas.`)}
+          {explica(`Lo que pagas al mes en suscripciones (las anuales ÷ 12) frente a tu ingreso. ${a.metodo.id === '80/20' ? 'El método 80/20 no separa gastos variables, así que se toma el 30% de referencia' : `Con el método ${a.metodo.label}, los gastos variables pueden llegar al ${a.metodo.variables}%`}: es sano gastar en suscripciones hasta la sexta parte de eso y moderado hasta la tercera.`)}
         </div>
       ),
     },

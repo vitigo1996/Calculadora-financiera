@@ -23,7 +23,9 @@ import {
   FileSpreadsheet,
   Settings,
   GraduationCap,
-  Info
+  Info,
+  Bell,
+  BellOff
 } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { StorageService } from '../../services/storageService';
@@ -32,6 +34,7 @@ import { AppFinanceData } from '../../models/finance';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { TutorialModal } from './TutorialModal';
 import { AcercaDeModal } from './AcercaDeModal';
+import { getReminderConfig, saveReminderConfig, ReminderConfig } from '../../services/reminderService';
 
 export const AjustesView: React.FC = () => {
   const {
@@ -51,6 +54,12 @@ export const AjustesView: React.FC = () => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showAcercaDe, setShowAcercaDe] = useState(false);
+  const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
+  const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
+  const cambiarRecordatorio = async (c: ReminderConfig) => {
+    setReminder(c);
+    setReminderSinPermiso(!(await saveReminderConfig(c)));
+  };
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
   // --- Respaldo de datos ---
@@ -379,7 +388,50 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 7. RESPALDO DE DATOS */}
+        {/* 7. RECORDATORIO DIARIO */}
+        <div className="p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+                {reminder.enabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-800 dark:text-white text-sm leading-tight">Recordatorio</h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Si en el día no registras nada</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => cambiarRecordatorio({ ...reminder, enabled: !reminder.enabled })}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all flex-shrink-0 ${
+                reminder.enabled
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
+              }`}
+            >
+              {reminder.enabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+              <span>{reminder.enabled ? 'Activo' : 'Apagado'}</span>
+            </button>
+          </div>
+          {reminder.enabled && (
+            <div className="flex items-center justify-between gap-2 pl-12">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Hora del aviso</span>
+              <input
+                type="time"
+                value={reminder.time}
+                onChange={e => e.target.value && cambiarRecordatorio({ ...reminder, time: e.target.value })}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700 dark:[color-scheme:dark]"
+              />
+            </div>
+          )}
+          {reminder.enabled && reminderSinPermiso && (
+            <p className="pl-12 text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
+              Permite las notificaciones de Mis Finanzas en los ajustes del teléfono para recibir el aviso.
+            </p>
+          )}
+        </div>
+
+        {/* 8. RESPALDO DE DATOS */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
           <h4 className="font-bold text-slate-800 dark:text-white text-sm">Respaldo de datos</h4>
           <div className="grid grid-cols-3 gap-2">
@@ -417,7 +469,7 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 8. TUTORIAL */}
+        {/* 9. TUTORIAL */}
         <button
           type="button"
           onClick={() => setShowTutorial(true)}
@@ -432,7 +484,7 @@ export const AjustesView: React.FC = () => {
           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
         </button>
 
-        {/* 9. ACERCA DE */}
+        {/* 10. ACERCA DE */}
         <button
           type="button"
           onClick={() => setShowAcercaDe(true)}
@@ -447,7 +499,7 @@ export const AjustesView: React.FC = () => {
           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
         </button>
 
-        {/* 10. RESTABLECER */}
+        {/* 11. RESTABLECER */}
         <button
           type="button"
           onClick={() => setShowResetConfirm(true)}

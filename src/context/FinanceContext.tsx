@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   AppFinanceData,
   PersonProfile,
@@ -20,6 +20,7 @@ import { generateId } from '../services/idService';
 import { validateFinanceData } from '../services/dataValidation';
 import { CurrencyService } from '../services/currencyService';
 import { calculateAllFinances, CalculatedSummary, calculateCardPurchasesTotal } from '../services/financeCalculations';
+import { markActivity } from '../services/reminderService';
 import { applyNewMovement, revertMovement, NewMovementInput } from '../services/movementService';
 
 interface FinanceContextType {
@@ -140,6 +141,16 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     setStorageError(!StorageService.saveData(data));
+  }, [data]);
+
+  // Recordatorio diario: cualquier cambio hecho por el usuario cuenta como actividad del día
+  // (la tasa del dólar se actualiza sola y no cuenta)
+  const huellaRef = useRef<string | null>(null);
+  useEffect(() => {
+    const { dolarRate: _r, dolarRateLiveUpdated: _u, lastUpdated: _l, ...resto } = data;
+    const huella = JSON.stringify(resto);
+    if (huellaRef.current !== null && huellaRef.current !== huella) markActivity();
+    huellaRef.current = huella;
   }, [data]);
 
   const summary = calculateAllFinances(data);

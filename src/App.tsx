@@ -6,10 +6,16 @@ import { BilleteraView } from './features/billetera/BilleteraView';
 import { PresupuestoView } from './features/presupuesto/PresupuestoView';
 import { AnalisisView } from './features/analisis/AnalisisView';
 import { AjustesView } from './features/ajustes/AjustesView';
+import { initReminder } from './services/reminderService';
 
 const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('billetera');
   const { storageError } = useFinance();
+
+  // Recordatorio diario: permiso y programación al abrir la app
+  React.useEffect(() => {
+    void initReminder();
+  }, []);
 
   // Detección reactiva de teclado y campos de texto para permitir desplazamiento cómodo
   React.useEffect(() => {
