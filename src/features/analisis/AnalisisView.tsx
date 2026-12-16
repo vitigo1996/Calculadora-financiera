@@ -11,10 +11,11 @@ export const AnalisisView: React.FC = () => {
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
   return (
-    <div className="space-y-6 pb-24 animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
+    <div className="animate-fadeIn">
+      {/* Ventana de alto fijo: llena la pantalla entre el borde superior y la barra de navegación */}
+      <div className="h-[calc(100dvh-6.75rem)] flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
         {/* Encabezado */}
-        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+        <div className="flex-shrink-0 p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
             <PieChartIcon className="w-4 h-4" />
           </div>
@@ -22,7 +23,9 @@ export const AnalisisView: React.FC = () => {
           <InfoButton onClick={() => setInfoModalTitle('Análisis')} />
         </div>
         {/* Carrusel de gráficas */}
-        <AnalysisCarousel />
+        <div className="flex-1 min-h-0">
+          <AnalysisCarousel />
+        </div>
       </div>
 
       <InfoModal isOpen={!!infoModalTitle} title={infoModalTitle} onClose={() => setInfoModalTitle(null)} />

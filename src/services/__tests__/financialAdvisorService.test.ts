@@ -104,11 +104,11 @@ describe('analyzeFinances', () => {
     expect(p.pct).toBeCloseTo(p.total / 10);
   });
 
-  it('presupuesto 50/30/20: vivienda y obligaciones son necesidades; tarjetas, gustos', () => {
+  it('presupuesto 50/30/20: vivienda y obligaciones son gastos fijos; tarjetas, gastos variables', () => {
     const p = analyzeFinances(data, day20, 'actual').presupuesto;
     expect(p.grupos.map(g => [g.label, g.secciones, g.meta])).toEqual([
-      ['Necesidades', ['vivienda', 'obligaciones'], 50],
-      ['Gustos', ['tarjetas'], 30],
+      ['Gastos fijos', ['vivienda', 'obligaciones'], 50],
+      ['Gastos variables', ['tarjetas'], 30],
     ]);
     expect(p.grupos[0].pct).toBe(40);
     expect(p.grupos[0].status).toBe('good');
@@ -162,19 +162,19 @@ describe('analyzeFinances', () => {
     expect(d.pct).toBeCloseTo(66.67, 1);
     expect(d.items.map(i => i.pagada)).toEqual([true, false, true]);
     // 450 / 100 abonados en marzo = 5 meses: de abril a agosto
-    expect(d.items[0]).toMatchObject({ name: 'Banco', saldo: 450, abono: 100, cuotasRestantes: 5, fin: 'ago 2026' });
+    expect(d.items[0]).toMatchObject({ name: 'Banco', saldo: 450, pagadoMes: 100, abono: 100, cuotasRestantes: 5, fin: 'ago 2026' });
     // Juan: último abono en febrero (50) → 2 meses desde marzo
-    expect(d.items[1]).toMatchObject({ abono: 50, cuotasRestantes: 2, fin: 'abr 2026' });
+    expect(d.items[1]).toMatchObject({ pagadoMes: 0, abono: 50, cuotasRestantes: 2, fin: 'abr 2026' });
     expect(d.items[2].cuotasRestantes).toBe(0);
     // En el mes anterior, Juan sí quedó pagada
     expect(analyzeFinances(conDeudas, day20, 'anterior').deudas.items.map(i => i.pagada)).toEqual([false, true, false]);
   });
 
-  it('suscripciones: equivalente mensual y salud según la meta de gustos', () => {
+  it('suscripciones: equivalente mensual y salud según el límite de gastos variables', () => {
     const s = analyzeFinances(data, day20, 'actual').suscripciones;
     expect(s.mensual).toBe(60);              // 50 + 120 / 12
     expect(s.pct).toBe(6);
-    expect([s.sano, s.moderado]).toEqual([5, 10]); // 30 % de gustos ÷ 6 y ÷ 3
+    expect([s.sano, s.moderado]).toEqual([5, 10]); // 30 % de gastos variables ÷ 6 y ÷ 3
     expect(s.status).toBe('warn');
   });
 
@@ -184,7 +184,7 @@ describe('analyzeFinances', () => {
     expect(c.presupuesto.grupos.map(g => g.meta)).toEqual([40, 30]);
     expect(c.ahorro.meta).toBe(30);
     const q = analyzeFinances({ ...data, analysisMethod: '30/30/30/10' }, day20, 'actual');
-    expect(q.presupuesto.grupos.map(g => [g.label, g.meta])).toEqual([['Vivienda', 30], ['Otros fijos', 30], ['Gustos', 10]]);
+    expect(q.presupuesto.grupos.map(g => [g.label, g.meta])).toEqual([['Necesidades', 30], ['Gastos fijos', 30], ['Gastos variables', 10]]);
     expect(q.ahorro.meta).toBe(30);
     expect(q.suscripciones.moderado).toBeCloseTo(10 / 3);
   });

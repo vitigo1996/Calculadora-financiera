@@ -5,11 +5,12 @@
 // Base: el ingreso mensual de "Yo" configurado en Ajustes (aportante
 // principal). En gastos compartidos se usa solo la parte de "Yo".
 //
-//  - Presupuesto: cumplimiento de las metas del método. Vivienda y
-//    obligaciones son necesidades (gasto fijo vital); tarjetas son gustos.
+//  - Presupuesto: cumplimiento de los límites del método. Vivienda y
+//    obligaciones son gastos fijos; tarjetas, gastos variables (en
+//    30/30/30/10: vivienda = necesidades, obligaciones = gastos fijos).
 //  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base,
-//    con rangos sacados de la meta de gustos del método. Solo informativo:
-//    ya se pagan con las tarjetas.
+//    con rangos sacados del límite de gastos variables del método. Solo
+//    informativo: ya se pagan con las tarjetas.
 //  - Ritmo de gasto: ingresos registrados en el mes frente a todos los gastos
 //    registrados (compras con tarjeta por su valor total). No cuentan los
 //    pagos a tarjetas (la compra ya está contada) ni las transferencias.
@@ -37,15 +38,15 @@ interface GrupoDef { label: string; secciones: Seccion[]; meta: number }
 
 interface MethodConfig {
   grupos: GrupoDef[];
-  ahorro: number;   // % mínimo del ingreso para ahorro
-  gustos: number;   // % de gustos del método: referencia para las suscripciones
+  ahorro: number;     // % mínimo del ingreso para ahorro
+  variables: number;  // % de gastos variables del método: referencia para las suscripciones
 }
 
 export const BUDGET_METHODS: { id: BudgetMethodId; label: string; desc: string }[] = [
-  { id: '50/30/20', label: '50/30/20', desc: '50% necesidades · 30% gustos · 20% ahorro' },
-  { id: '80/20', label: '80/20', desc: '20% ahorro primero · 80% libre' },
-  { id: '30/30/30/10', label: '30/30/30/10', desc: '30% vivienda · 30% otros fijos · 30% metas · 10% gustos' },
-  { id: 'custom', label: 'Personalizado', desc: 'Tú defines necesidades, gustos y ahorro' },
+  { id: '50/30/20', label: '50/30/20', desc: '50% gastos fijos · 30% gastos variables · 20% ahorro' },
+  { id: '80/20', label: '80/20', desc: '80% gastos · 20% ahorro' },
+  { id: '30/30/30/10', label: '30/30/30/10', desc: '30% necesidades · 30% gastos fijos · 30% ahorro · 10% gastos variables' },
+  { id: 'custom', label: 'Personalizado', desc: 'Tú defines gastos fijos, gastos variables y ahorro' },
 ];
 
 export const DEFAULT_CUSTOM_SPLIT = { necesidades: 50, deseos: 30, ahorro: 20 };
@@ -53,27 +54,27 @@ export const DEFAULT_CUSTOM_SPLIT = { necesidades: 50, deseos: 30, ahorro: 20 };
 /** Metas del método configurado. */
 function methodConfig(data: AppFinanceData): { id: BudgetMethodId; cfg: MethodConfig } {
   const id = data.analysisMethod || '50/30/20';
-  const clasico = (necesidades: number, gustos: number, ahorro: number): MethodConfig => ({
+  const clasico = (fijos: number, variables: number, ahorro: number): MethodConfig => ({
     grupos: [
-      { label: 'Necesidades', secciones: ['vivienda', 'obligaciones'], meta: necesidades },
-      { label: 'Gustos', secciones: ['tarjetas'], meta: gustos },
+      { label: 'Gastos fijos', secciones: ['vivienda', 'obligaciones'], meta: fijos },
+      { label: 'Gastos variables', secciones: ['tarjetas'], meta: variables },
     ],
     ahorro,
-    gustos,
+    variables,
   });
   switch (id) {
     case '80/20':
-      // Un solo tope para todo el gasto; sin meta de gustos se toma la de 50/30/20 para las suscripciones
-      return { id, cfg: { grupos: [{ label: 'Gastos', secciones: ['vivienda', 'obligaciones', 'tarjetas'], meta: 80 }], ahorro: 20, gustos: 30 } };
+      // Un solo tope para todo el gasto; sin límite de variables se toma el de 50/30/20 para las suscripciones
+      return { id, cfg: { grupos: [{ label: 'Gastos', secciones: ['vivienda', 'obligaciones', 'tarjetas'], meta: 80 }], ahorro: 20, variables: 30 } };
     case '30/30/30/10':
       return { id, cfg: {
         grupos: [
-          { label: 'Vivienda', secciones: ['vivienda'], meta: 30 },
-          { label: 'Otros fijos', secciones: ['obligaciones'], meta: 30 },
-          { label: 'Gustos', secciones: ['tarjetas'], meta: 10 },
+          { label: 'Necesidades', secciones: ['vivienda'], meta: 30 },
+          { label: 'Gastos fijos', secciones: ['obligaciones'], meta: 30 },
+          { label: 'Gastos variables', secciones: ['tarjetas'], meta: 10 },
         ],
         ahorro: 30,
-        gustos: 10,
+        variables: 10,
       } };
     case 'custom': {
       const c = data.customBudgetSplit || DEFAULT_CUSTOM_SPLIT;
@@ -95,7 +96,7 @@ interface FinancialAnalysis {
   diasTranscurridos: number;
   ingresoBase: number;           // Ingreso mensual de "Yo" (Ajustes)
   categorias: CategorySpend[];   // Gasto por categoría (diapositiva "Gastos del mes")
-  metodo: { id: BudgetMethodId; label: string };
+  metodo: { id: BudgetMethodId; label: string; variables: number };
   presupuesto: {
     secciones: Record<Seccion, { monto: number; pct: number }>;
     grupos: { label: string; secciones: Seccion[]; pct: number; meta: number; status: Status }[];
@@ -108,7 +109,7 @@ interface FinancialAnalysis {
   suscripciones: {
     mensual: number;             // Equivalente mensual (anuales ÷ 12)
     pct: number;
-    sano: number;                // % hasta el que es sano
+    sano: number;                // % hasta el que es sano (1/6 del límite de gastos variables)
     moderado: number;            // % hasta el que es moderado; más arriba es alto
     status: Status;
     items: { name: string; mensual: number; anual: boolean }[];
@@ -138,6 +139,7 @@ interface FinancialAnalysis {
       name: string;
       pagada: boolean;
       saldo: number;             // Saldo pendiente hoy
+      pagadoMes: number;         // Abonado en el mes analizado
       abono: number;             // Último mes con abonos: lo que se abonó
       cuotasRestantes: number | null; // Meses que faltan a ese ritmo (null sin abonos)
       fin: string | null;        // Mes estimado en que termina: 'may 2028'
@@ -254,14 +256,14 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   });
   const metaPres = cfg.grupos.reduce((s, g) => s + g.meta, 0);
 
-  // ---------- Suscripciones: sanas hasta 1/6 de la meta de gustos, moderadas hasta 1/3 ----------
+  // ---------- Suscripciones: sanas hasta 1/6 del límite de variables, moderadas hasta 1/3 ----------
   const subItems = (data.subscriptions || []).map(s => {
     const costo = toBase(calculateSubscriptionMonthlyCost(s), s.moneda);
     return { name: s.name, mensual: s.billing === 'yearly' ? costo / 12 : costo, anual: s.billing === 'yearly' };
   });
   const pctSubs = pctOf(summary.suscripciones.totalMonthly);
-  const sano = cfg.gustos / 6;
-  const moderado = cfg.gustos / 3;
+  const sano = cfg.variables / 6;
+  const moderado = cfg.variables / 3;
 
   // ---------- Deudas por pagar: pagadas si tienen algún abono registrado en el mes ----------
   const mesActual = now.getFullYear() * 12 + now.getMonth();
@@ -288,7 +290,8 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       const ultimo = mesActual + (ultimoMes === mesActual ? 1 : 0) + cuotasRestantes - 1;
       fin = `${MONTHS_SHORT[ultimo % 12]} ${Math.floor(ultimo / 12)}`;
     }
-    return { name: d.nombre, pagada: deudasPagadas.has(d.id), saldo, abono, cuotasRestantes, fin };
+    const pagadoMes = porMes?.get(from.getFullYear() * 12 + from.getMonth()) || 0;
+    return { name: d.nombre, pagada: deudasPagadas.has(d.id), saldo, pagadoMes, abono, cuotasRestantes, fin };
   });
   const pagadas = items.filter(i => i.pagada).length;
 
@@ -303,7 +306,7 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     diasTranscurridos: dias,
     ingresoBase: base,
     categorias: getCategorySpendingBetween(data, from, to, true),
-    metodo: { id: methodId, label: BUDGET_METHODS.find(m => m.id === methodId)?.label || methodId },
+    metodo: { id: methodId, label: BUDGET_METHODS.find(m => m.id === methodId)?.label || methodId, variables: cfg.variables },
     presupuesto: {
       secciones,
       grupos,
