@@ -143,7 +143,7 @@ export const SuscripcionesView: React.FC = () => {
       <div className="divide-y divide-slate-200 dark:divide-slate-800">
         {(!data.subscriptions || data.subscriptions.length === 0) ? (
           <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-            No tienes suscripciones registradas. Haz clic en <strong>+</strong> para registrar una.
+            No tienes suscripciones registradas. Toca <strong>+</strong> para registrar una.
           </div>
         ) : (
           data.subscriptions.map((sub, idx) => {

@@ -10,7 +10,7 @@ import {
 import { AppFinanceData, DeudaItem } from '../../../models/finance';
 import { AmountCalculatorInput } from '../../../components/ui/AmountCalculatorInput';
 import { CustomSelect } from '../../../components/ui/CustomSelect';
-import { formatCurrency, calculateCardPurchasesTotal } from '../../../services/financeCalculations';
+import { formatCurrency, calculateCardPurchasesTotal, cardLabel } from '../../../services/financeCalculations';
 import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
 import { IconPickerModal, getIconComponent, getIconLabel } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
@@ -28,7 +28,7 @@ interface MovementModalProps {
     amount: number;
     moneda?: 'COP' | 'USD'; // Se ignora: el servicio usa la moneda de la cuenta de origen
     sourceAccountId: string;
-    destinationType?: 'none' | 'card' | 'obligation' | 'account' | 'deuda' | 'portfolio';
+    destinationType?: 'none' | 'card' | 'account' | 'deuda' | 'portfolio';
     destinationId?: string;
     destinationName?: string;
     icon?: string;
@@ -155,7 +155,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
 
         destType = 'card';
         destId = cardId;
-        destName = card ? `Tarjeta ${card.name}` : undefined;
+        destName = card ? cardLabel(card.name) : undefined;
       } else if (movementExpenseDestId.startsWith('deuda:')) {
         const dId = movementExpenseDestId.replace('deuda:', '');
         const deuda = deudasPorPagar.find(d => d.id === dId);
@@ -221,7 +221,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
           {/* Header del Modal */}
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registro</h3>
+            <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registrar Movimiento</h3>
             <button
               onClick={onClose}
               className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
@@ -280,7 +280,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
               }`}
             >
               <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              Transferir
+              Transferencia
             </button>
           </div>
 

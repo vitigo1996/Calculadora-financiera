@@ -10,7 +10,6 @@ export const initialFinanceData: AppFinanceData = {
       id: 'p-1',
       name: 'Principal',
       monthlyIncome: 0,
-      healthPensionRate: 0.08,
       enabled: true
     }
   ],

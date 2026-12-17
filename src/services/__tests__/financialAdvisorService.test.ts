@@ -193,10 +193,10 @@ describe('analyzeFinances', () => {
     expect(a.presupuesto.secciones.obligaciones.monto).toBe(100);
   });
 
-  it('presupuesto real: vivienda por nombre o categoría, deudas a obligaciones y el resto a gastos variables', () => {
+  it('presupuesto real: vivienda por nombre, deudas a obligaciones y el resto a gastos variables', () => {
     const real = {
       ...data,
-      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 300 }, { id: 'h2', name: 'Luz', totalAmount: 90, icon: 'servicios' }],
+      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 300 }, { id: 'h2', name: 'Luz', totalAmount: 90 }],
       creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [], purchases: [
         { id: 'p1', concept: 'TV', amount: 300, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() },
         { id: 'p2', concept: 'Pago luz', amount: 60, icon: 'servicios', date: new Date(2026, 2, 4).toISOString() },
@@ -211,10 +211,10 @@ describe('analyzeFinances', () => {
       ],
     } as unknown as AppFinanceData;
     const p = analyzeFinances(real, day20, 'actual').presupuesto;
-    expect(p.secciones.vivienda.monto).toBe(300 + 40 + 60);
+    expect(p.secciones.vivienda.monto).toBe(300);
     expect(p.secciones.obligaciones.monto).toBe(120);
-    expect(p.secciones.tarjetas.monto).toBe(300 + 80 + 15);  // sin el pago de tarjeta
-    expect(p.total).toBe(400 + 120 + 395);
+    expect(p.secciones.tarjetas.monto).toBe(300 + 60 + 40 + 80 + 15);  // sin el pago de tarjeta
+    expect(p.total).toBe(300 + 120 + 495);
   });
 
   it('mes anterior: el mes calendario completo y sin proyección', () => {

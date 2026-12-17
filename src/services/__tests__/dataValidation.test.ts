@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseBackupText, validateFinanceData } from '../dataValidation';
 import { generateId } from '../idService';
-import { parsePurchaseDate } from '../financeCalculations';
+import { parsePurchaseDate, cardLabel } from '../financeCalculations';
 import { initialFinanceData } from '../defaultData';
 
 describe('dataValidation: importación de respaldos (punto 9)', () => {
@@ -88,5 +88,55 @@ describe('idService', () => {
   it('conserva el timestamp para fechar registros sin fecha', () => {
     const d = parsePurchaseDate(undefined, generateId('p', 1727500000000));
     expect(d?.getTime()).toBe(1727500000000);
+  });
+});
+
+describe('dataValidation: campos retirados', () => {
+  const raw = {
+    ...initialFinanceData,
+    expenseSplitMethod: 'equal_remaining',
+    portfolioExtras: { nuEmergenciaCOP: 1, comfamaCasaCOP: 2, bancolombiaAhorroCOP: 3 },
+    people: [{ id: 'p-1', name: 'Principal', monthlyIncome: 100, healthPensionRate: 0.08, enabled: true }],
+    billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 10, icon: 'banco' }],
+    portfolioItems: [{ id: 'f1', nombre: 'CDT', moneda: 'COP', saldo: 10, icon: 'x', color: '#000' }],
+    housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 50, referenceCode: 'R1', icon: 'arriendo' }],
+    obligations: [
+      { id: 'o1', name: 'Carro', totalAmount: 900, davidAmount: 300, danielaAmount: 600, totalDebtBalance: 5000 },
+      { id: 'o2', name: 'Estudio', totalAmount: 200, davidAmount: 200 }
+    ],
+    creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, minPaymentOverride: 10, lastCutoffDate: 'x', purchases: [] }],
+    subscriptions: [{ id: 's1', name: 'Netflix', totalPrice: 10, members: 1, billing: 'yearly', billingMonth: 'enero', icon: 'tv' }]
+  };
+
+  it('quita los campos que la app ya no usa', () => {
+    const r = validateFinanceData(raw);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = r.data as unknown as Record<string, Record<string, unknown>[]> & Record<string, unknown>;
+    expect(d.portfolioExtras).toBeUndefined();
+    expect(d.people[0]).not.toHaveProperty('healthPensionRate');
+    expect(d.billeteraItems[0]).not.toHaveProperty('icon');
+    expect(d.portfolioItems[0]).not.toHaveProperty('color');
+    expect(d.housingExpenses[0]).not.toHaveProperty('referenceCode');
+    expect(d.creditCards[0]).not.toHaveProperty('minPaymentOverride');
+    expect(d.creditCards[0]).not.toHaveProperty('lastCutoffDate');
+    expect(d.subscriptions[0]).not.toHaveProperty('billingMonth');
+    expect(d.obligations[0]).not.toHaveProperty('davidAmount');
+  });
+
+  it('conserva la cuota de obligaciones antiguas y cambia el reparto retirado a proporcional', () => {
+    const r = validateFinanceData(raw);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.data.obligations.map(o => o.totalAmount)).toEqual([300, 200]);
+    expect(r.data.expenseSplitMethod).toBe('proportional');
+  });
+});
+
+describe('cardLabel', () => {
+  it('antepone "Tarjeta" una sola vez', () => {
+    expect(cardLabel('Visa')).toBe('Tarjeta Visa');
+    expect(cardLabel('Tarjeta tienda')).toBe('Tarjeta tienda');
+    expect(cardLabel('Tarjeta Tarjeta Visa')).toBe('Tarjeta Visa');
+    expect(cardLabel('Tarjeta')).toBe('Tarjeta');
   });
 });

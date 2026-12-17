@@ -137,7 +137,7 @@ export const DeudasSection: React.FC = () => {
       <div className="divide-y divide-slate-200 dark:divide-slate-800">
         {(!data.deudaItems || data.deudaItems.length === 0) ? (
           <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-            No tienes deudas registradas. Haz clic en <strong>+</strong> para registrar una.
+            No tienes deudas registradas. Toca <strong>+</strong> para registrar una.
           </div>
         ) : (
           data.deudaItems.map((item, idx) => {
@@ -208,7 +208,7 @@ export const DeudasSection: React.FC = () => {
                     <button
                       onClick={() => openEditDeuda(item)}
                       className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                      title="Editar deuda y monto"
+                      title="Editar deuda"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -216,7 +216,7 @@ export const DeudasSection: React.FC = () => {
                       onClick={() => {
                         setConfirmConfig({
                           isOpen: true,
-                          title: 'Eliminar Registro de Deuda',
+                          title: 'Eliminar Deuda',
                           message: `¿Estás seguro de eliminar "${item.nombre}"?`,
                           confirmText: 'Sí, eliminar',
                           cancelText: 'Cancelar',
@@ -270,10 +270,10 @@ export const DeudasSection: React.FC = () => {
                   />
                 </div>
 
-                {/* Selector de Estado: 'Me Deben' vs 'Debo' */}
+                {/* Selector de tipo: 'Me Deben' vs 'Debo' */}
                 <div>
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                    Estado
+                    Tipo
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button

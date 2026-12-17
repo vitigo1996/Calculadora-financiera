@@ -1,12 +1,11 @@
 export type PaymentPeriod = '1st_fortnight' | '2nd_fortnight';
 
-export type ExpenseSplitMethod = 'proportional' | 'equal' | 'equal_remaining';
+export type ExpenseSplitMethod = 'proportional' | 'equal';
 
 export interface PersonProfile {
   id: string;
   name: string;
   monthlyIncome: number;
-  healthPensionRate: number;
   enabled: boolean;
   moneda?: 'COP' | 'USD';
 }
@@ -16,7 +15,6 @@ export interface BilleteraAccountItem {
   nombre: string;
   moneda: 'COP' | 'USD';
   saldo: number;
-  icon?: string;
 }
 
 export interface DeudaItem {
@@ -25,7 +23,6 @@ export interface DeudaItem {
   monto?: number;
   moneda: 'COP' | 'USD';
   tipo: 'por_cobrar' | 'por_pagar'; // por_cobrar = me deben, por_pagar = debo
-  icon?: string;
 }
 
 export interface PortfolioAccountItem {
@@ -33,20 +30,16 @@ export interface PortfolioAccountItem {
   nombre: string;
   moneda: 'COP' | 'USD';
   saldo: number;
-  icon?: string;
-  color?: string;
 }
 
 export interface HousingExpense {
   id: string;
   name: string;
-  referenceCode?: string;
   period?: PaymentPeriod;
   paymentDay?: number;
   totalAmount: number;
   moneda?: 'COP' | 'USD';
   isShared?: boolean;
-  icon?: string;
 }
 
 export interface ObligationItem {
@@ -55,12 +48,9 @@ export interface ObligationItem {
   period?: PaymentPeriod;
   paymentDay?: number;
   totalAmount: number;
-  davidAmount?: number;
-  danielaAmount?: number;
   totalDebtBalance?: number;
   moneda?: 'COP' | 'USD';
   isShared?: boolean;
-  icon?: string;
 }
 
 export interface CreditCardPurchase {
@@ -91,10 +81,8 @@ export interface CreditCardItem {
   cutoffDay?: number;
   creditLimit: number;
   moneda?: 'COP' | 'USD';
-  minPaymentOverride?: number;
   billingCutoffAmount?: number; // Saldo congelado al hacer corte
   billingCutoffDate?: string;
-  lastCutoffDate?: string;
   cutoffBasePayments?: number; // Total acumulado de pagos al momento del corte
   purchases: CreditCardPurchase[];
   payments?: CreditCardPayment[];
@@ -108,9 +96,7 @@ export interface SubscriptionItem {
   billing: 'monthly' | 'yearly';
   period?: PaymentPeriod;
   paymentDay?: number;
-  billingMonth?: string;
   moneda?: 'COP' | 'USD';
-  icon?: string;
 }
 
 export interface ExpenseMovement {
@@ -159,10 +145,5 @@ export interface AppFinanceData {
   obligations: ObligationItem[];
   creditCards: CreditCardItem[];
   subscriptions: SubscriptionItem[];
-  portfolioExtras?: {
-    nuEmergenciaCOP: number;
-    comfamaCasaCOP: number;
-    bancolombiaAhorroCOP: number;
-  };
   lastUpdated: string;
 }

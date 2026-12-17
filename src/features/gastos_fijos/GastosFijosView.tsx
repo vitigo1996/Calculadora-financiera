@@ -93,12 +93,6 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
     if (data.expenseSplitMethod === 'equal') {
       return 1.0 / activePeople.length;
     }
-    if (data.expenseSplitMethod === 'equal_remaining') {
-      const avg = totalCombinedIncome / activePeople.length;
-      return totalCombinedIncome > 0
-        ? Math.max(0, Math.min(1, 0.5 + (personMonthlyIncome - avg) / (totalCombinedIncome || 1)))
-        : 1.0 / activePeople.length;
-    }
     return totalCombinedIncome > 0 ? personMonthlyIncome / totalCombinedIncome : 1.0;
   };
 
@@ -242,7 +236,7 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
         <div className="divide-y divide-slate-200 dark:divide-slate-800">
           {(!data.housingExpenses || data.housingExpenses.length === 0) ? (
             <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-              No tienes gastos de vivienda registrados. Haz clic en <strong>+</strong> para registrar uno.
+              No tienes gastos de vivienda registrados. Toca <strong>+</strong> para registrar uno.
             </div>
           ) : (
             data.housingExpenses.map((item, idx) => {
@@ -414,7 +408,7 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
         <div className="divide-y divide-slate-200 dark:divide-slate-800">
           {(!data.obligations || data.obligations.length === 0) ? (
             <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-              No tienes obligaciones registradas. Haz clic en <strong>+</strong> para registrar una.
+              No tienes obligaciones registradas. Toca <strong>+</strong> para registrar una.
             </div>
           ) : (
             data.obligations.map((ob, idx) => {
@@ -582,10 +576,10 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
                   title="Ajuste"
                 />
 
-                {/* Fecha Límite de Pago */}
+                {/* Día límite de pago */}
                 <div>
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Fecha Límite de Pago
+                    Día Límite de Pago
                   </label>
                   <CustomSelect
                     value={housingPaymentDay}
@@ -656,10 +650,10 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
                   title="Ajuste"
                 />
 
-                {/* Fecha Límite de Pago */}
+                {/* Día límite de pago */}
                 <div>
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Fecha Límite de Pago
+                    Día Límite de Pago
                   </label>
                   <CustomSelect
                     value={obligationPaymentDay}

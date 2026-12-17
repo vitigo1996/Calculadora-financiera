@@ -106,7 +106,6 @@ export const AjustesView: React.FC = () => {
       id: `p-${index + 1}`,
       name: index === 0 ? 'Principal' : `Persona ${index + 1}`,
       monthlyIncome: 0,
-      healthPensionRate: index === 0 ? 0.08 : 0,
       enabled: index === 0
     };
   };
@@ -142,7 +141,7 @@ export const AjustesView: React.FC = () => {
   const ICON_BOX = 'w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0';
   const SPLIT_OPTIONS: { value: ExpenseSplitMethod; label: string }[] = [
     { value: 'proportional', label: 'Proporcional (%)' },
-    { value: 'equal', label: '50 / 50 Equitativo' }
+    { value: 'equal', label: 'Partes iguales' }
   ];
 
   // Fila que abre un menú
@@ -514,7 +513,7 @@ export const AjustesView: React.FC = () => {
       <ConfirmModal
         isOpen={showResetConfirm}
         title="Restablecer"
-        message="¿Estás seguro de restablecer? Esta acción no se puede deshacer."
+        message="Se borrarán todos tus datos: cuentas, registros, deudas, presupuesto y portafolio. Esta acción no se puede deshacer."
         confirmText="Restablecer"
         cancelText="Cancelar"
         variant="danger"

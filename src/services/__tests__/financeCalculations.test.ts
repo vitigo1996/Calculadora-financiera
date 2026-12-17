@@ -96,14 +96,6 @@ describe('financeCalculations Service', () => {
       const totalDebt = calculateCardPurchasesTotal(sampleCard);
       expect(totalDebt).toBe(300000); // 350000 - 50000
     });
-
-    it('respects minPaymentOverride if set', () => {
-      const cardWithMin: CreditCardItem = {
-        ...sampleCard,
-        minPaymentOverride: 75000
-      };
-      expect(calculateCardPaymentDue(cardWithMin)).toBe(75000);
-    });
   });
 
   describe('calculateSubscriptionMonthlyCost', () => {

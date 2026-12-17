@@ -124,9 +124,6 @@ function calculateLegacyPaymentDue(cc: CreditCardItem): number {
  * - Compras de contado: cálculo anterior (corte de facturación / saldo pendiente).
  */
 export function calculateCardPaymentDue(cc: CreditCardItem): number {
-  if (cc.minPaymentOverride !== undefined && cc.minPaymentOverride > 0) {
-    return cc.minPaymentOverride;
-  }
   const purchases = cc.purchases || [];
   const installmentPurchases = purchases.filter(isInstallmentPurchase);
   if (installmentPurchases.length === 0) return calculateLegacyPaymentDue(cc);
@@ -163,10 +160,7 @@ export function toBaseCurrency(amount: number, moneda: 'COP' | 'USD' | undefined
 
 /** Cuota mensual configurada de una obligación (en su moneda). */
 export function obligationMonthlyAmount(ob: ObligationItem): number {
-  const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
-    ? ob.davidAmount
-    : ob.totalAmount;
-  return monthlyVal || 0;
+  return ob.totalAmount || 0;
 }
 
 export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
@@ -184,9 +178,6 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
     const splitMethod = data.expenseSplitMethod || 'proportional';
     if (splitMethod === 'equal') {
       h4 = 1.0 / activePeople.length;
-    } else if (splitMethod === 'equal_remaining') {
-      const avgIncome = totalIncome / activePeople.length;
-      h4 = totalIncome > 0 ? Math.max(0, Math.min(1, 0.5 + (p1Income - avgIncome) / totalIncome)) : 0.5;
     } else {
       h4 = totalIncome > 0 ? p1Income / totalIncome : 1.0;
     }
@@ -220,7 +211,7 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
     id: item.id,
     label: item.nombre,
     valorCOP: toBase(item.saldo || 0, item.moneda),
-    color: item.color || distinctPalette[idx % distinctPalette.length]
+    color: distinctPalette[idx % distinctPalette.length]
   }));
   const totalPortafolio = portItems.reduce((sum, item) => sum + item.valorCOP, 0);
 
@@ -253,6 +244,11 @@ export function convertToBase(
   if (itemCurrency === 'USD' && baseCurrency === 'COP') return amount * dolarRate;
   if (itemCurrency === 'COP' && baseCurrency === 'USD') return dolarRate > 0 ? amount / dolarRate : 0;
   return amount;
+}
+
+/** Nombre de una tarjeta con el prefijo "Tarjeta" una sola vez ('Visa' y 'Tarjeta Visa' → 'Tarjeta Visa'). */
+export function cardLabel(name: string = ''): string {
+  return `Tarjeta ${name.trim().replace(/^(tarjeta(\s+|$))+/i, '')}`.trim();
 }
 
 export function formatCurrency(amount: number, currency: 'COP' | 'USD' = 'COP'): string {

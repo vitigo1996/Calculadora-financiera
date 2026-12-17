@@ -16,6 +16,7 @@ export interface NewMovementInput {
   amount: number;
   moneda?: Moneda; // Ignorado: la moneda real es la de la cuenta de origen
   sourceAccountId: string;
+  // 'obligation' ya no se ofrece al registrar: solo llega al editar un registro antiguo con ese destino
   destinationType?: 'none' | 'card' | 'obligation' | 'account' | 'deuda' | 'portfolio';
   destinationId?: string;
   destinationName?: string;
@@ -250,7 +251,7 @@ export function applyNewMovement(
       next = { ...next, creditCards: next.creditCards.map(c => (c.id === card.id ? updatedCard : c)) };
     }
   } else if (input.destinationId && (input.destinationType === 'deuda' || input.destinationType === 'obligation') && !isTransfer) {
-    // --- Abono a deuda/obligación (gasto) o cobro de deuda a favor (ingreso) ---
+    // --- Abono a deuda (gasto) o cobro de deuda a favor (ingreso); obligación solo en registros antiguos ---
     const destId = input.destinationId;
     const rawId = stripDebtPrefix(destId);
     let applied = 0;

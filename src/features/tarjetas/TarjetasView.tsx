@@ -136,7 +136,7 @@ export const TarjetasView: React.FC = () => {
     setConfirmConfig({
       isOpen: true,
       title: 'Confirmar Corte de Facturación',
-      message: '¿Deseas confirmar el corte?',
+      message: `El saldo actual de la tarjeta (${formatCurrency(calculateCardPurchasesTotal(card), card.moneda || 'COP')}) quedará como facturado para el pago del mes. Las compras nuevas pasarán al siguiente corte.`,
       confirmText: 'Confirmar Corte',
       cancelText: 'Cancelar',
       variant: 'warning',
@@ -192,7 +192,7 @@ export const TarjetasView: React.FC = () => {
         <div className="p-4">
           {data.creditCards.length === 0 ? (
             <div className="p-6 text-center text-slate-400 dark:text-slate-500 text-xs">
-              No tienes tarjetas agregadas. Haz clic en <strong>+</strong> para registrar una.
+              No tienes tarjetas agregadas. Toca <strong>+</strong> para registrar una.
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -250,7 +250,7 @@ export const TarjetasView: React.FC = () => {
                             <button
                               onClick={() => openEditCard(cc)}
                               className="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
-                              title="Editar cupo y nombre"
+                              title="Editar tarjeta"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -367,10 +367,10 @@ export const TarjetasView: React.FC = () => {
                   title="Ajuste"
                 />
 
-                {/* Día de Inicio de Facturación / Corte */}
+                {/* Día de corte */}
                 <div>
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Inicio de Facturación / Corte
+                    Día de Corte
                   </label>
                   <CustomSelect
                     value={cardCutoffDay}

@@ -30,7 +30,7 @@ interface FinanceContextType {
   refreshLiveDolarRate: () => Promise<boolean>;
   updatePeople: (people: PersonProfile[]) => void;
   updateExpenseSplitMethod: (method: ExpenseSplitMethod) => void;
-  addBilleteraItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string }) => void;
+  addBilleteraItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number }) => void;
   updateBilleteraItem: (id: string, updated: Partial<BilleteraAccountItem>) => void;
   deleteBilleteraItem: (id: string) => void;
   reorderBilleteraItems: (fromIndex: number, toIndex: number) => void;
@@ -38,15 +38,15 @@ interface FinanceContextType {
   updateExpenseMovement: (id: string, updated: Partial<ExpenseMovement>) => void;
   deleteExpenseMovement: (id: string) => void;
   editExpenseMovement: (id: string, changes: MovementEdit) => void;
-  addDeudaItem: (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => void;
+  addDeudaItem: (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar' }) => void;
   updateDeudaItem: (id: string, updated: Partial<DeudaItem>) => void;
   deleteDeudaItem: (id: string) => void;
   reorderDeudaItems: (fromIndex: number, toIndex: number) => void;
-  addPortfolioItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string; color?: string }) => void;
+  addPortfolioItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number }) => void;
   updatePortfolioItem: (id: string, updated: Partial<PortfolioAccountItem>) => void;
   deletePortfolioItem: (id: string) => void;
   reorderPortfolioItems: (fromIndex: number, toIndex: number) => void;
-  addCreditCard: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; cutoffDay?: number; creditLimit: number; moneda?: 'COP' | 'USD'; minPaymentOverride?: number }) => void;
+  addCreditCard: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; cutoffDay?: number; creditLimit: number; moneda?: 'COP' | 'USD' }) => void;
   updateCreditCard: (id: string, updated: Partial<CreditCardItem>) => void;
   deleteCreditCard: (id: string) => void;
   performCardCutoff: (cardId: string) => void;
@@ -54,17 +54,17 @@ interface FinanceContextType {
   addCardPurchase: (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => void;
   updateCardPurchase: (cardId: string, purchaseId: string, updated: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string }) => void;
   deleteCardPurchaseRecord: (cardId: string, purchaseId: string) => void;
-  addHousingExpense: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => void;
+  addHousingExpense: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean }) => void;
   updateHousingExpense: (id: string, updated: Partial<HousingExpense>) => void;
   deleteHousingExpense: (id: string) => void;
   reorderHousingExpenses: (fromIndex: number, toIndex: number) => void;
   toggleHousingShared: (id: string) => void;
-  addObligation: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => void;
+  addObligation: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean }) => void;
   updateObligation: (id: string, updated: Partial<ObligationItem>) => void;
   deleteObligation: (id: string) => void;
   reorderObligations: (fromIndex: number, toIndex: number) => void;
   toggleObligationShared: (id: string) => void;
-  addSubscription: (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; paymentDay?: number; billingMonth?: string; moneda?: 'COP' | 'USD'; icon?: string }) => void;
+  addSubscription: (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; moneda?: 'COP' | 'USD' }) => void;
   updateSubscription: (id: string, updated: Partial<SubscriptionItem>) => void;
   deleteSubscription: (id: string) => void;
   reorderSubscriptions: (fromIndex: number, toIndex: number) => void;
@@ -169,7 +169,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const addBilleteraItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string }) => {
+  const addBilleteraItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number }) => {
     const newItem: BilleteraAccountItem = {
       id: generateId('acc'),
       ...item
@@ -235,7 +235,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setData(prev => editMovement(prev, id, changes));
   };
 
-  const addDeudaItem = (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => {
+  const addDeudaItem = (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar' }) => {
     const newItem: DeudaItem = {
       id: generateId('deuda'),
       ...item
@@ -267,7 +267,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const addPortfolioItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string; color?: string }) => {
+  const addPortfolioItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number }) => {
     const newItem: PortfolioAccountItem = {
       id: generateId('port'),
       ...item
@@ -299,7 +299,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const addCreditCard = (card: { name: string; period?: PaymentPeriod; paymentDay?: number; cutoffDay?: number; creditLimit: number; moneda?: 'COP' | 'USD'; minPaymentOverride?: number }) => {
+  const addCreditCard = (card: { name: string; period?: PaymentPeriod; paymentDay?: number; cutoffDay?: number; creditLimit: number; moneda?: 'COP' | 'USD' }) => {
     const newCard: CreditCardItem = {
       id: generateId('cc'),
       name: card.name,
@@ -308,7 +308,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cutoffDay: card.cutoffDay,
       creditLimit: card.creditLimit,
       moneda: card.moneda || 'COP',
-      minPaymentOverride: card.minPaymentOverride,
       purchases: []
     };
     setData(prev => ({
@@ -344,7 +343,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ...c,
             billingCutoffAmount: currentTotal,
             billingCutoffDate: nowIso,
-            lastCutoffDate: nowIso,
             cutoffBasePayments: currentPaymentsTotal,
             purchases: (c.purchases || []).map(p => ({ ...p, isAfterCutoff: false }))
           };
@@ -364,7 +362,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             ...c,
             billingCutoffAmount: undefined,
             billingCutoffDate: undefined,
-            lastCutoffDate: undefined,
             cutoffBasePayments: undefined,
             purchases: (c.purchases || []).map(p => ({ ...p, isAfterCutoff: false }))
           };
@@ -480,7 +477,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Vivienda: crear, editar, eliminar y ordenar
-  const addHousingExpense = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => {
+  const addHousingExpense = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean }) => {
     const newH: HousingExpense = {
       id: generateId('house'),
       isShared: item.isShared !== undefined ? item.isShared : true,
@@ -526,7 +523,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Obligaciones: crear, editar, eliminar y ordenar
-  const addObligation = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => {
+  const addObligation = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean }) => {
     const newOb: ObligationItem = {
       id: generateId('ob'),
       isShared: item.isShared !== undefined ? item.isShared : true,
@@ -572,11 +569,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Suscripciones: crear, editar, eliminar y ordenar
-  const addSubscription = (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; billingMonth?: string; moneda?: 'COP' | 'USD'; icon?: string }) => {
+  const addSubscription = (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; moneda?: 'COP' | 'USD' }) => {
     const newSub: SubscriptionItem = {
       id: generateId('sub'),
       period: item.period || '1st_fortnight',
-      billingMonth: item.billingMonth,
       moneda: item.moneda || 'COP',
       ...item
     };

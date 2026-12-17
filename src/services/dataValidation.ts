@@ -13,7 +13,7 @@ type ValidationResult =
  * - numbers: campos numéricos; si vienen deben ser números finitos (se aceptan cadenas numéricas).
  */
 const COLLECTIONS: Record<string, { label: string; text: string[]; numbers: string[] }> = {
-  people: { label: 'Aportantes', text: ['name'], numbers: ['monthlyIncome', 'healthPensionRate'] },
+  people: { label: 'Aportantes', text: ['name'], numbers: ['monthlyIncome'] },
   billeteraItems: { label: 'Billetera', text: ['nombre'], numbers: ['saldo'] },
   deudaItems: { label: 'Deudas', text: ['nombre'], numbers: ['monto'] },
   portfolioItems: { label: 'Portafolio', text: ['nombre'], numbers: ['saldo'] },
@@ -112,6 +112,11 @@ export function validateFinanceData(raw: unknown): ValidationResult {
   // Campos retirados: el método de análisis ya no existe
   delete result.analysisMethod;
   delete result.customBudgetSplit;
+  delete result.portfolioExtras;
+  if (result.expenseSplitMethod !== 'proportional' && result.expenseSplitMethod !== 'equal') {
+    result.expenseSplitMethod = 'proportional';
+  }
+  removeRetiredFields(result);
 
   // Campos generales
   if (result.mode !== 'single' && result.mode !== 'shared') {
@@ -134,6 +139,34 @@ export function validateFinanceData(raw: unknown): ValidationResult {
   if (typeof result.lastUpdated !== 'string') result.lastUpdated = new Date().toISOString();
 
   return { ok: true, data: result as unknown as AppFinanceData, warnings };
+}
+
+/** Campos que la app ya no usa, por colección. */
+const RETIRED_FIELDS: Record<string, string[]> = {
+  people: ['healthPensionRate'],
+  billeteraItems: ['icon'],
+  deudaItems: ['icon'],
+  portfolioItems: ['icon', 'color'],
+  housingExpenses: ['icon', 'referenceCode'],
+  obligations: ['icon', 'davidAmount', 'danielaAmount'],
+  creditCards: ['minPaymentOverride', 'lastCutoffDate'],
+  subscriptions: ['icon', 'billingMonth']
+};
+
+/**
+ * Quita los campos retirados. En obligaciones antiguas la cuota mensual podía estar
+ * en `davidAmount`: se pasa a `totalAmount` antes de quitarlo para no cambiar el presupuesto.
+ */
+function removeRetiredFields(result: Record<string, unknown>): void {
+  for (const ob of result.obligations as Record<string, unknown>[]) {
+    const cuota = toFiniteNumber(ob.davidAmount);
+    if (cuota !== undefined && cuota !== ob.totalAmount && ob.totalDebtBalance) ob.totalAmount = cuota;
+  }
+  for (const [key, fields] of Object.entries(RETIRED_FIELDS)) {
+    for (const item of result[key] as Record<string, unknown>[]) {
+      for (const f of fields) delete item[f];
+    }
+  }
 }
 
 /** Interpreta el texto de un archivo de respaldo JSON y lo valida. */

@@ -102,7 +102,7 @@ Gastos del hogar: nombre, valor mensual, moneda y fecha límite de pago.
 - En modo edición: editar, eliminar y reordenar.
 
 ### 3.3 Obligaciones
-Créditos y préstamos: cuota mensual, total de la deuda, moneda y fecha límite.
+Créditos y préstamos: cuota mensual, moneda y día límite de pago. El total de la deuda ya no se pide en la ventana; si una obligación lo tenía, se conserva.
 - El reparto y el botón compartido/individual funcionan igual que en Vivienda.
 - Un abono a una obligación baja su total de deuda (solo en registros antiguos; ver §8).
 
@@ -149,7 +149,7 @@ Carrusel infinito de tres tarjetas, con puntos abajo para saltar entre ellas.
 
 | Cuadro | Qué muestra | Regla |
 |---|---|---|
-| Presupuesto | Anillo con lo gastado en el mes en 3 grupos: Necesidades, Gastos fijos y Gastos variables | **Necesidades:** lo que coincide por nombre o categoría con un gasto de Vivienda.<br>**Gastos fijos:** abonos a deudas y obligaciones.<br>**Variables:** el resto, incluidas las compras con tarjeta por su valor total.<br>No cuentan los pagos a tarjetas ni las transferencias. |
+| Presupuesto | Anillo con lo gastado en el mes en 3 grupos: Necesidades, Gastos fijos y Gastos variables | **Necesidades:** lo que coincide por nombre con un gasto de Vivienda.<br>**Gastos fijos:** abonos a deudas y obligaciones.<br>**Variables:** el resto, incluidas las compras con tarjeta por su valor total.<br>No cuentan los pagos a tarjetas ni las transferencias. |
 | Ritmo | Ingresos y gastos acumulados día a día | Bien hasta 80% del ingreso registrado; atención hasta 100%; alto por encima. En el mes actual muestra la proyección al cierre. |
 | Ahorro | Batería con lo neto que entró al Portafolio | Meta fija: **20%** del ingreso del Principal. |
 | Deudas | Cada deuda por pagar con **Deuda**, **Abono** del mes y **Terminarías** | La proyección es al ritmo del abono del mes. Sin abono se muestra "Sin abono". |
@@ -170,7 +170,7 @@ Torta isométrica con la parte de cada activo en el total, en moneda base.
 | Opción | Detalle |
 |---|---|
 | **Perfil → Ingresos** | Hasta 4 aportantes: Principal y Persona 2 a 4. Un aportante cuenta si tiene ingreso. Con más de uno, la app pasa a modo compartido. |
-| **Perfil → Método de reparto** | **Proporcional (%)** (según ingresos) o **50/50 Equitativo**. Define cuánto le toca al Principal de cada gasto compartido. |
+| **Perfil → Método de reparto** | **Proporcional (%)** (según ingresos) o **Partes iguales**. Define cuánto le toca al Principal de cada gasto compartido. |
 | **Perfil → Método de análisis** | Solo existe **Análisis básico** (siempre seleccionado). Son las reglas fijas de §4. |
 | **Perfil → Recordatorio** | Notificación diaria "Recuerda registrar tus gastos" a la hora elegida (por defecto 21:00). Solo llega si ese día no hubo cambios. Se programan 14 días por adelantado. |
 | **Perfil → Ocultar saldos** | Visible / Oculto. |
@@ -188,7 +188,7 @@ Torta isométrica con la parte de cada activo en el total, en moneda base.
 
 - **Proporción del Principal** en gastos compartidos (`ratioPrincipal`):
   - Proporcional: ingreso del Principal ÷ ingreso total.
-  - 50/50: 1 ÷ número de aportantes.
+  - Partes iguales: 1 ÷ número de aportantes.
   - Un gasto marcado como individual cuenta al 100%.
 - **Presupuesto:**
   - Vivienda: parte del Principal de cada gasto.
@@ -288,30 +288,38 @@ Los registros antiguos sin estos campos se revierten con la lógica heredada.
 - **Verificación:**
   - TypeScript sin errores, también con `noUnusedLocals`/`noUnusedParameters`.
   - ESLint sin avisos.
-  - 76 pruebas pasando (5 nuevas para editar registros).
+  - 76 pruebas pasando (5 nuevas para editar registros). Tras la segunda revisión: 78.
   - Knip sin archivos, dependencias ni exportaciones sin uso.
 
 ---
 
-## 9. Propuestas pendientes de aprobación (no aplicadas)
+## 9. Segunda revisión (propuestas aprobadas)
 
-Ninguna de estas propuestas se aplicó, porque cambian datos guardados o comportamiento visible.
-
-1. **Campos del modelo que la interfaz nunca asigna.** Se podrían retirar (con migración):
-   - `davidAmount` y `danielaAmount` en obligaciones. `davidAmount` todavía se lee en `obligationMonthlyAmount` para datos antiguos.
-   - `minPaymentOverride` en tarjetas.
-   - `billingMonth` en suscripciones (solo lo usa el Excel).
+1. **Campos retirados del modelo** (nunca los llenaba ni los mostraba la interfaz). Al cargar o importar datos se quitan automáticamente:
+   - `davidAmount` y `danielaAmount` en obligaciones. Si una obligación antigua tenía la cuota en `davidAmount`, se pasa a `totalAmount` antes de quitarlo, para que el presupuesto no cambie.
+   - `minPaymentOverride` y `lastCutoffDate` en tarjetas.
+   - `billingMonth` en suscripciones.
    - `referenceCode` en vivienda.
-   - `lastCutoffDate` en tarjetas (se escribe, nunca se lee).
-   - `healthPensionRate` en aportantes (se guarda, nunca se usa en cálculos).
+   - `healthPensionRate` en aportantes.
    - `portfolioExtras` en los datos generales.
-   - `icon` en cuentas, deudas, activos, vivienda, obligaciones y suscripciones (no se muestra ni se asigna).
-2. **Método de reparto `equal_remaining`:** está en los cálculos, pero no se puede elegir en Ajustes. Se puede retirar o agregar como opción.
-3. **Destino `obligation` en movimientos:** la ventana de registro ya no lo ofrece. Solo lo usan registros antiguos.
+   - `icon` en cuentas, deudas, activos, vivienda, obligaciones y suscripciones, y `color` en activos.
+   - Por eso "Necesidades" en el Análisis ahora coincide solo por nombre con Vivienda.
+2. **Método de reparto `equal_remaining` retirado.** Si estaba guardado, pasa a Proporcional.
+3. **Destino `obligation`:** se quitó de la ventana de registro. El servicio lo conserva solo para editar o eliminar registros antiguos con ese destino.
 4. **Excel:**
-   - La hoja Registro marca las transferencias como "Gasto".
-   - La columna Destino puede repetir "Tarjeta Tarjeta …".
-   - Los destinos distintos de tarjeta salen como "Pagos".
-5. **`addSubscription`:** declara `paymentDay`, pero la ventana no lo pide.
-6. **Activar `noUnusedLocals` y `noUnusedParameters`** en `tsconfig.json`, para que el compilador detecte variables sin uso en el futuro. Hoy no hay ninguna.
-7. **Tutorial y ventanas de ayuda:** actualizar el texto y las capturas cuando se indique.
+   - Registro: Tipo distingue Gasto, Ingreso y Transferencia. Las columnas Origen y Destino quedan como en la app (en un ingreso, la cuenta es el destino). La tarjeta aparece una sola vez como "Tarjeta …".
+   - Vivienda, Obligaciones y Tarjetas muestran el día de pago (y el de corte en tarjetas) en lugar de la quincena, que ya no se elige en la app.
+   - Suscripciones ya no tiene la columna Periodo.
+5. **`addSubscription`** ya no declara `paymentDay`.
+6. **`noUnusedLocals` y `noUnusedParameters`** activados en `tsconfig.json`.
+7. **Nombre de tarjeta:** una sola función (`cardLabel`) antepone "Tarjeta" una vez en Registro, en el filtro de categorías y en el Excel.
+8. **Textos ajustados a su función:**
+   - Estados vacíos: "Toca +" en lugar de "Haz clic en +".
+   - Ventana de registro: título "Registrar Movimiento" y pestaña "Transferencia".
+   - Método de reparto: "Partes iguales" en lugar de "50 / 50 Equitativo", porque reparte entre todos los aportantes.
+   - Deudas: el selector Me deben / Debo se llama "Tipo".
+   - Tarjetas: "Día de Corte" y un mensaje de corte que explica qué hace.
+   - Vivienda y Obligaciones: "Día Límite de Pago".
+   - Restablecer: dice qué datos se borran.
+   - Títulos emergentes: "Editar cuenta", "Editar deuda", "Editar tarjeta", "Eliminar Deuda" y "Toca para cambiar la categoría".
+9. **Pendiente:** el tutorial y las ventanas de ayuda (`?`) siguen sin actualizarse hasta que se indique. La ayuda del Análisis aún dice "por nombre o categoría".

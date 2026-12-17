@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency, isWithinMonths, parsePurchaseDate, getPurchaseInstallmentInfo, isInstallmentPurchase } from '../../services/financeCalculations';
+import { formatCurrency, cardLabel, isWithinMonths, parsePurchaseDate, getPurchaseInstallmentInfo, isInstallmentPurchase } from '../../services/financeCalculations';
 import { BilleteraAccountItem, ExpenseMovement, CreditCardItem, CreditCardPurchase } from '../../models/finance';
 import { getIconComponent, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
@@ -267,7 +267,7 @@ export const BilleteraView: React.FC = () => {
     for (const e of timeFilteredMovements) if (e.kind === 'card') counts[e.card.id] = (counts[e.card.id] || 0) + 1;
     return (data.creditCards || [])
       .filter(c => counts[c.id])
-      .map(c => ({ value: CARD_FILTER_PREFIX + c.id, label: `Tarjeta ${c.name} (${counts[c.id]})`, icon: CreditCard }));
+      .map(c => ({ value: CARD_FILTER_PREFIX + c.id, label: `${cardLabel(c.name)} (${counts[c.id]})`, icon: CreditCard }));
   }, [timeFilteredMovements, data.creditCards]);
   const incomeCount = React.useMemo(
     () => timeFilteredMovements.filter(e => e.kind === 'mov' && e.mov.type === 'income').length,
@@ -364,7 +364,7 @@ export const BilleteraView: React.FC = () => {
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {(!data.billeteraItems || data.billeteraItems.length === 0) ? (
                 <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-                  No tienes cuentas en tu billetera. Haz clic en <strong>+</strong> para registrar una.
+                  No tienes cuentas en tu billetera. Toca <strong>+</strong> para registrar una.
                 </div>
               ) : (
                 data.billeteraItems.map((item, idx) => {
@@ -416,7 +416,7 @@ export const BilleteraView: React.FC = () => {
                           <button
                             onClick={() => openEditBilletera(item)}
                             className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                            title="Editar saldo y cuenta"
+                            title="Editar cuenta"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -544,7 +544,7 @@ export const BilleteraView: React.FC = () => {
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {allEntries.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-                  No hay movimientos registrados. Haz clic en <strong>+</strong> para añadir uno.
+                  No hay movimientos registrados. Toca <strong>+</strong> para añadir uno.
                 </div>
               ) : filteredMovements.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
@@ -580,7 +580,7 @@ export const BilleteraView: React.FC = () => {
                               title: 'Cambiar Categoría',
                               type: 'card_purchase_item'
                             })}
-                            title="Click para cambiar categoría"
+                            title="Toca para cambiar la categoría"
                             className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5 border bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/50 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
                           >
                             <PIcon className="w-5 h-5" />
@@ -594,7 +594,7 @@ export const BilleteraView: React.FC = () => {
                                 </span>
                               )}
                               <span className="font-medium text-slate-600 dark:text-slate-300">
-                                De: <strong className="text-violet-600 dark:text-violet-400">Tarjeta {card.name}</strong>
+                                De: <strong className="text-violet-600 dark:text-violet-400">{cardLabel(card.name)}</strong>
                               </span>
                               {info && (
                                 <span className="font-medium text-slate-600 dark:text-slate-300">
@@ -625,7 +625,7 @@ export const BilleteraView: React.FC = () => {
                                 setConfirmConfig({
                                   isOpen: true,
                                   title: 'Eliminar Compra',
-                                  message: `¿Estás seguro de eliminar la compra "${p.concept}" de la tarjeta ${card.name}?`,
+                                  message: `¿Estás seguro de eliminar la compra "${p.concept}" de la ${cardLabel(card.name)}?`,
                                   confirmText: 'Sí, eliminar',
                                   cancelText: 'Cancelar',
                                   variant: 'danger',
@@ -669,7 +669,7 @@ export const BilleteraView: React.FC = () => {
                             title: 'Cambiar Categoría',
                             type: 'movement_item'
                           })}
-                          title="Click para cambiar categoría"
+                          title="Toca para cambiar la categoría"
                           className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5 border bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
                         >
                           <MovementIcon className="w-5 h-5" />
@@ -709,11 +709,7 @@ export const BilleteraView: React.FC = () => {
                                   <span className="font-medium text-slate-600 dark:text-slate-300">
                                     Hacia:{' '}
                                     <strong className="text-slate-800 dark:text-slate-200">
-                                      {isTransfer
-                                        ? mov.destinationName
-                                        : (mov.destinationType === 'card' && !mov.destinationName.startsWith('Tarjeta ')
-                                          ? `Tarjeta ${mov.destinationName}`
-                                          : mov.destinationName)}
+                                      {mov.destinationType === 'card' ? cardLabel(mov.destinationName) : mov.destinationName}
                                     </strong>
                                   </span>
                                 )}

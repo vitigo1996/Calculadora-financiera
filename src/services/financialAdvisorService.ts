@@ -5,8 +5,8 @@
 // Base: el ingreso mensual del aportante principal configurado en Ajustes.
 //
 //  - Presupuesto: los gastos registrados del mes en tres grupos y su parte del
-//    total gastado. Necesidades: lo que coincide por nombre o categoría con un
-//    gasto de Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos
+//    total gastado. Necesidades: lo que coincide por nombre con un gasto de
+//    Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos
 //    variables: el resto (billeteras y compras con tarjeta). No cuentan los
 //    pagos a tarjetas (la compra ya está contada) ni las transferencias.
 //  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base.
@@ -139,12 +139,11 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const dayIdx = (d: Date) => Math.min(dias, Math.max(1, d.getDate())) - 1;
 
   // ---------- Registro del mes ----------
-  // Presupuesto real: vivienda si coincide por nombre o categoría con un gasto de Vivienda,
+  // Presupuesto real: vivienda si coincide por nombre con un gasto de Vivienda,
   // obligaciones si es un pago a deudas/obligaciones y el resto va a gastos variables.
   const norm = (t?: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   const viviendaNombres = new Set((data.housingExpenses || []).map(h => norm(h.name)).filter(Boolean));
-  const viviendaIconos = new Set((data.housingExpenses || []).map(h => h.icon).filter((i): i is string => !!i && i !== 'otros'));
-  const esVivienda = (nombre?: string, icon?: string) => viviendaNombres.has(norm(nombre)) || (!!icon && viviendaIconos.has(icon));
+  const esVivienda = (nombre?: string) => viviendaNombres.has(norm(nombre));
   const montos: Record<Seccion, number> = { vivienda: 0, obligaciones: 0, tarjetas: 0 };
   const ingresosDia = new Array<number>(dias).fill(0);
   const gastosDia = new Array<number>(dias).fill(0);
@@ -173,7 +172,7 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       if (mov.destinationType === 'card') continue; // la compra ya está contada
       gastosDia[dayIdx(d)] += amount;
       if (mov.destinationType === 'deuda') deudasPagadas.add(rawId(mov.destinationId));
-      const seccion: Seccion = esVivienda(mov.name, mov.icon) ? 'vivienda'
+      const seccion: Seccion = esVivienda(mov.name) ? 'vivienda'
         : mov.destinationType === 'deuda' || mov.destinationType === 'obligation' ? 'obligaciones' : 'tarjetas';
       montos[seccion] += amount;
     }
@@ -187,7 +186,7 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       const amount = toBase(p.amount, p.moneda || card.moneda);
       if (!(amount > 0)) continue;
       gastosDia[dayIdx(d)] += amount;
-      montos[esVivienda(p.concept, p.icon) ? 'vivienda' : 'tarjetas'] += amount;
+      montos[esVivienda(p.concept) ? 'vivienda' : 'tarjetas'] += amount;
     }
   }
 

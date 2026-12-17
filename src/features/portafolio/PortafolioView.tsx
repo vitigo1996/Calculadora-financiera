@@ -148,7 +148,7 @@ export const PortafolioView: React.FC = () => {
         <div className="divide-y divide-slate-200 dark:divide-slate-800">
           {(!data.portfolioItems || data.portfolioItems.length === 0) ? (
             <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-              No tienes activos en tu portafolio. Haz clic en <strong>+</strong> para registrar uno.
+              No tienes activos en tu portafolio. Toca <strong>+</strong> para registrar uno.
             </div>
           ) : (
             data.portfolioItems.map((item, idx) => {
