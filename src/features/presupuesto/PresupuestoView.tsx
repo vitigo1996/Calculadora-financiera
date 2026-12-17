@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency as formatCurrencyRaw, calculateCardPaymentDue, toBaseCurrency } from '../../services/financeCalculations';
+import { formatCurrency as formatCurrencyRaw, calculateCardPaymentDue, toBaseCurrency, obligationMonthlyAmount } from '../../services/financeCalculations';
 import { PortafolioView } from '../portafolio/PortafolioView';
 import { GastosFijosView } from '../gastos_fijos/GastosFijosView';
 import { SuscripcionesView } from '../suscripciones/SuscripcionesView';
-import { CreditosSuscripcionesView } from '../creditos_suscripciones/CreditosSuscripcionesView';
+import { TarjetasView } from '../tarjetas/TarjetasView';
 import {
   Receipt,
   Home,
@@ -36,17 +36,15 @@ export const PresupuestoView: React.FC = () => {
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Estados para ítems pagados (resaltado en verde)
-
   // Determinar los ítems a pagar según su fecha límite de pago
   const isShared = summary.ingresos.isShared;
-  const ratioYo = summary.ingresos.ratioYo;
+  const ratioPrincipal = summary.ingresos.ratioPrincipal;
 
   // 1. Vivienda
   const housingItems = (data.housingExpenses || []).map(h => {
     const isItemShared = h.isShared !== false && isShared;
     const base = toBaseCurrency(h.totalAmount || 0, h.moneda, data);
-    const amount = isItemShared ? base * ratioYo : base;
+    const amount = isItemShared ? base * ratioPrincipal : base;
     return {
       id: h.id,
       name: h.name,
@@ -60,12 +58,9 @@ export const PresupuestoView: React.FC = () => {
 
   // 2. Obligaciones
   const obligationItems = (data.obligations || []).map(ob => {
-    const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
-      ? ob.davidAmount
-      : ob.totalAmount;
     const isObShared = ob.isShared !== false && isShared;
-    const base = toBaseCurrency(monthlyVal || 0, ob.moneda, data);
-    const amount = isObShared ? base * ratioYo : base;
+    const base = toBaseCurrency(obligationMonthlyAmount(ob), ob.moneda, data);
+    const amount = isObShared ? base * ratioPrincipal : base;
     return {
       id: ob.id,
       name: ob.name,
@@ -163,10 +158,10 @@ export const PresupuestoView: React.FC = () => {
           >
             <ChevronLeft className="w-4 h-4" /> Presupuesto
           </button>
-          {detail === 'vivienda' && <GastosFijosView hideHeader={true} only="vivienda" />}
-          {detail === 'obligaciones' && <GastosFijosView hideHeader={true} only="obligaciones" />}
+          {detail === 'vivienda' && <GastosFijosView only="vivienda" />}
+          {detail === 'obligaciones' && <GastosFijosView only="obligaciones" />}
           {detail === 'suscripciones' && <SuscripcionesView />}
-          {detail === 'tarjetas' && <CreditosSuscripcionesView />}
+          {detail === 'tarjetas' && <TarjetasView />}
         </div>
       ) : (
         <div className="space-y-6 pb-14">{/* espacio para el botón flotante de suscripciones */}
@@ -261,18 +256,21 @@ export const PresupuestoView: React.FC = () => {
           </div>
 
 
-          {/* Suscripciones: botón ovalado flotante abajo a la derecha (no suma al presupuesto) */}
-          <div className="fixed inset-x-0 z-30 pointer-events-none" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 78px)' }}>
-            <div className="max-w-md mx-auto px-3 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setDetail('suscripciones')}
-                className="pointer-events-auto flex items-center gap-2 pl-3.5 pr-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-bold shadow-lg shadow-blue-600/30 transition-colors"
-              >
-                <Tv className="w-4 h-4" /> Suscripciones
-              </button>
+          {/* Suscripciones: botón ovalado flotante abajo a la derecha (no suma al presupuesto).
+              Va en <body> para que la animación al cambiar de pestaña no lo mueva. */}
+          <ModalPortal>
+            <div className="fixed inset-x-0 z-30 pointer-events-none" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 78px)' }}>
+              <div className="max-w-md mx-auto px-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setDetail('suscripciones')}
+                  className="pointer-events-auto flex items-center gap-2 pl-3.5 pr-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-bold shadow-lg shadow-blue-600/30 transition-colors"
+                >
+                  <Tv className="w-4 h-4" /> Suscripciones
+                </button>
+              </div>
             </div>
-          </div>
+          </ModalPortal>
         </div>
       )}
 

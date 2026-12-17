@@ -4,8 +4,8 @@
 //     deudas y suscripciones) con lo registrado; al tocar uno se abre
 //     su análisis
 //  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
-// Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 //  3. Proporción del portafolio (torta isométrica)
+// Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -344,7 +344,6 @@ export const AnalysisCarousel: React.FC = () => {
     },
     deudas: {
       title: 'Deudas',
-      valor: <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{d.pagadas} de {d.total} {d.total === 1 ? 'pagada' : 'pagadas'}</span>,
       body: () => (
         <div className="space-y-3">
           {d.items.length === 0 ? <p className="text-xs text-slate-500 dark:text-slate-400">No hay deudas por pagar en la sección Deudas.</p> : d.items.map((it, i) => (
@@ -418,7 +417,7 @@ export const AnalysisCarousel: React.FC = () => {
       {monthSwitch}
 
       {/* Fila deslizable de gráficos; el tocado muestra su análisis (siempre hay uno activo) */}
-      <div className="-mx-4 px-4 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="relative -mx-4 px-4 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tiles.map(t => (
           <button
             key={t.k}
@@ -434,6 +433,25 @@ export const AnalysisCarousel: React.FC = () => {
             <div className="h-12 flex items-center justify-center">{t.visual}</div>
             <p className="mt-1 text-[10px] font-bold text-slate-800 dark:text-white truncate max-w-full">{t.title}</p>
           </button>
+        ))}
+      </div>
+
+      {/* Indicador de los gráficos: un punto por cuadro, el alargado es el seleccionado */}
+      <div className="flex justify-center gap-2">
+        {tiles.map((t, i) => (
+          <button
+            key={t.k}
+            type="button"
+            aria-label={t.title}
+            onClick={e => {
+              setOpen(t.k);
+              // Lleva el cuadro a la vista dentro de su fila
+              const fila = e.currentTarget.parentElement?.previousElementSibling as HTMLElement | null;
+              const cuadro = fila?.children[i] as HTMLElement | undefined;
+              if (fila && cuadro) fila.scrollTo({ left: cuadro.offsetLeft - (fila.clientWidth - cuadro.offsetWidth) / 2, behavior: 'smooth' });
+            }}
+            className={`h-2 rounded-full transition-all ${open === t.k ? 'w-6 bg-blue-600' : 'w-2 bg-slate-300 dark:bg-slate-700'}`}
+          />
         ))}
       </div>
 

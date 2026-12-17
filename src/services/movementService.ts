@@ -397,3 +397,41 @@ export function revertMovement(prev: AppFinanceData, id: string): AppFinanceData
 
   return next;
 }
+
+/** Campos de un registro que se pueden editar. */
+export interface MovementEdit {
+  name: string;
+  icon?: string;
+  amount: number;
+}
+
+/**
+ * Edita el concepto, la categoría y el monto de un registro (función pura).
+ * Revierte el registro original y lo vuelve a aplicar con el monto nuevo, así la diferencia
+ * se devuelve al origen (si baja) o se toma de él (si sube), y el destino se ajusta igual.
+ * Conserva el id, la fecha y la posición del registro.
+ */
+export function editMovement(prev: AppFinanceData, id: string, changes: MovementEdit): AppFinanceData {
+  const list = prev.expenseMovements || [];
+  const index = list.findIndex(m => m.id === id);
+  if (index < 0) return prev;
+  const original = list[index];
+
+  const reverted = revertMovement(prev, id);
+  const reapplied = applyNewMovement(reverted, {
+    type: original.type,
+    name: changes.name,
+    amount: changes.amount,
+    icon: changes.icon,
+    sourceAccountId: original.sourceAccountId,
+    destinationType: original.destinationType,
+    destinationId: original.destinationId,
+    destinationName: original.destinationName
+  }, new Date(original.date));
+
+  // El registro nuevo queda primero: se le devuelve su id y su lugar en la lista
+  const [edited, ...rest] = reapplied.expenseMovements || [];
+  const movements = [...rest];
+  movements.splice(index, 0, { ...edited, id: original.id });
+  return { ...reapplied, expenseMovements: movements };
+}

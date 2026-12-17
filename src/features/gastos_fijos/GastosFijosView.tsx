@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency } from '../../services/financeCalculations';
+import { formatCurrency, obligationMonthlyAmount } from '../../services/financeCalculations';
 import { HousingExpense, ObligationItem } from '../../models/finance';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { CustomSelect } from '../../components/ui/CustomSelect';
-import { SuscripcionesView } from '../suscripciones/SuscripcionesView';
 
 const DAY_OPTIONS = [
   { value: '', label: 'Seleccionar día' },
@@ -30,12 +29,12 @@ import {
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
 /**
- * Gastos fijos. `only` permite mostrar una sola sección
- * (se usa al entrar desde una fila de Presupuesto).
+ * Gastos fijos: muestra la sección elegida desde una fila de Presupuesto
+ * (Vivienda u Obligaciones).
  */
-export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda' | 'obligaciones' }> = ({ hideHeader = false, only }) => {
+export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = ({ only }) => {
   // Indica si una sección debe mostrarse
-  const show = (section: 'vivienda' | 'obligaciones' | 'suscripciones') => !only || only === section;
+  const show = (section: 'vivienda' | 'obligaciones') => only === section;
   const {
     data,
     addHousingExpense,
@@ -52,7 +51,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
 
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Confirmation modal state
+  // Ventana de confirmación
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title?: string;
@@ -63,24 +62,24 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     onConfirm: () => void;
   } | null>(null);
 
-  // Active people for dynamic proportional splits
+  // Personas activas para el reparto proporcional
   const activePeople = (data.people || []).filter((p, idx) => idx === 0 ? true : (p.enabled && (p.monthlyIncome || 0) > 0));
   const totalCombinedIncome = activePeople.reduce((sum, p) => sum + (p.monthlyIncome || 0), 0);
 
-  // Edit states
+  // Modo edición
   const [isEditingHousing, setIsEditingHousing] = useState(false);
   const [isEditingObligations, setIsEditingObligations] = useState(false);
   const [draggedHousingIdx, setDraggedHousingIdx] = useState<number | null>(null);
   const [draggedObligationIdx, setDraggedObligationIdx] = useState<number | null>(null);
 
-  // Modal: Housing
+  // Ventana: vivienda
   const [showHousingModal, setShowHousingModal] = useState(false);
   const [editingHousingObj, setEditingHousingObj] = useState<HousingExpense | null>(null);
   const [housingName, setHousingName] = useState('');
   const [housingTotal, setHousingTotal] = useState('');
   const [housingPaymentDay, setHousingPaymentDay] = useState('');
 
-  // Modal: Obligation (Cuota Mensual + Total Deuda)
+  // Ventana: obligación (cuota mensual + total de la deuda)
   const [showObligationModal, setShowObligationModal] = useState(false);
   const [editingObligationObj, setEditingObligationObj] = useState<ObligationItem | null>(null);
   const [obligationName, setObligationName] = useState('');
@@ -88,7 +87,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
   const [obligationTotalDebt, setObligationTotalDebt] = useState('');
   const [obligationPaymentDay, setObligationPaymentDay] = useState('');
 
-  // Calculate ratio for a person
+  // Proporción que aporta una persona
   const getPersonRatio = (personMonthlyIncome: number) => {
     if (activePeople.length <= 1) return 1.0;
     if (data.expenseSplitMethod === 'equal') {
@@ -103,7 +102,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     return totalCombinedIncome > 0 ? personMonthlyIncome / totalCombinedIncome : 1.0;
   };
 
-  // Open Create Housing
+  // Abrir ventana para crear gasto de vivienda
   const openCreateHousing = () => {
     setEditingHousingObj(null);
     setHousingName('');
@@ -112,7 +111,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     setShowHousingModal(true);
   };
 
-  // Open Edit Housing
+  // Abrir ventana para editar gasto de vivienda
   const openEditHousing = (h: HousingExpense) => {
     setEditingHousingObj(h);
     setHousingName(h.name);
@@ -121,7 +120,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     setShowHousingModal(true);
   };
 
-  // Save Housing
+  // Guardar gasto de vivienda
   const handleSaveHousing = (e: React.FormEvent) => {
     e.preventDefault();
     if (!housingName.trim()) return;
@@ -147,7 +146,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     setEditingHousingObj(null);
   };
 
-  // Open Create Obligation
+  // Abrir ventana para crear obligación
   const openCreateObligation = () => {
     setEditingObligationObj(null);
     setObligationName('');
@@ -157,7 +156,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     setShowObligationModal(true);
   };
 
-  // Open Edit Obligation
+  // Abrir ventana para editar obligación
   const openEditObligation = (ob: ObligationItem) => {
     setEditingObligationObj(ob);
     setObligationName(ob.name);
@@ -167,7 +166,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
     setShowObligationModal(true);
   };
 
-  // Save Obligation
+  // Guardar obligación
   const handleSaveObligation = (e: React.FormEvent) => {
     e.preventDefault();
     if (!obligationName.trim()) return;
@@ -198,14 +197,6 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {!hideHeader && (
-        <div>
-          <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            <Home className="w-5 h-5 text-blue-600 dark:text-blue-400" /> Gastos Fijos
-          </h2>
-        </div>
-      )}
-
       {/* SECCIÓN 1: VIVIENDA */}
       {show('vivienda') && (
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
@@ -296,7 +287,30 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                         {formatCurrency(item.totalAmount)}
                       </span>
 
-                      {isEditingHousing ? (
+                      <div className="flex items-center gap-1.5">
+                          {!isEditingHousing && activePeople.length > 1 && (
+                            <button
+                              onClick={() => toggleHousingShared(item.id)}
+                              className={`p-1.5 rounded-xl transition-all border ${
+                                isSharedItem
+                                  ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 shadow-sm'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300/80 dark:border-transparent'
+                              }`}
+                              title={isSharedItem ? 'Gasto compartido entre personas' : 'Gasto individual (100% Principal)'}
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        {/* Editar y eliminar: solo con el modo edición activo */}
+                        {isEditingHousing && (
+                          <>
+                          <button
+                            onClick={() => openEditHousing(item)}
+                            className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                            title="Editar gasto"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
                         <button
                           onClick={() => {
                             setConfirmConfig({
@@ -314,31 +328,9 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <div className="flex items-center gap-1.5">
-                          {activePeople.length > 1 && (
-                            <button
-                              onClick={() => toggleHousingShared(item.id)}
-                              className={`p-1.5 rounded-xl transition-all border ${
-                                isSharedItem
-                                  ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 shadow-sm'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300/80 dark:border-transparent'
-                              }`}
-                              title={isSharedItem ? 'Gasto compartido entre personas' : 'Gasto individual (100% Principal)'}
-                            >
-                              <Users className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          <button
-                            onClick={() => openEditHousing(item)}
-                            className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                            title="Editar gasto"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -426,9 +418,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
             </div>
           ) : (
             data.obligations.map((ob, idx) => {
-              const monthlyPayment = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
-                ? ob.davidAmount
-                : ob.totalAmount;
+              const monthlyPayment = obligationMonthlyAmount(ob);
               const isSharedOb = ob.isShared !== false;
 
               return (
@@ -470,7 +460,30 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                         {formatCurrency(monthlyPayment)}
                       </span>
 
-                      {isEditingObligations ? (
+                      <div className="flex items-center gap-1.5">
+                          {!isEditingObligations && activePeople.length > 1 && (
+                            <button
+                              onClick={() => toggleObligationShared(ob.id)}
+                              className={`p-1.5 rounded-xl transition-all border ${
+                                isSharedOb
+                                  ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 shadow-sm'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300/80 dark:border-transparent'
+                              }`}
+                              title={isSharedOb ? 'Obligación compartida entre personas' : 'Obligación individual (100% Principal)'}
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        {/* Editar y eliminar: solo con el modo edición activo */}
+                        {isEditingObligations && (
+                          <>
+                          <button
+                            onClick={() => openEditObligation(ob)}
+                            className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                            title="Editar obligación"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
                         <button
                           onClick={() => {
                             setConfirmConfig({
@@ -488,31 +501,9 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <div className="flex items-center gap-1.5">
-                          {activePeople.length > 1 && (
-                            <button
-                              onClick={() => toggleObligationShared(ob.id)}
-                              className={`p-1.5 rounded-xl transition-all border ${
-                                isSharedOb
-                                  ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 shadow-sm'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300/80 dark:border-transparent'
-                              }`}
-                              title={isSharedOb ? 'Obligación compartida entre personas' : 'Obligación individual (100% Principal)'}
-                            >
-                              <Users className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          <button
-                            onClick={() => openEditObligation(ob)}
-                            className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                            title="Editar obligación"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -550,9 +541,6 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
         </div>
       </div>
       )}
-
-      {/* SECCIÓN 3: SUSCRIPCIONES (Al final de Gastos) */}
-      {show('suscripciones') && <SuscripcionesView />}
 
       {/* Modal: Crear / Editar Vivienda */}
       {showHousingModal && (
@@ -702,7 +690,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
         </ModalPortal>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Ventana de confirmación */}
       {confirmConfig && (
         <ConfirmModal
           isOpen={confirmConfig.isOpen}
@@ -719,7 +707,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
         />
       )}
 
-      {/* Modal Informativo ! */}
+      {/* Ventana de ayuda */}
       <InfoModal
         isOpen={!!infoModalTitle}
         title={infoModalTitle}

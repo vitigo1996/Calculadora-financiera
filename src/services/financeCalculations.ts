@@ -18,7 +18,7 @@ interface PortfolioSlice {
 export interface CalculatedSummary {
   ingresos: {
     principal: number;   // Ingreso mensual del aportante principal en moneda base
-    ratioYo: number;     // Proporción que aporta el principal a los gastos compartidos
+    ratioPrincipal: number;     // Proporción que aporta el principal a los gastos compartidos
     isShared: boolean;
   };
   suscripciones: {
@@ -162,7 +162,7 @@ export function toBaseCurrency(amount: number, moneda: 'COP' | 'USD' | undefined
 }
 
 /** Cuota mensual configurada de una obligación (en su moneda). */
-function obligationMonthlyAmount(ob: ObligationItem): number {
+export function obligationMonthlyAmount(ob: ObligationItem): number {
   const monthlyVal = ob.davidAmount !== undefined && ob.davidAmount !== ob.totalAmount && ob.totalDebtBalance
     ? ob.davidAmount
     : ob.totalAmount;
@@ -225,7 +225,7 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   const totalPortafolio = portItems.reduce((sum, item) => sum + item.valorCOP, 0);
 
   return {
-    ingresos: { principal: p1Income, ratioYo: h4, isShared },
+    ingresos: { principal: p1Income, ratioPrincipal: h4, isShared },
     suscripciones: { totalMonthly: totalMonthlySubs },
     presupuesto: {
       m4_vivienda,

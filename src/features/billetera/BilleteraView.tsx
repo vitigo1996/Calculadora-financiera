@@ -2,26 +2,6 @@ import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, isWithinMonths, parsePurchaseDate, getPurchaseInstallmentInfo, isInstallmentPurchase } from '../../services/financeCalculations';
 import { BilleteraAccountItem, ExpenseMovement, CreditCardItem, CreditCardPurchase } from '../../models/finance';
-
-// Entrada de la lista de Registro: movimiento de billetera o compra con tarjeta
-type RegistroEntry =
-  | { kind: 'mov'; mov: ExpenseMovement }
-  | { kind: 'card'; card: CreditCardItem; purchase: CreditCardPurchase };
-
-/** Categoría (ícono normalizado) de una entrada del Registro. */
-function entryCategory(e: RegistroEntry): string {
-  if (e.kind === 'card') return normalizeIconId(e.purchase.icon || 'compras');
-  const isInc = e.mov.type === 'income';
-  const isTrans = e.mov.type === 'transfer';
-  return normalizeIconId(e.mov.icon || (isInc ? 'pago' : isTrans ? 'transferencia' : 'compras'));
-}
-
-/** Fecha (texto) de una entrada del Registro. */
-/** Filtros especiales: registros hechos con una tarjeta (prefijo + id de la tarjeta) e ingresos. */
-const CARD_FILTER_PREFIX = '__tarjeta:';
-const INCOME_FILTER = '__ingresos';
-
-const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 import { getIconComponent, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
@@ -46,6 +26,25 @@ import {
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
+// Entrada de la lista de Registro: movimiento de billetera o compra con tarjeta
+type RegistroEntry =
+  | { kind: 'mov'; mov: ExpenseMovement }
+  | { kind: 'card'; card: CreditCardItem; purchase: CreditCardPurchase };
+
+/** Categoría (ícono normalizado) de una entrada del Registro. */
+function entryCategory(e: RegistroEntry): string {
+  if (e.kind === 'card') return normalizeIconId(e.purchase.icon || 'compras');
+  const isInc = e.mov.type === 'income';
+  const isTrans = e.mov.type === 'transfer';
+  return normalizeIconId(e.mov.icon || (isInc ? 'pago' : isTrans ? 'transferencia' : 'compras'));
+}
+
+/** Filtros especiales: registros hechos con una tarjeta (prefijo + id de la tarjeta) e ingresos. */
+const CARD_FILTER_PREFIX = '__tarjeta:';
+const INCOME_FILTER = '__ingresos';
+
+/** Fecha (texto) de una entrada del Registro. */
+const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 export const BilleteraView: React.FC = () => {
   const {
     data,
@@ -57,6 +56,7 @@ export const BilleteraView: React.FC = () => {
     addExpenseMovement,
     updateExpenseMovement,
     deleteExpenseMovement,
+    editExpenseMovement,
     addCardPurchase,
     updateCardPurchase,
     deleteCardPurchaseRecord
@@ -64,7 +64,7 @@ export const BilleteraView: React.FC = () => {
 
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Confirmation modal state
+  // Ventana de confirmación
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title?: string;
@@ -75,64 +75,91 @@ export const BilleteraView: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
 
-  // Icon Picker Modal State
+  // Selector de categoría (ícono)
   const [iconPickerTarget, setIconPickerTarget] = useState<{
     targetId?: string;
     currentIcon: string;
     title: string;
-    type?: 'billetera_item' | 'billetera_form' | 'movement_item' | 'movement_form' | 'card_purchase_item';
+    type: 'movement_item' | 'card_purchase_item' | 'registro_form';
     cardId?: string;
   } | null>(null);
 
-  // Submenu: Billetera | Deudas | Tarjetas
+  // Submenú: Billetera | Deudas
   const [subView, setSubView] = useState<'billetera' | 'deudas'>('billetera');
 
-  // Edit states for Billetera and Registro
+  // Modo edición de Billetera y Registro
   const [isEditingBilletera, setIsEditingBilletera] = useState(false);
   const [isEditingMovements, setIsEditingMovements] = useState(false);
   const [draggedBilleteraIdx, setDraggedBilleteraIdx] = useState<number | null>(null);
 
-  // Pagination for movements (10 records at a time)
+  // Paginación del registro (10 a la vez)
   const [visibleMovementsCount, setVisibleMovementsCount] = useState(10);
 
   // Filtros en lista de movimientos: categoría y tiempo (1 mes, 2 meses, 3 meses)
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [timeFilter, setTimeFilter] = useState<string>('all');
 
-  // Billetera State & Modals
+  // Ventana de cuenta de Billetera
   const [showAddBilleteraModal, setShowAddBilleteraModal] = useState(false);
   const [editingBilleteraObj, setEditingBilleteraObj] = useState<BilleteraAccountItem | null>(null);
 
-  // Form fields for Billetera (Create / Edit)
+  // Campos del formulario de cuenta (crear / editar)
   const [billeteraName, setBilleteraName] = useState('');
   const [billeteraBalance, setBilleteraBalance] = useState('');
-  const [billeteraIcon, setBilleteraIcon] = useState('pago');
 
-  // Movimientos / Registro State & Modal
+  // Ventana para registrar movimientos
   const [showAddMovementModal, setShowAddMovementModal] = useState(false);
+
+  // Editar un registro: solo concepto, categoría y monto
+  const [editEntry, setEditEntry] = useState<RegistroEntry | null>(null);
+  const [editForm, setEditForm] = useState({ name: '', icon: '', amount: '' });
+  const openEditEntry = (entry: RegistroEntry) => {
+    setEditEntry(entry);
+    setEditForm(entry.kind === 'card'
+      ? { name: entry.purchase.concept, icon: entry.purchase.icon || 'compras', amount: String(entry.purchase.amount) }
+      : { name: entry.mov.name, icon: entry.mov.icon || entryCategory(entry), amount: String(entry.mov.amount) });
+  };
+  const saveEditEntry = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = parseFloat(editForm.amount);
+    if (!editEntry || !editForm.name.trim() || !(amount > 0)) return;
+    if (editEntry.kind === 'card') {
+      const { card, purchase } = editEntry;
+      updateCardPurchase(card.id, purchase.id, { concept: editForm.name.trim(), amount, moneda: purchase.moneda, icon: editForm.icon });
+    } else {
+      const { mov } = editEntry;
+      // Gasto o transferencia: el origen recupera el monto anterior y paga el nuevo
+      if (mov.type !== 'income') {
+        const account = findSourceAccount(mov.sourceAccountId, mov.sourceKind);
+        if (account && !checkSourceBalance(account, amount, account.saldo + (mov.sourceApplied ?? mov.amount), 'saldo disponible')) return;
+      }
+      editExpenseMovement(mov.id, { name: editForm.name.trim(), icon: editForm.icon, amount });
+    }
+    setEditEntry(null);
+  };
+  const editIconItem = ALL_ICON_ITEMS.find(i => i.id === normalizeIconId(editForm.icon));
+  const EditIcon = getIconComponent(editForm.icon || 'compras');
 
   const deudasPorPagar = (data.deudaItems || []).filter(d => d.tipo === 'por_pagar');
   const deudasPorCobrar = (data.deudaItems || []).filter(d => d.tipo === 'por_cobrar');
 
-  // Open Create Billetera Modal
+  // Abrir ventana para crear cuenta
   const openCreateBilletera = () => {
     setBilleteraName('');
     setBilleteraBalance('');
-    setBilleteraIcon('wallet');
     setEditingBilleteraObj(null);
     setShowAddBilleteraModal(true);
   };
 
-  // Open Edit Billetera Modal
+  // Abrir ventana para editar cuenta
   const openEditBilletera = (b: BilleteraAccountItem) => {
     setEditingBilleteraObj(b);
     setBilleteraName(b.nombre);
     setBilleteraBalance(b.saldo.toString());
-    setBilleteraIcon(b.icon || 'wallet');
     setShowAddBilleteraModal(true);
   };
 
-  // Save Billetera
+  // Guardar cuenta
   const handleSaveBilletera = (e: React.FormEvent) => {
     e.preventDefault();
     if (!billeteraName.trim()) return;
@@ -141,15 +168,13 @@ export const BilleteraView: React.FC = () => {
     if (editingBilleteraObj) {
       updateBilleteraItem(editingBilleteraObj.id, {
         nombre: billeteraName.trim(),
-        saldo: balance,
-        icon: billeteraIcon
+        saldo: balance
       });
     } else {
       addBilleteraItem({
         nombre: billeteraName.trim(),
         saldo: balance,
-        moneda: 'COP',
-        icon: billeteraIcon
+        moneda: 'COP'
       });
     }
 
@@ -157,34 +182,44 @@ export const BilleteraView: React.FC = () => {
     setEditingBilleteraObj(null);
   };
 
-  // Open Create Movement Modal
+  // Abrir ventana para registrar movimiento
   const openCreateMovement = () => {
     setShowAddMovementModal(true);
   };
 
-  // Save Movement from MovementModal
+  // Guardar el movimiento de la ventana de registro
+  // Cuenta de origen de un registro (Billetera o Portafolio)
+  const findSourceAccount = (sourceId: string, kind?: 'billetera' | 'portfolio') => {
+    const isPortfolio = kind ? kind === 'portfolio' : sourceId.startsWith('portfolio:');
+    const rawId = sourceId.replace('portfolio:', '').replace('billetera:', '');
+    return isPortfolio
+      ? (data.portfolioItems || []).find(p => p.id === rawId)
+      : (data.billeteraItems || []).find(b => b.id === rawId);
+  };
+
+  // Si el saldo de origen no alcanza, no se registra y se muestra un aviso. Devuelve true si alcanza.
+  const checkSourceBalance = (
+    account: { nombre: string; saldo: number; moneda: 'COP' | 'USD' } | undefined,
+    amount: number,
+    available: number,
+    availableLabel = 'saldo actual'
+  ): boolean => {
+    if (!account || available - amount >= 0) return true;
+    setConfirmConfig({
+      isOpen: true,
+      title: 'Saldo Insuficiente en Origen',
+      message: `El movimiento de ${formatCurrency(amount, account.moneda)} supera el ${availableLabel} de "${account.nombre}" (${formatCurrency(available, account.moneda)}). El saldo resultante sería negativo (${formatCurrency(available - amount, account.moneda)}).\n\nPor favor corrige el valor o revisa los saldos antes de continuar.`,
+      confirmText: 'Entendido',
+      cancelText: null,
+      variant: 'danger',
+      onConfirm: () => {}
+    });
+    return false;
+  };
+
   const handleSaveMovementFromModal = (movement: Parameters<typeof addExpenseMovement>[0]) => {
-    // Negative balance warning
-    const sourceId = movement.sourceAccountId;
-    const isSourcePortfolio = sourceId.startsWith('portfolio:');
-    const rawSourceId = sourceId.replace('portfolio:', '').replace('billetera:', '');
-    const sourceAccount = isSourcePortfolio
-      ? (data.portfolioItems || []).find(p => p.id === rawSourceId)
-      : (data.billeteraItems || []).find(b => b.id === rawSourceId);
-
-    if (movement.type !== 'income' && sourceAccount && (sourceAccount.saldo - movement.amount < 0)) {
-      setConfirmConfig({
-        isOpen: true,
-        title: 'Saldo Insuficiente en Origen',
-        message: `El movimiento de ${formatCurrency(movement.amount, sourceAccount.moneda)} supera el saldo actual de "${sourceAccount.nombre}" (${formatCurrency(sourceAccount.saldo, sourceAccount.moneda)}). El saldo resultante sería negativo (${formatCurrency(sourceAccount.saldo - movement.amount, sourceAccount.moneda)}).\n\nPor favor corrige el valor o revisa los saldos antes de continuar.`,
-        confirmText: 'Entendido',
-        cancelText: null,
-        variant: 'danger',
-        onConfirm: () => {}
-      });
-      return;
-    }
-
+    const sourceAccount = findSourceAccount(movement.sourceAccountId);
+    if (movement.type !== 'income' && sourceAccount && !checkSourceBalance(sourceAccount, movement.amount, sourceAccount.saldo)) return;
     addExpenseMovement(movement);
   };
 
@@ -577,6 +612,15 @@ export const BilleteraView: React.FC = () => {
                           </span>
                           {isEditingMovements && (
                             <button
+                              onClick={() => openEditEntry(entry)}
+                              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                              title="Editar esta compra"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {isEditingMovements && (
+                            <button
                               onClick={() => {
                                 setConfirmConfig({
                                   isOpen: true,
@@ -667,7 +711,9 @@ export const BilleteraView: React.FC = () => {
                                     <strong className="text-slate-800 dark:text-slate-200">
                                       {isTransfer
                                         ? mov.destinationName
-                                        : (mov.destinationType === 'card' ? `Tarjeta ${mov.destinationName}` : mov.destinationName)}
+                                        : (mov.destinationType === 'card' && !mov.destinationName.startsWith('Tarjeta ')
+                                          ? `Tarjeta ${mov.destinationName}`
+                                          : mov.destinationName)}
                                     </strong>
                                   </span>
                                 )}
@@ -694,6 +740,15 @@ export const BilleteraView: React.FC = () => {
                           </span>
                         </div>
 
+                        {isEditingMovements && (
+                          <button
+                            onClick={() => openEditEntry(entry)}
+                            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                            title="Editar este registro"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         {isEditingMovements && (
                           <button
                             onClick={() => {
@@ -812,6 +867,75 @@ export const BilleteraView: React.FC = () => {
         />
       )}
 
+      {/* Modal: Editar registro (concepto, categoría y monto) */}
+      {editEntry && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">Editar registro</h3>
+                <button
+                  onClick={() => setEditEntry(null)}
+                  className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={saveEditEntry} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Concepto</label>
+                  <input
+                    type="text"
+                    value={editForm.name}
+                    onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Categoría</label>
+                  <button
+                    type="button"
+                    onClick={() => setIconPickerTarget({ currentIcon: editForm.icon, title: 'Cambiar Categoría', type: 'registro_form' })}
+                    className="w-full flex items-center gap-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white text-left hover:border-blue-500 transition-colors"
+                  >
+                    <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex-shrink-0">
+                      <EditIcon className="w-4 h-4" />
+                    </span>
+                    <span className="font-semibold">{editIconItem?.label || 'Sin categoría'}</span>
+                  </button>
+                </div>
+
+                <AmountCalculatorInput
+                  label="Monto"
+                  value={editForm.amount}
+                  onChange={v => setEditForm(f => ({ ...f, amount: v }))}
+                  placeholder="0"
+                />
+
+                <div className="flex items-center gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setEditEntry(null)}
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+                  >
+                    Actualizar
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+
       {/* Pop-up Modal de Selección de Ícono */}
       {iconPickerTarget && (
         <IconPickerModal
@@ -830,17 +954,15 @@ export const BilleteraView: React.FC = () => {
               }
             } else if (iconPickerTarget.type === 'movement_item' && iconPickerTarget.targetId) {
               updateExpenseMovement(iconPickerTarget.targetId, { icon: newIcon });
-            } else if (iconPickerTarget.type === 'billetera_form') {
-              setBilleteraIcon(newIcon);
-            } else if (iconPickerTarget.targetId) {
-              updateBilleteraItem(iconPickerTarget.targetId, { icon: newIcon });
+            } else if (iconPickerTarget.type === 'registro_form') {
+              setEditForm(f => ({ ...f, icon: newIcon }));
             }
             setIconPickerTarget(null);
           }}
         />
       )}
 
-      {/* Confirmation Modal */}
+      {/* Ventana de confirmación */}
       {confirmConfig && (
         <ConfirmModal
           isOpen={confirmConfig.isOpen}
@@ -857,7 +979,7 @@ export const BilleteraView: React.FC = () => {
         />
       )}
 
-      {/* Modal Informativo ! */}
+      {/* Ventana de ayuda */}
       <InfoModal
         isOpen={!!infoModalTitle}
         title={infoModalTitle}

@@ -27,7 +27,8 @@ import {
   Bell,
   BellOff,
   Database,
-  Palette
+  Palette,
+  PieChart
 } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { StorageService } from '../../services/storageService';
@@ -35,7 +36,7 @@ import { parseBackupText } from '../../services/dataValidation';
 import { AppFinanceData } from '../../models/finance';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { TutorialModal } from './TutorialModal';
-import { AcercaDeModal } from './AcercaDeModal';
+import { AcercaDe } from './AcercaDe';
 import { getReminderConfig, saveReminderConfig, ReminderConfig } from '../../services/reminderService';
 
 export const AjustesView: React.FC = () => {
@@ -54,9 +55,8 @@ export const AjustesView: React.FC = () => {
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
-  const [showAcercaDe, setShowAcercaDe] = useState(false);
   // Menú abierto dentro de Ajustes (se vuelve con el botón de regreso)
-  type Menu = 'perfil' | 'ingresos' | 'reparto' | 'recordatorio' | 'respaldo' | 'tema';
+  type Menu = 'perfil' | 'ingresos' | 'reparto' | 'analisis' | 'recordatorio' | 'respaldo' | 'tema' | 'acerca';
   const [menu, setMenu] = useState<Menu | null>(null);
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
@@ -194,6 +194,9 @@ export const AjustesView: React.FC = () => {
         {filaMenu(<Sliders className="w-4 h-4" />, 'Método de reparto', () => setMenu('reparto'), (
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{SPLIT_OPTIONS.find(o => o.value === splitMethod)?.label}</span>
         ))}
+        {filaMenu(<PieChart className="w-4 h-4" />, 'Método de análisis', () => setMenu('analisis'), (
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Análisis básico</span>
+        ))}
         {filaMenu(<Bell className="w-4 h-4" />, 'Recordatorio', () => setMenu('recordatorio'))}
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -285,6 +288,14 @@ export const AjustesView: React.FC = () => {
         ))}
       </>
     )),
+    // Método de análisis: por ahora solo existe el básico, siempre seleccionado
+    analisis: () => subMenu('perfil', 'Método de análisis', <PieChart className="w-4 h-4" />, (
+      <div className="w-full p-4 flex items-center justify-between gap-3">
+        <span className="text-sm font-bold text-blue-600 dark:text-blue-400">Análisis básico</span>
+        <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+      </div>
+    )),
+    acerca: () => subMenu(null, 'Acerca de', <Info className="w-4 h-4" />, <AcercaDe />),
     recordatorio: () => subMenu('perfil', 'Recordatorio', <Bell className="w-4 h-4" />, (
       <>
         <div className="px-4 py-3 flex items-center justify-between gap-3">
@@ -473,7 +484,7 @@ export const AjustesView: React.FC = () => {
         {/* 7. ACERCA DE (al final) */}
         <button
           type="button"
-          onClick={() => setShowAcercaDe(true)}
+          onClick={() => setMenu('acerca')}
           className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group rounded-b-3xl"
         >
           <div className="flex items-center gap-3">
@@ -498,7 +509,6 @@ export const AjustesView: React.FC = () => {
       />
 
       <TutorialModal isOpen={showTutorial} onClose={() => setShowTutorial(false)} />
-      <AcercaDeModal isOpen={showAcercaDe} onClose={() => setShowAcercaDe(false)} />
 
       {/* Modal de confirmación para restablecer datos */}
       <ConfirmModal

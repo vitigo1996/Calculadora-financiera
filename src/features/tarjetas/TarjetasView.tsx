@@ -47,7 +47,7 @@ function nextDayLabel(day?: number): string {
   return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
 }
 
-export const CreditosSuscripcionesView: React.FC = () => {
+export const TarjetasView: React.FC = () => {
   const {
     data,
     addCreditCard,
@@ -63,7 +63,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
   const [isEditingCards, setIsEditingCards] = useState(false);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Confirmation modal state
+  // Ventana de confirmación
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title?: string;
@@ -74,7 +74,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
 
-  // Modal: Add / Edit Credit Card
+  // Ventana: crear / editar tarjeta
   const [showCardModal, setShowCardModal] = useState(false);
   const [editingCardObj, setEditingCardObj] = useState<CreditCardItem | null>(null);
   const [cardName, setCardName] = useState('');
@@ -82,7 +82,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
   const [cardPaymentDay, setCardPaymentDay] = useState<string>('');
   const [cardCutoffDay, setCardCutoffDay] = useState<string>('');
 
-  // Open Create Card Modal
+  // Abrir ventana para crear tarjeta
   const openCreateCard = () => {
     setCardName('');
     setCardLimit('');
@@ -92,7 +92,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
     setShowCardModal(true);
   };
 
-  // Open Edit Card Modal
+  // Abrir ventana para editar tarjeta
   const openEditCard = (card: CreditCardItem) => {
     setEditingCardObj(card);
     setCardName(card.name);
@@ -102,7 +102,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
     setShowCardModal(true);
   };
 
-  // Save Card (Create or Edit)
+  // Guardar tarjeta (crear o editar)
   const handleSaveCard = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cardName.trim()) return;
@@ -131,7 +131,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
     setEditingCardObj(null);
   };
 
-  // Do Cutoff
+  // Hacer el corte de facturación
   const handleDoCutoff = (card: CreditCardItem) => {
     setConfirmConfig({
       isOpen: true,
@@ -413,7 +413,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
         </ModalPortal>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Ventana de confirmación */}
       {confirmConfig && (
         <ConfirmModal
           isOpen={confirmConfig.isOpen}
@@ -430,7 +430,7 @@ export const CreditosSuscripcionesView: React.FC = () => {
         />
       )}
 
-      {/* Modal Informativo ! */}
+      {/* Ventana de ayuda */}
       <InfoModal
         isOpen={!!infoModalTitle}
         title={infoModalTitle}

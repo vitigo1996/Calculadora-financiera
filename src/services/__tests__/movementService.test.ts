@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyNewMovement, revertMovement } from '../movementService';
+import { applyNewMovement, revertMovement, editMovement } from '../movementService';
 import { calculateAllFinances, calculateCardPaymentDue } from '../financeCalculations';
 import { AppFinanceData } from '../../models/finance';
 import { initialFinanceData } from '../defaultData';
@@ -175,5 +175,64 @@ describe('calculateAllFinances: conversión a moneda base (punto 5)', () => {
     };
     const s = calculateAllFinances(data);
     expect(s.presupuesto.m4_vivienda).toBe(1_040_000);
+  });
+});
+
+describe('movementService: editar un registro', () => {
+  const gasto = (d: AppFinanceData, amount: number) => applyNewMovement(d, {
+    type: 'expense', name: 'Mercado', amount, icon: 'mercado', sourceAccountId: 'billetera:acc-cop'
+  }, t0);
+
+  it('subir el monto toma la diferencia del origen; bajarlo la devuelve', () => {
+    const after = gasto(makeData(), 100_000);
+    const id = lastId(after);
+    const mas = editMovement(after, id, { name: 'Supermercado', icon: 'compras', amount: 150_000 });
+    expect(bal(mas, 'acc-cop')).toBe(850_000);
+    const menos = editMovement(mas, id, { name: 'Supermercado', icon: 'compras', amount: 40_000 });
+    expect(bal(menos, 'acc-cop')).toBe(960_000);
+    const m = menos.expenseMovements![0];
+    expect(m).toMatchObject({ id, name: 'Supermercado', icon: 'compras', amount: 40_000, date: t0.toISOString() });
+    expect(menos.expenseMovements).toHaveLength(1);
+  });
+
+  it('conserva la posición del registro en la lista', () => {
+    const uno = gasto(makeData(), 10_000);
+    const dos = applyNewMovement(uno, { type: 'expense', name: 'Otro', amount: 5_000, sourceAccountId: 'billetera:acc-cop' }, new Date('2026-11-21T10:00:00.000Z'));
+    const idViejo = dos.expenseMovements![1].id;
+    const editado = editMovement(dos, idViejo, { name: 'Mercado', amount: 20_000 });
+    expect(editado.expenseMovements!.map(m => m.id)).toEqual(dos.expenseMovements!.map(m => m.id));
+    expect(bal(editado, 'acc-cop')).toBe(975_000);
+  });
+
+  it('ajusta el destino: abono a deuda y transferencia', () => {
+    const abono = applyNewMovement(makeData(), {
+      type: 'expense', name: 'Abono', amount: 50_000, sourceAccountId: 'billetera:acc-cop', destinationType: 'deuda', destinationId: 'deuda-1'
+    }, t0);
+    const abonoEd = editMovement(abono, lastId(abono), { name: 'Abono', amount: 30_000 });
+    expect(abonoEd.deudaItems[0].monto).toBe(70_000);
+    expect(bal(abonoEd, 'acc-cop')).toBe(970_000);
+
+    const tr = applyNewMovement(makeData(), {
+      type: 'transfer', name: 'Ahorro', amount: 200_000, sourceAccountId: 'billetera:acc-cop', destinationType: 'portfolio', destinationId: 'port-1'
+    }, t0);
+    const trEd = editMovement(tr, lastId(tr), { name: 'Ahorro', amount: 100_000 });
+    expect(bal(trEd, 'acc-cop')).toBe(900_000);
+    expect(bal(trEd, 'port-1')).toBe(2_100_000);
+  });
+
+  it('un pago a tarjeta editado deja un solo abono con el monto nuevo', () => {
+    const pago = applyNewMovement(makeData(), {
+      type: 'expense', name: 'Pago Visa', amount: 100_000, sourceAccountId: 'billetera:acc-cop', destinationType: 'card', destinationId: 'cc-1', destinationName: 'Visa'
+    }, t0);
+    const ed = editMovement(pago, lastId(pago), { name: 'Pago Visa', amount: 80_000 });
+    const pays = ed.creditCards[0].payments!;
+    expect(pays.map(p => p.amount)).toEqual([80_000, 100_000]);
+    expect(bal(ed, 'acc-cop')).toBe(920_000);
+  });
+
+  it('un ingreso editado ajusta la cuenta que lo recibió', () => {
+    const ing = applyNewMovement(makeData(), { type: 'income', name: 'Sueldo', amount: 300_000, sourceAccountId: 'billetera:acc-cop' }, t0);
+    const ed = editMovement(ing, lastId(ing), { name: 'Sueldo', amount: 350_000 });
+    expect(bal(ed, 'acc-cop')).toBe(1_350_000);
   });
 });

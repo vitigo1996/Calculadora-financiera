@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { PieChart as PieChartIcon } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
-import { AnalysisCarousel } from '../portafolio/components/AnalysisCarousel';
+import { AnalysisCarousel } from './components/AnalysisCarousel';
 
 export const AnalisisView: React.FC = () => {
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);

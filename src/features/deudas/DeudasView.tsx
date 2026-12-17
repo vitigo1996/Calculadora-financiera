@@ -35,14 +35,14 @@ export const DeudasSection: React.FC = () => {
   const [draggedDeudaIdx, setDraggedDeudaIdx] = useState<number | null>(null);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Modal Deuda
+  // Ventana de deuda
   const [showAddDeudaModal, setShowAddDeudaModal] = useState(false);
   const [editingDeudaObj, setEditingDeudaObj] = useState<DeudaItem | null>(null);
   const [deudaName, setDeudaName] = useState('');
   const [deudaTipo, setDeudaTipo] = useState<'por_cobrar' | 'por_pagar'>('por_pagar');
   const [deudaAmount, setDeudaAmount] = useState('');
 
-  // Confirmation modal
+  // Ventana de confirmación
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title?: string;
@@ -335,7 +335,7 @@ export const DeudasSection: React.FC = () => {
         </ModalPortal>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Ventana de confirmación */}
       {confirmConfig && (
         <ConfirmModal
           isOpen={confirmConfig.isOpen}
@@ -352,7 +352,7 @@ export const DeudasSection: React.FC = () => {
         />
       )}
 
-      {/* Modal Informativo ! */}
+      {/* Ventana de ayuda */}
       <InfoModal
         isOpen={!!infoModalTitle}
         title={infoModalTitle}

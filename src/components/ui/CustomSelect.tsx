@@ -13,30 +13,20 @@ interface CustomSelectProps<T extends string | number> {
   value: T;
   onChange: (value: T) => void;
   options: CustomSelectOption<T>[];
-  placeholder?: string;
-  disabled?: boolean;
-  className?: string; // Container wrapper classes
-  buttonClassName?: string; // Button trigger classes override/extension
-  dropdownClassName?: string;
+  className?: string; // Clases del contenedor
   align?: 'left' | 'right';
   fullWidth?: boolean;
   size?: 'sm' | 'md';
-  title?: string; // Título de la ventana de selección (por defecto, el placeholder)
 }
 
 export const CustomSelect = <T extends string | number>({
   value,
   onChange,
   options,
-  placeholder = 'Seleccionar...',
-  disabled = false,
   className = '',
-  buttonClassName = '',
-  dropdownClassName = '',
   align = 'left',
   fullWidth = true,
-  size = 'md',
-  title
+  size = 'md'
 }: CustomSelectProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -69,7 +59,7 @@ export const CustomSelect = <T extends string | number>({
   const selectedOption = options.find(opt => String(opt.value) === String(value));
   const SelectedIcon = selectedOption?.icon;
 
-  // Group options if any option has a group
+  // Agrupa las opciones si alguna tiene grupo
   const hasGroups = options.some(opt => Boolean(opt.group));
   const groupedOptions: { group?: string; items: CustomSelectOption<T>[] }[] = [];
 
@@ -109,16 +99,15 @@ export const CustomSelect = <T extends string | number>({
       <button
         ref={buttonRef}
         type="button"
-        disabled={disabled}
-        onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`w-full rounded-2xl ${textStyle} font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-700 shadow-xs flex items-center justify-between hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${py} ${buttonClassName}`}
+        onClick={() => setIsOpen(!isOpen)}
+        className={`w-full rounded-2xl ${textStyle} font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-700 shadow-xs flex items-center justify-between hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors active:scale-[0.99] cursor-pointer ${py}`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 text-left">
           {SelectedIcon && (
             <SelectedIcon className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
           )}
           <span className="truncate">
-            {selectedOption ? selectedOption.label : placeholder}
+            {selectedOption ? selectedOption.label : 'Seleccionar...'}
           </span>
         </div>
         <ChevronDown
@@ -137,12 +126,12 @@ export const CustomSelect = <T extends string | number>({
           >
             {/* Ventana central con la lista de opciones */}
             <div
-              className={`w-full max-w-sm max-h-[70vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden animate-scaleUp ${dropdownClassName}`}
+              className={`w-full max-w-sm max-h-[70vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden animate-scaleUp`}
               onClick={e => e.stopPropagation()}
             >
               {/* Encabezado con título y botón de cerrar */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-base font-bold text-slate-800 dark:text-white truncate">{title || 'Selecciona una opción'}</span>
+                <span className="text-base font-bold text-slate-800 dark:text-white truncate">Selecciona una opción</span>
                 <button
                   type="button"
                   aria-label="Cerrar"

@@ -166,10 +166,10 @@ const ICON_CATEGORIES: IconCategory[] = [
 ];
 
 
-// Flat list of all current icon items
+// Lista plana de todos los íconos disponibles
 export const ALL_ICON_ITEMS: IconItem[] = ICON_CATEGORIES.flatMap(cat => cat.items);
 
-// Normalization / alias map for legacy saved icons
+// Equivalencias para íconos guardados con nombres antiguos
 const LEGACY_ICON_ALIAS_MAP: Record<string, string> = {
   // Finanzas
   wallet: 'pago',

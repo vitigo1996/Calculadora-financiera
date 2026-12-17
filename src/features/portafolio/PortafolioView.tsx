@@ -35,13 +35,13 @@ export const PortafolioView: React.FC = () => {
 
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Edit states
+  // Modo edición
   const [isEditingPortfolio, setIsEditingPortfolio] = useState(false);
   const [draggedPortfolioIdx, setDraggedPortfolioIdx] = useState<number | null>(null);
 
   const dolarRate = data.dolarRate || 3600;
 
-  // Confirmation modal state
+  // Ventana de confirmación
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title?: string;
@@ -52,16 +52,16 @@ export const PortafolioView: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
 
-  // Modal states for Portafolio item (Create / Edit)
+  // Ventana de cuenta del portafolio (crear / editar)
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingItemObj, setEditingItemObj] = useState<PortfolioAccountItem | null>(null);
 
-  // Form fields
+  // Campos del formulario
   const [itemName, setItemName] = useState('');
   const [itemCurrency, setItemCurrency] = useState<'COP' | 'USD'>('COP');
   const [itemBalance, setItemBalance] = useState('');
 
-  // Open Create Modal
+  // Abrir ventana para crear
   const openCreateModal = () => {
     setItemName('');
     setItemCurrency('COP');
@@ -70,7 +70,7 @@ export const PortafolioView: React.FC = () => {
     setShowAddModal(true);
   };
 
-  // Open Edit Modal
+  // Abrir ventana para editar
   const openEditModal = (p: PortfolioAccountItem) => {
     setEditingItemObj(p);
     setItemName(p.nombre);
@@ -79,7 +79,7 @@ export const PortafolioView: React.FC = () => {
     setShowAddModal(true);
   };
 
-  // Save (Create or Edit)
+  // Guardar (crear o editar)
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemName.trim()) return;
@@ -358,7 +358,7 @@ export const PortafolioView: React.FC = () => {
         </ModalPortal>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Ventana de confirmación */}
       {confirmConfig && (
         <ConfirmModal
           isOpen={confirmConfig.isOpen}
@@ -375,7 +375,7 @@ export const PortafolioView: React.FC = () => {
         />
       )}
 
-      {/* Modal Informativo ! */}
+      {/* Ventana de ayuda */}
       <InfoModal
         isOpen={!!infoModalTitle}
         title={infoModalTitle}

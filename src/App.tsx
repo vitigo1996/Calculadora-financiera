@@ -26,11 +26,6 @@ const AppContent: React.FC = () => {
       const isKeyboardOpen = diff > 130;
 
       document.documentElement.classList.toggle('keyboard-active', isKeyboardOpen);
-      if (isKeyboardOpen) {
-        document.documentElement.style.setProperty('--keyboard-inset', `${diff}px`);
-      } else {
-        document.documentElement.style.removeProperty('--keyboard-inset');
-      }
     };
 
     if (window.visualViewport) {
@@ -93,7 +88,7 @@ const AppContent: React.FC = () => {
     };
   }, []);
 
-  const TAB_ORDER: TabType[] = ['billetera', 'presupuesto', 'portafolio', 'ajustes'];
+  const TAB_ORDER: TabType[] = ['billetera', 'presupuesto', 'analisis', 'ajustes'];
 
   // Dirección de la última transición (para la animación de entrada)
   const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
@@ -110,7 +105,7 @@ const AppContent: React.FC = () => {
         return <BilleteraView />;
       case 'presupuesto':
         return <PresupuestoView />;
-      case 'portafolio':
+      case 'analisis':
         return <AnalisisView />;
       case 'ajustes':
         return <AjustesView />;

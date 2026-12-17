@@ -15,7 +15,6 @@ export const ACCENTS: { value: Accent; label: string; color: string }[] = [
 interface ThemeContextType {
   theme: Theme;
   toggleTheme: () => void;
-  setTheme: (t: Theme) => void;
   accent: Accent;
   setAccent: (a: Accent) => void;
 }
@@ -30,7 +29,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // Almacenamiento no disponible (modo privado o bloqueado): se ignora sin afectar la app
     }
-    return 'dark'; // default to elegant dark
+    return 'dark'; // por defecto, modo oscuro
   });
 
   const [accent, setAccent] = useState<Accent>(() => {
@@ -80,12 +79,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setThemeState(prev => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  const setTheme = (t: Theme) => {
-    setThemeState(t);
-  };
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, accent, setAccent }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, accent, setAccent }}>
       {children}
     </ThemeContext.Provider>
   );

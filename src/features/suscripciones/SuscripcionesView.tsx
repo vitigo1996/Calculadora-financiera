@@ -32,7 +32,7 @@ export const SuscripcionesView: React.FC = () => {
   const [draggedSubIdx, setDraggedSubIdx] = useState<number | null>(null);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 
-  // Modal: Subscription
+  // Ventana: suscripción
   const [showSubModal, setShowSubModal] = useState(false);
   const [editingSubObj, setEditingSubObj] = useState<SubscriptionItem | null>(null);
   const [subName, setSubName] = useState('');
@@ -40,7 +40,7 @@ export const SuscripcionesView: React.FC = () => {
   const [subBilling, setSubBilling] = useState<'monthly' | 'yearly'>('monthly');
   const [subMembers, setSubMembers] = useState('1');
 
-  // Confirmation modal
+  // Ventana de confirmación
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title?: string;
@@ -51,7 +51,7 @@ export const SuscripcionesView: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
 
-  // Open Create Subscription
+  // Abrir ventana para crear suscripción
   const openCreateSub = () => {
     setEditingSubObj(null);
     setSubName('');
@@ -61,7 +61,7 @@ export const SuscripcionesView: React.FC = () => {
     setShowSubModal(true);
   };
 
-  // Open Edit Subscription
+  // Abrir ventana para editar suscripción
   const openEditSub = (sub: SubscriptionItem) => {
     setEditingSubObj(sub);
     setSubName(sub.name);
@@ -71,7 +71,7 @@ export const SuscripcionesView: React.FC = () => {
     setShowSubModal(true);
   };
 
-  // Save Subscription
+  // Guardar suscripción
   const handleSaveSub = (e: React.FormEvent) => {
     e.preventDefault();
     if (!subName.trim()) return;
@@ -192,7 +192,16 @@ export const SuscripcionesView: React.FC = () => {
                     </span>
                   </div>
 
-                  {isEditingSubs ? (
+                  {/* Editar y eliminar: solo con el modo edición activo */}
+                  {isEditingSubs && (
+                    <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => openEditSub(sub)}
+                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                      title="Editar suscripción"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       onClick={() => {
                         setConfirmConfig({
@@ -210,14 +219,7 @@ export const SuscripcionesView: React.FC = () => {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  ) : (
-                    <button
-                      onClick={() => openEditSub(sub)}
-                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                      title="Editar suscripción"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -336,7 +338,7 @@ export const SuscripcionesView: React.FC = () => {
         </ModalPortal>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Ventana de confirmación */}
       {confirmConfig && (
         <ConfirmModal
           isOpen={confirmConfig.isOpen}
@@ -353,7 +355,7 @@ export const SuscripcionesView: React.FC = () => {
         />
       )}
 
-      {/* Modal Informativo ! */}
+      {/* Ventana de ayuda */}
       <InfoModal
         isOpen={!!infoModalTitle}
         title={infoModalTitle}

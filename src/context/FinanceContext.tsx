@@ -19,7 +19,7 @@ import { validateFinanceData } from '../services/dataValidation';
 import { CurrencyService } from '../services/currencyService';
 import { calculateAllFinances, CalculatedSummary, calculateCardPurchasesTotal } from '../services/financeCalculations';
 import { markActivity } from '../services/reminderService';
-import { applyNewMovement, revertMovement, NewMovementInput } from '../services/movementService';
+import { applyNewMovement, revertMovement, editMovement, NewMovementInput, MovementEdit } from '../services/movementService';
 
 interface FinanceContextType {
   data: AppFinanceData;
@@ -37,6 +37,7 @@ interface FinanceContextType {
   addExpenseMovement: (movement: NewMovementInput) => void;
   updateExpenseMovement: (id: string, updated: Partial<ExpenseMovement>) => void;
   deleteExpenseMovement: (id: string) => void;
+  editExpenseMovement: (id: string, changes: MovementEdit) => void;
   addDeudaItem: (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => void;
   updateDeudaItem: (id: string, updated: Partial<DeudaItem>) => void;
   deleteDeudaItem: (id: string) => void;
@@ -109,7 +110,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Auto-fetch live dollar on load if internet is available
+  // Al abrir, consulta la tasa del dólar si hay internet
   const refreshLiveDolarRate = useCallback(async () => {
     setIsFetchingRate(true);
     try {
@@ -227,6 +228,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Eliminar movimiento revirtiendo exactamente su efecto sobre saldos, tarjetas y deudas
   const deleteExpenseMovement = (id: string) => {
     setData(prev => revertMovement(prev, id));
+  };
+
+  // Editar concepto, categoría y monto: la diferencia del monto se ajusta en el origen y el destino
+  const editExpenseMovement = (id: string, changes: MovementEdit) => {
+    setData(prev => editMovement(prev, id, changes));
   };
 
   const addDeudaItem = (item: { nombre: string; monto?: number; moneda: 'COP' | 'USD'; tipo: 'por_cobrar' | 'por_pagar'; icon?: string }) => {
@@ -368,7 +374,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Add Card Purchase (inserted at TOP)
+  // Agregar compra a la tarjeta (queda de primera)
   const addCardPurchase = (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => {
     const targetCard = data.creditCards.find(c => c.id === cardId);
     const hasActiveCutoff = targetCard?.billingCutoffAmount !== undefined;
@@ -473,7 +479,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Housing CRUD
+  // Vivienda: crear, editar, eliminar y ordenar
   const addHousingExpense = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => {
     const newH: HousingExpense = {
       id: generateId('house'),
@@ -519,7 +525,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Obligations CRUD
+  // Obligaciones: crear, editar, eliminar y ordenar
   const addObligation = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean; icon?: string }) => {
     const newOb: ObligationItem = {
       id: generateId('ob'),
@@ -565,7 +571,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Subscriptions CRUD
+  // Suscripciones: crear, editar, eliminar y ordenar
   const addSubscription = (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; billingMonth?: string; moneda?: 'COP' | 'USD'; icon?: string }) => {
     const newSub: SubscriptionItem = {
       id: generateId('sub'),
@@ -632,6 +638,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         addExpenseMovement,
         updateExpenseMovement,
         deleteExpenseMovement,
+        editExpenseMovement,
         addDeudaItem,
         updateDeudaItem,
         deleteDeudaItem,
