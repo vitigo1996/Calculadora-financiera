@@ -187,6 +187,24 @@ export const AnalysisCarousel: React.FC = () => {
       </>
     );
   };
+  // Regla del gráfico de ritmo: valores redondos hasta el máximo acumulado
+  const maxRitmo = Math.max(1, ...r.ingresosAcum, ...r.gastosAcum);
+  const escalaRitmo = (() => {
+    const bruto = maxRitmo / 3;
+    const pot = 10 ** Math.floor(Math.log10(bruto));
+    const m = bruto / pot;
+    const paso = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * pot;
+    const out: number[] = [];
+    for (let v = paso; v <= maxRitmo * 1.0001; v += paso) out.push(v);
+    return out;
+  })();
+  const compacto = (v: number) => {
+    if (hideBalances) return '•••';
+    if (v >= 1e6) return `$${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })}M`;
+    if (v >= 1e3) return `$${Math.round(v / 1e3)}k`;
+    return `$${Math.round(v)}`;
+  };
+  const EJE = 38;
   const mes = MESES_CORTOS[new Date(now.getFullYear(), now.getMonth() - (month === 'actual' ? 0 : 1), 1).getMonth()];
 
   // ----- Ahorro: batería vertical que se llena hasta la meta del método -----
@@ -262,18 +280,20 @@ export const AnalysisCarousel: React.FC = () => {
                 const color = colorGrupo(g.label, i);
                 return (
                   <div key={g.label}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="flex items-center gap-1.5 min-w-0 text-xs font-bold text-slate-800 dark:text-white">
-                        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
-                        <span className="leading-tight">{g.label}</span>
-                      </span>
+                    {/* Título, valor de cada categoría y total con el % usado */}
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
+                      <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+                      <span className="leading-tight">{g.label}</span>
+                    </span>
+                    {g.secciones.map(k => (
+                      <div key={k} className="flex justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        <span>{SECCION_LABEL[k]}</span>
+                        <span className="font-mono">{money(p.secciones[k].monto)}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-baseline justify-between gap-2 mb-1">
+                      <span className="text-xs font-mono font-bold text-slate-800 dark:text-white">{money(montoGrupo(g))}</span>
                       <span className={`text-xs font-mono font-bold flex-shrink-0 ${STATUS_TEXT[g.status]}`}>{sinBase ? '—' : `Usas ${pctLabel(g.pct)}`}</span>
-                    </div>
-                    <p className="text-xs font-mono font-bold text-slate-800 dark:text-white mt-0.5">{money(montoGrupo(g))}</p>
-                    <div className="flex flex-wrap gap-x-2 text-[10px] text-slate-500 dark:text-slate-400 leading-snug mb-1">
-                      {g.secciones.length > 1
-                        ? g.secciones.map(k => <span key={k} className="whitespace-nowrap">{SECCION_LABEL[k]} {money(p.secciones[k].monto)}</span>)
-                        : <span>{SECCION_LABEL[g.secciones[0]]}</span>}
                     </div>
                     {metaBar(sinBase ? 0 : g.pct, g.meta, color)}
                     {/* Etiqueta del límite, bajo la línea de la barra */}
@@ -289,14 +309,14 @@ export const AnalysisCarousel: React.FC = () => {
                 );
               })}
               <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
-                <div className="flex justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
-                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 bg-slate-200 dark:bg-slate-700" />
-                    Libre
-                  </span>
+                <span className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-white">
+                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 bg-slate-200 dark:bg-slate-700" />
+                  Libre
+                </span>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-mono font-bold text-slate-800 dark:text-white">{money(p.libre)}</span>
                   <span className={`font-mono font-bold ${STATUS_TEXT[p.pct <= 100 ? 'good' : 'bad']}`}>{sinBase ? '—' : pctLabel(100 - p.pct)}</span>
                 </div>
-                <p className="font-mono font-bold text-slate-800 dark:text-white mt-0.5">{money(p.libre)}</p>
               </div>
             </div>
           </div>
@@ -312,8 +332,19 @@ export const AnalysisCarousel: React.FC = () => {
             <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400"><span className="w-2.5 h-0.5 bg-rose-600" />Gastos</span>
           </div>
           <svg viewBox="0 0 300 110" width="100%" height="110" className="overflow-visible">
-            {lineas(300, 96, 2.5, a.diasMes)}
-            <text x="0" y="110" fontSize="9" className="fill-slate-500 dark:fill-slate-400">1 {mes}</text>
+            {/* Regla: líneas guía con su valor */}
+            {escalaRitmo.map(t => {
+              const y = 96 - (t / maxRitmo) * (96 - 2.5);
+              return (
+                <g key={t}>
+                  <line x1={EJE} y1={y} x2="300" y2={y} strokeWidth="1" strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-700" />
+                  <text x={EJE - 4} y={y + 3} fontSize="9.5" textAnchor="end" className="fill-slate-500 dark:fill-slate-400">{compacto(t)}</text>
+                </g>
+              );
+            })}
+            <text x={EJE - 4} y="99" fontSize="9.5" textAnchor="end" className="fill-slate-500 dark:fill-slate-400">0</text>
+            <g transform={`translate(${EJE} 0)`}>{lineas(300 - EJE, 96, 2.5, a.diasMes)}</g>
+            <text x={EJE} y="110" fontSize="9" className="fill-slate-500 dark:fill-slate-400">1 {mes}</text>
             <text x="300" y="110" fontSize="9" textAnchor="end" className="fill-slate-500 dark:fill-slate-400">{a.diasMes} {mes}</text>
           </svg>
           <div className="grid grid-cols-2 gap-1.5">
@@ -381,7 +412,7 @@ export const AnalysisCarousel: React.FC = () => {
     },
     suscripciones: {
       title: 'Suscripciones',
-      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} · ${SUBS_TEXT[s.status]}`}</span>,
+      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} de tu ingreso · ${SUBS_TEXT[s.status]}`}</span>,
       body: () => (
         <div className="space-y-1.5">
           {s.items.length === 0 ? <p className="text-xs text-slate-500 dark:text-slate-400">No hay suscripciones registradas.</p> : s.items.map((it, i) => (
