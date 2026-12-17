@@ -121,33 +121,35 @@ export const PresupuestoView: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-2 animate-fadeIn">
-      {/* Menú Superior de 2 opciones: Presupuesto | Portafolio */}
-      <div className="sticky top-0 z-30 bg-slate-50 dark:bg-slate-900 pt-1 pb-2.5 -mx-1 px-1 flex items-center justify-center border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs">
-        <div className="bg-slate-200/80 dark:bg-slate-800 p-1 rounded-2xl flex items-center gap-1 shadow-inner border border-slate-300/80 dark:border-slate-700/60 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => { setSubView('presupuesto'); setDetail(null); }}
-            className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              subView === 'presupuesto'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Receipt className="w-4 h-4" /> Presupuesto
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubView('portafolio')}
-            className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-              subView === 'portafolio'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Briefcase className="w-4 h-4" /> Portafolio
-          </button>
+      {/* Menú Superior de 2 opciones: Presupuesto | Portafolio (oculto dentro de una sección) */}
+      {detail === null && (
+        <div className="sticky top-0 z-30 bg-slate-50 dark:bg-slate-900 pt-1 pb-2.5 -mx-1 px-1 flex items-center justify-center border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs">
+          <div className="bg-slate-200/80 dark:bg-slate-800 p-1 rounded-2xl flex items-center gap-1 shadow-inner border border-slate-300/80 dark:border-slate-700/60 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => { setSubView('presupuesto'); setDetail(null); }}
+              className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                subView === 'presupuesto'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Receipt className="w-4 h-4" /> Presupuesto
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('portafolio')}
+              className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                subView === 'portafolio'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Briefcase className="w-4 h-4" /> Portafolio
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {subView === 'portafolio' ? (
         <PortafolioView />

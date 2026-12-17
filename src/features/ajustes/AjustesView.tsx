@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme, ACCENTS } from '../../context/ThemeContext';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import { formatCurrency } from '../../services/financeCalculations';
@@ -26,7 +26,8 @@ import {
   Info,
   Bell,
   BellOff,
-  Database
+  Database,
+  Palette
 } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 import { StorageService } from '../../services/storageService';
@@ -49,13 +50,13 @@ export const AjustesView: React.FC = () => {
     hideBalances,
     toggleHideBalances
   } = useFinance();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, accent, setAccent } = useTheme();
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showAcercaDe, setShowAcercaDe] = useState(false);
   // Menú abierto dentro de Ajustes (se vuelve con el botón de regreso)
-  type Menu = 'perfil' | 'ingresos' | 'reparto' | 'recordatorio' | 'respaldo';
+  type Menu = 'perfil' | 'ingresos' | 'reparto' | 'recordatorio' | 'respaldo' | 'tema';
   const [menu, setMenu] = useState<Menu | null>(null);
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
@@ -193,6 +194,39 @@ export const AjustesView: React.FC = () => {
         {filaMenu(<Sliders className="w-4 h-4" />, 'Método de reparto', () => setMenu('reparto'), (
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{SPLIT_OPTIONS.find(o => o.value === splitMethod)?.label}</span>
         ))}
+        {filaMenu(<Bell className="w-4 h-4" />, 'Recordatorio', () => setMenu('recordatorio'))}
+      <div className="p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+            {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </div>
+          <div>
+            <h4 className="font-bold text-slate-800 dark:text-white text-sm">Ocultar Saldos</h4>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleHideBalances}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all ${
+            hideBalances
+              ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
+              : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
+          }`}
+        >
+          {hideBalances ? (
+            <>
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>Oculto</span>
+            </>
+          ) : (
+            <>
+              <Eye className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+              <span>Visible</span>
+            </>
+          )}
+        </button>
+      </div>
       </>
     )),
     ingresos: () => subMenu('perfil', 'Ingresos', <Wallet className="w-4 h-4" />, (
@@ -233,7 +267,25 @@ export const AjustesView: React.FC = () => {
         ))}
       </>
     )),
-    recordatorio: () => subMenu(null, 'Recordatorio', <Bell className="w-4 h-4" />, (
+    tema: () => subMenu(null, 'Tema de colores', <Palette className="w-4 h-4" />, (
+      <>
+        {ACCENTS.map(t => (
+          <button
+            key={t.value}
+            type="button"
+            onClick={() => setAccent(t.value)}
+            className="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left"
+          >
+            <span className="flex items-center gap-3">
+              <span className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 shadow-sm ring-1 ring-slate-300 dark:ring-slate-700" style={{ backgroundColor: t.color }} />
+              <span className={`text-sm font-bold ${accent === t.value ? 'text-blue-600 dark:text-blue-400' : 'text-slate-800 dark:text-white'}`}>{t.label}</span>
+            </span>
+            {accent === t.value && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />}
+          </button>
+        ))}
+      </>
+    )),
+    recordatorio: () => subMenu('perfil', 'Recordatorio', <Bell className="w-4 h-4" />, (
       <>
         <div className="px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -318,7 +370,7 @@ export const AjustesView: React.FC = () => {
           <InfoButton onClick={() => setInfoModalTitle('Ajustes')} />
         </div>
 
-        {/* 0. PERFIL: ingresos y método de reparto */}
+        {/* 0. PERFIL: ingresos, reparto, recordatorio y ocultar saldos */}
         {filaMenu(<User className="w-4 h-4" />, 'Perfil', () => setMenu('perfil'))}
 
         {/* 1. MODO VISUAL */}
@@ -351,39 +403,13 @@ export const AjustesView: React.FC = () => {
           </button>
         </div>
 
-        {/* 2. OCULTAR SALDOS */}
-        <div className="p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-              {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </div>
-            <div>
-              <h4 className="font-bold text-slate-800 dark:text-white text-sm">Ocultar Saldos</h4>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleHideBalances}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all ${
-              hideBalances
-                ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
-            }`}
-          >
-            {hideBalances ? (
-              <>
-                <EyeOff className="w-3.5 h-3.5" />
-                <span>Oculto</span>
-              </>
-            ) : (
-              <>
-                <Eye className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                <span>Visible</span>
-              </>
-            )}
-          </button>
-        </div>
+        {/* 2. TEMA DE COLORES */}
+        {filaMenu(<Palette className="w-4 h-4" />, 'Tema de colores', () => setMenu('tema'), (
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: ACCENTS.find(t => t.value === accent)?.color }} />
+            {ACCENTS.find(t => t.value === accent)?.label}
+          </span>
+        ))}
 
         {/* 3. MONEDA BASE */}
         <div className="p-4 flex items-center justify-between relative z-40">
@@ -409,17 +435,11 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 4. RECORDATORIO */}
-        {filaMenu(<Bell className="w-4 h-4" />, 'Recordatorio', () => setMenu('recordatorio'))}
-
-        {/* 5. RESPALDO DE DATOS */}
-        {filaMenu(<Database className="w-4 h-4" />, 'Respaldo de datos', () => setMenu('respaldo'))}
-
-        {/* 6. TUTORIAL */}
+        {/* 4. TUTORIAL */}
         <button
           type="button"
           onClick={() => setShowTutorial(true)}
-          className="w-full p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
+          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
         >
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
@@ -430,26 +450,14 @@ export const AjustesView: React.FC = () => {
           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
         </button>
 
-        {/* 7. ACERCA DE */}
-        <button
-          type="button"
-          onClick={() => setShowAcercaDe(true)}
-          className="w-full p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-              <Info className="w-4 h-4" />
-            </div>
-            <h4 className="font-bold text-slate-800 dark:text-white text-sm">Acerca de</h4>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
-        </button>
+        {/* 5. RESPALDO DE DATOS */}
+        {filaMenu(<Database className="w-4 h-4" />, 'Respaldo de datos', () => setMenu('respaldo'))}
 
-        {/* 8. RESTABLECER */}
+        {/* 6. RESTABLECER */}
         <button
           type="button"
           onClick={() => setShowResetConfirm(true)}
-          className="w-full p-4 flex items-center justify-between hover:bg-rose-50/50 dark:hover:bg-rose-950/30 transition-colors text-left group rounded-b-3xl"
+          className="w-full p-4 flex items-center justify-between hover:bg-rose-50/50 dark:hover:bg-rose-950/30 transition-colors text-left group"
         >
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200/60 dark:border-rose-800/40 shadow-xs flex-shrink-0">
@@ -458,6 +466,21 @@ export const AjustesView: React.FC = () => {
             <div>
               <h4 className="font-bold text-rose-600 dark:text-rose-400 text-sm">Restablecer</h4>
             </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
+        </button>
+
+        {/* 7. ACERCA DE (al final) */}
+        <button
+          type="button"
+          onClick={() => setShowAcercaDe(true)}
+          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group rounded-b-3xl"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
+              <Info className="w-4 h-4" />
+            </div>
+            <h4 className="font-bold text-slate-800 dark:text-white text-sm">Acerca de</h4>
           </div>
           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
         </button>
