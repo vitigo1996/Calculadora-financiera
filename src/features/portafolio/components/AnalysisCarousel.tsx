@@ -1,8 +1,8 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
 //  1. Análisis de finanzas: fila de gráficos (presupuesto, ritmo, ahorro,
-//     deudas y suscripciones) según el método de Ajustes; al tocar uno se
-//     abre su análisis
+//     deudas y suscripciones) con lo registrado; al tocar uno se abre
+//     su análisis
 //  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 //  3. Proporción del portafolio (torta isométrica)
@@ -120,7 +120,6 @@ export const AnalysisCarousel: React.FC = () => {
 
   const pctLabel = (v: number) =>
     Math.abs(v) >= 1000 ? '>999%' : `${Math.abs(v) >= 10 ? Math.round(v) : v.toLocaleString('es-CO', { maximumFractionDigits: 1 })}%`;
-  const pts = (v: number) => v.toLocaleString('es-CO', { maximumFractionDigits: 1 });
 
   const STATUS_COLOR: Record<Status, string> = { good: '#10b981', warn: '#f59e0b', bad: '#e11d48', info: '#3b82f6' };
   const STATUS_TEXT: Record<Status, string> = {
@@ -129,45 +128,36 @@ export const AnalysisCarousel: React.FC = () => {
     bad: 'text-rose-600 dark:text-rose-400',
     info: 'text-blue-600 dark:text-blue-400',
   };
-  // Color de cada grupo del método: el mismo en el anillo, el punto del título y la barra
-  const GRUPO_COLOR: Record<string, string> = { 'Gastos fijos': '#3b82f6', 'Gastos variables': '#f59e0b', Necesidades: '#8b5cf6', Gastos: '#3b82f6' };
-  const colorGrupo = (label: string, i: number) => GRUPO_COLOR[label] || ['#3b82f6', '#f59e0b', '#8b5cf6'][i % 3];
-  const SECCION_LABEL: Record<Seccion, string> = { vivienda: 'Vivienda', obligaciones: 'Obligaciones', tarjetas: 'Otros gastos' };
+  // Grupos de gasto: el mismo color en el anillo y en el punto de su título
+  const GRUPOS: { k: Seccion; label: string; color: string }[] = [
+    { k: 'vivienda', label: 'Necesidades', color: '#8b5cf6' },
+    { k: 'obligaciones', label: 'Gastos fijos', color: '#3b82f6' },
+    { k: 'tarjetas', label: 'Gastos variables', color: '#f59e0b' },
+  ];
   const R = 30;
   const CIRC = 2 * Math.PI * R;
 
-  // ----- Presupuesto: anillo con un segmento por grupo del método; lo que queda gris es lo libre -----
+  // ----- Presupuesto: anillo con la parte de cada grupo en el total gastado -----
   const p = a.presupuesto;
-  const montoGrupo = (g: { secciones: Seccion[] }) => g.secciones.reduce((t, k) => t + p.secciones[k].monto, 0);
   const ringPresupuesto = (size: number) => {
-    const escala = Math.max(a.ingresoBase, p.total) || 1; // Si se supera el ingreso, el anillo se llena completo
+    const grande = size > 60;
+    const centro = hideBalances ? '•••' : grande ? money(p.total) : compacto(p.total);
     let offset = 0;
     return (
       <svg width={size} height={size} viewBox="0 0 74 74" className="text-slate-900 dark:text-white flex-shrink-0">
         <circle cx="37" cy="37" r={R} fill="none" strokeWidth="9" className="stroke-slate-200 dark:stroke-slate-700" />
-        {p.grupos.map((g, i) => {
-          const len = (montoGrupo(g) / escala) * CIRC;
+        {GRUPOS.map(g => {
+          const len = p.total > 0 ? (p.secciones[g.k].monto / p.total) * CIRC : 0;
           const el = len > 0 ? (
-            <circle key={g.label} cx="37" cy="37" r={R} fill="none" stroke={colorGrupo(g.label, i)} strokeWidth="9"
+            <circle key={g.k} cx="37" cy="37" r={R} fill="none" stroke={g.color} strokeWidth="9"
               strokeDasharray={`${len} ${CIRC}`} strokeDashoffset={-offset} transform="rotate(-90 37 37)" />
           ) : null;
           offset += len;
           return el;
         })}
-        <text x="37" y={size > 60 ? 38 : 42} textAnchor="middle" fontSize={size > 60 ? 14 : 16} fontWeight="800" fill="currentColor">{sinBase ? '—' : pctLabel(p.pct)}</text>
-        {size > 60 && <text x="37" y="48" textAnchor="middle" fontSize="6.5" className="fill-slate-500 dark:fill-slate-400">del ingreso</text>}
+        <text x="37" y={grande ? 38 : 41} textAnchor="middle" fontSize={grande ? (centro.length > 10 ? 7.5 : 8.5) : 13} fontWeight="800" fill="currentColor">{centro}</text>
+        {grande && <text x="37" y="47" textAnchor="middle" fontSize="6.5" className="fill-slate-500 dark:fill-slate-400">gastado</text>}
       </svg>
-    );
-  };
-
-  // Barra de cumplimiento: la marca es el tope del método
-  const metaBar = (pct: number, meta: number, color: string) => {
-    const max = Math.max(meta * 1.5, pct) || 1;
-    return (
-      <div className="relative h-2.5 rounded-full bg-slate-100 dark:bg-slate-800">
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, (pct / max) * 100)}%`, backgroundColor: color }} />
-        <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-slate-700 dark:bg-slate-200" style={{ left: `${(meta / max) * 100}%` }} />
-      </div>
     );
   };
 
@@ -207,7 +197,7 @@ export const AnalysisCarousel: React.FC = () => {
   const EJE = 38;
   const mes = MESES_CORTOS[new Date(now.getFullYear(), now.getMonth() - (month === 'actual' ? 0 : 1), 1).getMonth()];
 
-  // ----- Ahorro: batería vertical que se llena hasta la meta del método -----
+  // ----- Ahorro: batería vertical que se llena al llegar a la meta fija (20% del ingreso) -----
   const h = a.ahorro;
   const carga = h.meta > 0 ? Math.min(100, Math.max(0, (h.pct / h.meta) * 100)) : 0;
   const bateria = (
@@ -240,7 +230,6 @@ export const AnalysisCarousel: React.FC = () => {
       <circle cx="40" cy="40" r="4.5" fill="currentColor" />
     </svg>
   );
-  const SUBS_TEXT: Record<Status, string> = { good: 'Sano', warn: 'Moderado', bad: 'Alto', info: 'Sin ingreso base' };
 
   // ----- Deudas: un check por deuda por pagar -----
   const d = a.deudas;
@@ -272,52 +261,20 @@ export const AnalysisCarousel: React.FC = () => {
       body: () => (
         <div className="space-y-3">
           <div className="flex items-center gap-3">
-            {ringPresupuesto(96)}
+            {ringPresupuesto(104)}
             <div className="flex-1 min-w-0 space-y-3">
-              {p.grupos.map((g, i) => {
-                const max = Math.max(g.meta * 1.5, g.pct) || 1;
-                const marca = (g.meta / max) * 100;
-                const color = colorGrupo(g.label, i);
-                return (
-                  <div key={g.label}>
-                    {/* Título, valor de cada categoría y total con el % usado */}
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
-                      <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
-                      <span className="leading-tight">{g.label}</span>
-                    </span>
-                    {g.secciones.map(k => (
-                      <div key={k} className="flex justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                        <span>{SECCION_LABEL[k]}</span>
-                        <span className="font-mono">{money(p.secciones[k].monto)}</span>
-                      </div>
-                    ))}
-                    <div className="flex items-baseline justify-between gap-2 mb-1">
-                      <span className="text-xs font-mono font-bold text-slate-800 dark:text-white">{money(montoGrupo(g))}</span>
-                      <span className={`text-xs font-mono font-bold flex-shrink-0 ${STATUS_TEXT[g.status]}`}>{sinBase ? '—' : `Usas ${pctLabel(g.pct)}`}</span>
-                    </div>
-                    {metaBar(sinBase ? 0 : g.pct, g.meta, color)}
-                    {/* Etiqueta del límite, bajo la línea de la barra */}
-                    <div className="relative h-3.5 mt-0.5">
-                      <span
-                        className="absolute text-[9px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap"
-                        style={marca > 60 ? { right: `${100 - marca}%` } : { left: `${marca}%`, transform: 'translateX(-50%)' }}
-                      >
-                        Límite {g.meta}%
-                      </span>
-                    </div>
+              {GRUPOS.map(g => (
+                <div key={g.k}>
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
+                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: g.color }} />
+                    <span className="leading-tight">{g.label}</span>
+                  </span>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-mono font-bold text-slate-800 dark:text-white">{money(p.secciones[g.k].monto)}</span>
+                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 flex-shrink-0">{pctLabel(p.secciones[g.k].pct)}</span>
                   </div>
-                );
-              })}
-              <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
-                <span className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-white">
-                  <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 bg-slate-200 dark:bg-slate-700" />
-                  Libre
-                </span>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono font-bold text-slate-800 dark:text-white">{money(p.libre)}</span>
-                  <span className={`font-mono font-bold ${STATUS_TEXT[p.pct <= 100 ? 'good' : 'bad']}`}>{sinBase ? '—' : pctLabel(100 - p.pct)}</span>
                 </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>
@@ -362,10 +319,7 @@ export const AnalysisCarousel: React.FC = () => {
       title: 'Ahorro e inversión',
       body: () => (
         <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-1.5">
-            {kpi('Ahorrado', money(h.neto), STATUS_TEXT[h.status], sinBase ? undefined : `${pctLabel(h.pct)} de tu ingreso`)}
-            {kpi('Meta del método', money((a.ingresoBase * h.meta) / 100), 'text-slate-900 dark:text-white', `${h.meta}% de tu ingreso`)}
-          </div>
+          {kpi('Ahorrado', money(h.neto), STATUS_TEXT[h.status], sinBase ? undefined : `${pctLabel(h.pct)} de tu ingreso`)}
           {h.cuentas.map((c, i) => (
             <div key={i} className="flex justify-between gap-2 text-xs">
               <span className="text-slate-700 dark:text-slate-200 truncate">{c.name}</span>
@@ -412,27 +366,11 @@ export const AnalysisCarousel: React.FC = () => {
     },
     suscripciones: {
       title: 'Suscripciones',
-      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} de tu ingreso · ${SUBS_TEXT[s.status]}`}</span>,
+      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} de tu ingreso`}</span>,
       body: () => (
-        <div className="space-y-1.5">
-          {s.items.length === 0 ? <p className="text-xs text-slate-500 dark:text-slate-400">No hay suscripciones registradas.</p> : s.items.map((it, i) => (
-            <div key={i} className="flex items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-1.5 min-w-0">
-                <span className="text-slate-700 dark:text-slate-200 truncate">{it.name}</span>
-                {it.anual && <span className="px-1.5 rounded-md text-[9px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex-shrink-0">anual</span>}
-              </span>
-              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 flex-shrink-0">{money(it.mensual)}/mes</span>
-            </div>
-          ))}
-          <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
-            <span className="font-bold text-slate-800 dark:text-white">Total</span>
-            <span className="font-mono font-bold text-slate-900 dark:text-white">{money(s.mensual)}/mes</span>
-          </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold">
-            <span className="text-emerald-600 dark:text-emerald-400">Sano ≤{pts(s.sano)}%</span>
-            <span className="text-amber-600 dark:text-amber-400">Moderado ≤{pts(s.moderado)}%</span>
-            <span className="text-rose-600 dark:text-rose-400">Alto &gt;{pts(s.moderado)}%</span>
-          </div>
+        <div className="flex justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-800 dark:text-white">Total mensual</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-white">{money(s.mensual)}/mes</span>
         </div>
       ),
     },
@@ -565,11 +503,11 @@ export const AnalysisCarousel: React.FC = () => {
   return (
     <div className="h-full flex flex-col">
       {/* Título de la tarjeta visible */}
-      <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
-        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-          {active === 0 ? `Método ${analysis.metodo.label}` : SLIDES[active]}
-        </p>
-      </div>
+      {active !== 0 && (
+        <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
+          <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">{SLIDES[active]}</p>
+        </div>
+      )}
 
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div

@@ -1,27 +1,27 @@
 // =============================================================
 // Análisis de finanzas de un mes calendario (el actual, del día 1 a hoy,
-// o el anterior completo), evaluado con el método elegido en Ajustes.
+// o el anterior completo), solo con lo registrado en la app.
 //
-// Base: el ingreso mensual de "Yo" configurado en Ajustes (aportante
-// principal). En gastos compartidos se usa solo la parte de "Yo".
+// Base: el ingreso mensual de "Yo" configurado en Ajustes (aportante principal).
 //
-//  - Presupuesto: cumplimiento de los límites del método. Vivienda y
-//    obligaciones son gastos fijos; tarjetas, gastos variables (en
-//    30/30/30/10: vivienda = necesidades, obligaciones = gastos fijos).
-//  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base,
-//    con rangos sacados del límite de gastos variables del método. Solo
-//    informativo: ya se pagan con las tarjetas.
+//  - Presupuesto: los gastos registrados del mes en tres grupos y su parte del
+//    total gastado. Necesidades: lo que coincide por nombre o categoría con un
+//    gasto de Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos
+//    variables: el resto (billeteras y compras con tarjeta). No cuentan los
+//    pagos a tarjetas (la compra ya está contada) ni las transferencias.
+//  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base.
+//    Rangos fijos: sano hasta 5%, moderado hasta 10%, alto más arriba.
 //  - Ritmo de gasto: ingresos registrados en el mes frente a todos los gastos
 //    registrados (compras con tarjeta por su valor total). No cuentan los
-//    pagos a tarjetas (la compra ya está contada) ni las transferencias.
+//    pagos a tarjetas ni las transferencias.
 //  - Ahorro e inversión: todo lo que entra al portafolio (transferencias e
-//    ingresos) menos lo que sale de él (transferencias y gastos).
+//    ingresos) menos lo que sale de él. Meta fija de referencia: 20% del ingreso.
 //  - Deudas: cuántas deudas por pagar (sección Deudas) tienen algún pago
 //    registrado en el mes, con la proyección de su saldo según lo que se abona.
 // Montos en la moneda base de la app.
 // =============================================================
-import { AppFinanceData, BudgetMethodId, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate, calculateAllFinances, calculateSubscriptionMonthlyCost } from './financeCalculations';
+import { AppFinanceData, ExpenseMovement } from '../models/finance';
+import { toBaseCurrency, parsePurchaseDate, calculateAllFinances } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
 
 export type AnalysisMonth = 'actual' | 'anterior';
@@ -29,61 +29,15 @@ export type AnalysisMonth = 'actual' | 'anterior';
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-// ---------------- Métodos de análisis ----------------
+// ---------------- Grupos de gasto ----------------
 
+/** vivienda = necesidades, obligaciones = gastos fijos, tarjetas = gastos variables */
 export type Seccion = 'vivienda' | 'obligaciones' | 'tarjetas';
 
-/** Grupo del presupuesto: qué secciones abarca y qué % máximo del ingreso le da el método. */
-interface GrupoDef { label: string; secciones: Seccion[]; meta: number }
-
-interface MethodConfig {
-  grupos: GrupoDef[];
-  ahorro: number;     // % mínimo del ingreso para ahorro
-  variables: number;  // % de gastos variables del método: referencia para las suscripciones
-}
-
-export const BUDGET_METHODS: { id: BudgetMethodId; label: string; desc: string }[] = [
-  { id: '50/30/20', label: '50/30/20', desc: '50% gastos fijos · 30% gastos variables · 20% ahorro' },
-  { id: '80/20', label: '80/20', desc: '80% gastos · 20% ahorro' },
-  { id: '30/30/30/10', label: '30/30/30/10', desc: '30% necesidades · 30% gastos fijos · 30% ahorro · 10% gastos variables' },
-  { id: 'custom', label: 'Personalizado', desc: 'Tú defines gastos fijos, gastos variables y ahorro' },
-];
-
-export const DEFAULT_CUSTOM_SPLIT = { necesidades: 50, deseos: 30, ahorro: 20 };
-
-/** Metas del método configurado. */
-function methodConfig(data: AppFinanceData): { id: BudgetMethodId; cfg: MethodConfig } {
-  const id = data.analysisMethod || '50/30/20';
-  const clasico = (fijos: number, variables: number, ahorro: number): MethodConfig => ({
-    grupos: [
-      { label: 'Gastos fijos', secciones: ['vivienda', 'obligaciones'], meta: fijos },
-      { label: 'Gastos variables', secciones: ['tarjetas'], meta: variables },
-    ],
-    ahorro,
-    variables,
-  });
-  switch (id) {
-    case '80/20':
-      // Un solo tope para todo el gasto; sin límite de variables se toma el de 50/30/20 para las suscripciones
-      return { id, cfg: { grupos: [{ label: 'Gastos', secciones: ['vivienda', 'obligaciones', 'tarjetas'], meta: 80 }], ahorro: 20, variables: 30 } };
-    case '30/30/30/10':
-      return { id, cfg: {
-        grupos: [
-          { label: 'Necesidades', secciones: ['vivienda'], meta: 30 },
-          { label: 'Gastos fijos', secciones: ['obligaciones'], meta: 30 },
-          { label: 'Gastos variables', secciones: ['tarjetas'], meta: 10 },
-        ],
-        ahorro: 30,
-        variables: 10,
-      } };
-    case 'custom': {
-      const c = data.customBudgetSplit || DEFAULT_CUSTOM_SPLIT;
-      return { id, cfg: clasico(c.necesidades, c.deseos, c.ahorro) };
-    }
-    default:
-      return { id: '50/30/20', cfg: clasico(50, 30, 20) };
-  }
-}
+/** Rangos fijos de las suscripciones (% del ingreso) y meta fija de ahorro */
+const SUBS_SANO = 5;
+const SUBS_MODERADO = 10;
+const META_AHORRO = 20;
 
 // ---------------- Resultado ----------------
 
@@ -96,23 +50,16 @@ interface FinancialAnalysis {
   diasTranscurridos: number;
   ingresoBase: number;           // Ingreso mensual de "Yo" (Ajustes)
   categorias: CategorySpend[];   // Gasto por categoría (diapositiva "Gastos del mes")
-  metodo: { id: BudgetMethodId; label: string; variables: number };
   presupuesto: {
-    secciones: Record<Seccion, { monto: number; pct: number }>;
-    grupos: { label: string; secciones: Seccion[]; pct: number; meta: number; status: Status }[];
-    total: number;
-    libre: number;
-    pct: number;                 // total / ingreso base
-    meta: number;                // Suma de las metas de los grupos
-    status: Status;              // El peor estado de los grupos
+    secciones: Record<Seccion, { monto: number; pct: number }>; // pct: parte del total gastado
+    total: number;               // Total gastado en el mes
   };
   suscripciones: {
     mensual: number;             // Equivalente mensual (anuales ÷ 12)
-    pct: number;
-    sano: number;                // % hasta el que es sano (1/6 del límite de gastos variables)
-    moderado: number;            // % hasta el que es moderado; más arriba es alto
+    pct: number;                 // % del ingreso base
+    sano: number;                // Hasta este % es sano
+    moderado: number;            // Hasta este % es moderado; más arriba es alto
     status: Status;
-    items: { name: string; mensual: number; anual: boolean }[];
   };
   ritmo: {
     ingresos: number;            // Ingresos registrados en el mes
@@ -127,7 +74,7 @@ interface FinancialAnalysis {
   ahorro: {
     neto: number;
     pct: number;                 // neto / ingreso base
-    meta: number;                // % mínimo según el método
+    meta: number;                // Meta fija de referencia (% del ingreso)
     status: Status;
     cuentas: { name: string; neto: number }[];
   };
@@ -175,13 +122,10 @@ function kinds(data: AppFinanceData, mov: ExpenseMovement): { src: 'billetera' |
 /** Id sin prefijo de deuda/obligación ('o-123' → '123'). */
 const rawId = (id?: string) => (id && /^[do]-/.test(id) ? id.slice(2) : id || '');
 
-/** Estado de un valor que no debe superar la meta. */
-const statusMax = (pct: number, meta: number): Status => (pct <= meta ? 'good' : pct <= meta * 1.15 ? 'warn' : 'bad');
 /** Estado de un valor que debe alcanzar la meta. */
 const statusMin = (pct: number, meta: number): Status => (pct >= meta ? 'good' : pct >= meta / 2 ? 'warn' : 'bad');
-const PEOR: Status[] = ['bad', 'warn', 'good', 'info'];
 
-/** Analiza el mes indicado (actual o anterior) con el método configurado. */
+/** Analiza el mes indicado (actual o anterior) con lo registrado. */
 export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), month: AnalysisMonth = 'actual'): FinancialAnalysis {
   const { from, to, label, partial } = getAnalysisPeriod(now, month);
   const summary = calculateAllFinances(data);
@@ -254,27 +198,15 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const gastos = gastosAcum[dias - 1] || 0;
   const promedioDiario = dias > 0 ? gastos / dias : 0;
 
-  // ---------- Presupuesto: cumplimiento de las metas del método ----------
-  const { id: methodId, cfg } = methodConfig(data);
+  // ---------- Presupuesto: parte de cada grupo en el total gastado ----------
   const totalPres = montos.vivienda + montos.obligaciones + montos.tarjetas;
   const secciones = (Object.keys(montos) as Seccion[]).reduce(
-    (out, k) => ({ ...out, [k]: { monto: montos[k], pct: pctOf(montos[k]) } }),
+    (out, k) => ({ ...out, [k]: { monto: montos[k], pct: totalPres > 0 ? (montos[k] / totalPres) * 100 : 0 } }),
     {} as Record<Seccion, { monto: number; pct: number }>
   );
-  const grupos = cfg.grupos.map(g => {
-    const pct = g.secciones.reduce((s, k) => s + secciones[k].pct, 0);
-    return { ...g, pct, status: (base > 0 ? statusMax(pct, g.meta) : 'info') as Status };
-  });
-  const metaPres = cfg.grupos.reduce((s, g) => s + g.meta, 0);
 
-  // ---------- Suscripciones: sanas hasta 1/6 del límite de variables, moderadas hasta 1/3 ----------
-  const subItems = (data.subscriptions || []).map(s => {
-    const costo = toBase(calculateSubscriptionMonthlyCost(s), s.moneda);
-    return { name: s.name, mensual: s.billing === 'yearly' ? costo / 12 : costo, anual: s.billing === 'yearly' };
-  });
+  // ---------- Suscripciones: % del ingreso con rangos fijos ----------
   const pctSubs = pctOf(summary.suscripciones.totalMonthly);
-  const sano = cfg.variables / 6;
-  const moderado = cfg.variables / 3;
 
   // ---------- Deudas por pagar: pagadas si tienen algún abono registrado en el mes ----------
   const mesActual = now.getFullYear() * 12 + now.getMonth();
@@ -317,23 +249,13 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     diasTranscurridos: dias,
     ingresoBase: base,
     categorias: getCategorySpendingBetween(data, from, to, true),
-    metodo: { id: methodId, label: BUDGET_METHODS.find(m => m.id === methodId)?.label || methodId, variables: cfg.variables },
-    presupuesto: {
-      secciones,
-      grupos,
-      total: totalPres,
-      libre: base - totalPres,
-      pct: pctOf(totalPres),
-      meta: metaPres,
-      status: base > 0 ? PEOR.find(s => grupos.some(g => g.status === s)) || 'good' : 'info',
-    },
+    presupuesto: { secciones, total: totalPres },
     suscripciones: {
       mensual: summary.suscripciones.totalMonthly,
       pct: pctSubs,
-      sano,
-      moderado,
-      status: base > 0 ? (pctSubs <= sano ? 'good' : pctSubs <= moderado ? 'warn' : 'bad') : 'info',
-      items: subItems.sort((a, b) => b.mensual - a.mensual),
+      sano: SUBS_SANO,
+      moderado: SUBS_MODERADO,
+      status: base > 0 ? (pctSubs <= SUBS_SANO ? 'good' : pctSubs <= SUBS_MODERADO ? 'warn' : 'bad') : 'info',
     },
     ritmo: {
       ingresos,
@@ -348,8 +270,8 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     ahorro: {
       neto,
       pct: pctAhorro,
-      meta: cfg.ahorro,
-      status: base > 0 ? statusMin(pctAhorro, cfg.ahorro) : 'info',
+      meta: META_AHORRO,
+      status: base > 0 ? statusMin(pctAhorro, META_AHORRO) : 'info',
       cuentas: Array.from(porCuenta.entries()).map(([id, v]) => ({ name: nombreCuenta(id), neto: v })).sort((a, b) => b.neto - a.neto),
     },
     deudas: {

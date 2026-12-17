@@ -109,6 +109,10 @@ export function validateFinanceData(raw: unknown): ValidationResult {
     }
   }
 
+  // Campos retirados: el método de análisis ya no existe
+  delete result.analysisMethod;
+  delete result.customBudgetSplit;
+
   // Campos generales
   if (result.mode !== 'single' && result.mode !== 'shared') {
     result.mode = 'single';

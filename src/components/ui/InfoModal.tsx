@@ -31,7 +31,6 @@ const INFO_CONTENT: Record<string, InfoContent> = {
     puntos: [
       'Modo visual y ocultar saldos solo cambian cómo se ve.',
       'Ingresos y método de reparto definen cuánto aportas a los gastos compartidos.',
-      'Método de análisis: cómo se evalúan tus finanzas en Análisis; en Personalizado los tres porcentajes deben sumar 100.',
       'Exporta un respaldo con frecuencia; Restablecer borra todos tus datos.',
     ],
   },
@@ -108,11 +107,11 @@ const INFO_CONTENT: Record<string, InfoContent> = {
   'Análisis de finanzas': {
     resumen: 'Toca cada gráfico para ver su análisis del mes elegido. La base es tu ingreso de Ajustes.',
     puntos: [
-      'Presupuesto: tus gastos registrados del mes por grupo del método. Lo que coincide por nombre o categoría con Vivienda cuenta como vivienda, los pagos a deudas como obligaciones y el resto como otros gastos; los pagos de tarjetas no se cuentan. La línea de cada barra es el límite del método y lo gris del círculo es lo libre.',
+      'Presupuesto: tus gastos registrados del mes y qué parte del total es cada grupo. Necesidades: lo que coincide por nombre o categoría con Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos variables: el resto, de billeteras y tarjetas. No cuentan los pagos a tarjetas ni las transferencias.',
       'Ritmo: ingresos frente a gastos registrados, día a día. Las compras con tarjeta cuentan por su valor total; no cuentan pagos de tarjetas ni transferencias.',
-      'Ahorro: lo que entra al portafolio menos lo que sale. La batería se llena al llegar a la meta del método.',
+      'Ahorro: lo que entra al portafolio menos lo que sale. La batería se llena al ahorrar el 20% de tu ingreso.',
       'Deudas: ✓ si en el mes hay un pago registrado a la deuda. La fecha de fin divide el saldo entre el último abono mensual.',
-      'Suscripciones: su costo mensual (las anuales ÷ 12) frente a tu ingreso. Es sano hasta 1/6 del límite de gastos variables y moderado hasta 1/3.',
+      'Suscripciones: su costo mensual (las anuales ÷ 12) y qué % de tu ingreso es. En el velocímetro: verde hasta 5%, ámbar hasta 10% y rojo más arriba.',
     ],
   },
 };

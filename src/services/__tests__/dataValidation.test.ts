@@ -23,6 +23,14 @@ describe('dataValidation: importación de respaldos (punto 9)', () => {
     expect(r.ok).toBe(true);
   });
 
+  it('quita los campos del método de análisis, que ya no existe', () => {
+    const r = validateFinanceData({ mode: 'single', dolarRate: 4000, analysisMethod: '50/30/20', customBudgetSplit: { necesidades: 50, deseos: 30, ahorro: 20 } });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect('analysisMethod' in r.data).toBe(false);
+    expect('customBudgetSplit' in r.data).toBe(false);
+  });
+
   it('rechaza JSON mal formado', () => {
     const r = parseBackupText('{ esto no es json');
     expect(r.ok).toBe(false);

@@ -96,31 +96,21 @@ describe('analyzeFinances', () => {
     ],
   } as unknown as Partial<AppFinanceData>);
 
-  it('la base es el ingreso de "Yo" configurado en Ajustes', () => {
+  it('presupuesto: monto de cada grupo y su parte del total gastado', () => {
     const p = analyzeFinances(data, day20, 'actual').presupuesto;
-    expect(p.secciones.vivienda).toEqual({ monto: 300, pct: 30 });
-    expect(p.secciones.obligaciones).toEqual({ monto: 100, pct: 10 });
-    expect(p.total).toBe(300 + 100 + p.secciones.tarjetas.monto);
-    expect(p.pct).toBeCloseTo(p.total / 10);
+    expect(p.secciones.vivienda.monto).toBe(300);       // necesidades
+    expect(p.secciones.obligaciones.monto).toBe(100);   // gastos fijos
+    expect(p.secciones.tarjetas.monto).toBe(380);       // gastos variables: 80 + 300 de la compra con tarjeta
+    expect(p.total).toBe(780);                          // sin el pago de tarjeta ni transferencias
+    expect(p.secciones.vivienda.pct).toBeCloseTo((300 / 780) * 100);
+    const suma = p.secciones.vivienda.pct + p.secciones.obligaciones.pct + p.secciones.tarjetas.pct;
+    expect(suma).toBeCloseTo(100);
   });
 
-  it('presupuesto 50/30/20: vivienda y obligaciones son gastos fijos; tarjetas, gastos variables', () => {
-    const p = analyzeFinances(data, day20, 'actual').presupuesto;
-    expect(p.grupos.map(g => [g.label, g.secciones, g.meta])).toEqual([
-      ['Gastos fijos', ['vivienda', 'obligaciones'], 50],
-      ['Gastos variables', ['tarjetas'], 30],
-    ]);
-    expect(p.grupos[0].pct).toBe(40);
-    expect(p.grupos[0].status).toBe('good');
-    expect(p.meta).toBe(80);
-  });
-
-  it('presupuesto: el estado general es el peor de los grupos', () => {
-    const extra = mov({ type: 'expense', name: 'Arriendo', amount: 300, icon: 'arriendo', sourceAccountId: 'b1', date: new Date(2026, 2, 9).toISOString() });
-    const p = analyzeFinances({ ...data, expenseMovements: [...(data.expenseMovements || []), extra] } as AppFinanceData, day20, 'actual').presupuesto;
-    expect(p.grupos[0].pct).toBe(70);
-    expect(p.grupos[0].status).toBe('bad');
-    expect(p.status).toBe('bad');
+  it('presupuesto sin gastos: porcentajes en cero', () => {
+    const p = analyzeFinances({ ...data, expenseMovements: [], creditCards: [] } as AppFinanceData, day20, 'actual').presupuesto;
+    expect(p.total).toBe(0);
+    expect(p.secciones.tarjetas.pct).toBe(0);
   });
 
   it('ritmo: ingresos del mes contra gastos, con compras por su valor total y sin pagos a tarjeta ni transferencias', () => {
@@ -171,23 +161,16 @@ describe('analyzeFinances', () => {
     expect(analyzeFinances(conDeudas, day20, 'anterior').deudas.items.map(i => i.pagada)).toEqual([false, true, false]);
   });
 
-  it('suscripciones: equivalente mensual y salud según el límite de gastos variables', () => {
+  it('suscripciones: equivalente mensual, % del ingreso y rangos fijos', () => {
     const s = analyzeFinances(data, day20, 'actual').suscripciones;
     expect(s.mensual).toBe(60);              // 50 + 120 / 12
     expect(s.pct).toBe(6);
-    expect([s.sano, s.moderado]).toEqual([5, 10]); // 30 % de gastos variables ÷ 6 y ÷ 3
+    expect([s.sano, s.moderado]).toEqual([5, 10]);
     expect(s.status).toBe('warn');
   });
 
-  it('método personalizado y 30/30/30/10', () => {
-    const c = analyzeFinances({ ...data, analysisMethod: 'custom', customBudgetSplit: { necesidades: 40, deseos: 30, ahorro: 30 } }, day20, 'actual');
-    expect(c.metodo.id).toBe('custom');
-    expect(c.presupuesto.grupos.map(g => g.meta)).toEqual([40, 30]);
-    expect(c.ahorro.meta).toBe(30);
-    const q = analyzeFinances({ ...data, analysisMethod: '30/30/30/10' }, day20, 'actual');
-    expect(q.presupuesto.grupos.map(g => [g.label, g.meta])).toEqual([['Necesidades', 30], ['Gastos fijos', 30], ['Gastos variables', 10]]);
-    expect(q.ahorro.meta).toBe(30);
-    expect(q.suscripciones.moderado).toBeCloseTo(10 / 3);
+  it('ahorro: meta fija del 20 % del ingreso', () => {
+    expect(analyzeFinances(data, day20, 'actual').ahorro.meta).toBe(20);
   });
 
   it('gastos compartidos: el presupuesto cuenta el valor registrado y la base es el ingreso de "Yo"', () => {

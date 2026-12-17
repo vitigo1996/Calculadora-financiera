@@ -10,8 +10,6 @@ import {
   DeudaItem,
   PortfolioAccountItem,
   ExpenseSplitMethod,
-  BudgetMethodId,
-  CustomBudgetSplit,
   PaymentPeriod,
   ExpenseMovement
 } from '../models/finance';
@@ -32,7 +30,6 @@ interface FinanceContextType {
   refreshLiveDolarRate: () => Promise<boolean>;
   updatePeople: (people: PersonProfile[]) => void;
   updateExpenseSplitMethod: (method: ExpenseSplitMethod) => void;
-  updateAnalysisMethod: (method: BudgetMethodId, custom?: CustomBudgetSplit) => void;
   addBilleteraItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; icon?: string }) => void;
   updateBilleteraItem: (id: string, updated: Partial<BilleteraAccountItem>) => void;
   deleteBilleteraItem: (id: string) => void;
@@ -168,15 +165,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setData(prev => ({
       ...prev,
       expenseSplitMethod: method
-    }));
-  };
-
-  // Método de análisis de finanzas (y los porcentajes del personalizado)
-  const updateAnalysisMethod = (method: BudgetMethodId, custom?: CustomBudgetSplit) => {
-    setData(prev => ({
-      ...prev,
-      analysisMethod: method,
-      ...(custom ? { customBudgetSplit: custom } : {})
     }));
   };
 
@@ -637,7 +625,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         refreshLiveDolarRate,
         updatePeople,
         updateExpenseSplitMethod,
-        updateAnalysisMethod,
         addBilleteraItem,
         updateBilleteraItem,
         deleteBilleteraItem,
