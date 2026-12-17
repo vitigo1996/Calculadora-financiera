@@ -361,15 +361,14 @@ export const AnalysisCarousel: React.FC = () => {
                   { label: 'Deuda', value: money(it.saldo) },
                   { label: 'Abono', value: money(it.pagadoMes) },
                   {
-                    label: 'Terminarías',
+                    // Sin abono en el mes: solo el aviso, sin título ni proyección
+                    label: it.cuotasRestantes == null ? '' : 'Terminarías',
                     value: it.cuotasRestantes === 0 ? 'Saldada' : it.cuotasRestantes == null ? 'Sin abono' : it.fin,
-                    extra: it.cuotasRestantes
-                      ? `en ${it.cuotasRestantes} ${it.cuotasRestantes === 1 ? 'mes' : 'meses'} a este ritmo`
-                      : it.cuotasRestantes == null ? (a.partial ? 'este mes' : `en ${a.periodLabel.toLowerCase()}`) : undefined,
+                    extra: it.cuotasRestantes ? `en ${it.cuotasRestantes} ${it.cuotasRestantes === 1 ? 'mes' : 'meses'} a este ritmo` : undefined,
                   },
-                ].map(x => (
-                  <div key={x.label} className="min-w-0 leading-tight">
-                    <p className="text-slate-500 dark:text-slate-400">{x.label}</p>
+                ].map((x, j) => (
+                  <div key={j} className="min-w-0 leading-tight">
+                    <p className="text-slate-500 dark:text-slate-400">{x.label || '\u00a0'}</p>
                     <p className="font-mono font-semibold text-slate-800 dark:text-slate-100 truncate">{x.value}</p>
                     {x.extra && <p className="text-slate-500 dark:text-slate-400">{x.extra}</p>}
                   </div>
