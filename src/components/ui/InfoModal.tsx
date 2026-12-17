@@ -110,7 +110,7 @@ const INFO_CONTENT: Record<string, InfoContent> = {
       'Presupuesto: tus gastos registrados del mes y qué parte del total es cada grupo. Necesidades: lo que coincide por nombre o categoría con Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos variables: el resto, de billeteras y tarjetas. No cuentan los pagos a tarjetas ni las transferencias.',
       'Ritmo: ingresos frente a gastos registrados, día a día. Las compras con tarjeta cuentan por su valor total; no cuentan pagos de tarjetas ni transferencias.',
       'Ahorro: lo que entra al portafolio menos lo que sale. La batería se llena al ahorrar el 20% de tu ingreso.',
-      'Deudas: ✓ si en el mes hay un pago registrado a la deuda. La fecha de fin divide el saldo entre el último abono mensual.',
+      'Deudas: ✓ si en el mes hay un pago registrado a la deuda. Terminarías divide la deuda entre el abono del mes.',
       'Suscripciones: su costo mensual (las anuales ÷ 12) y qué % de tu ingreso es. En el velocímetro: verde hasta 5%, ámbar hasta 10% y rojo más arriba.',
     ],
   },

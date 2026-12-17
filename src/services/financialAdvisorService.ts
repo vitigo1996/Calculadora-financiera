@@ -17,11 +17,11 @@
 //  - Ahorro e inversión: todo lo que entra al portafolio (transferencias e
 //    ingresos) menos lo que sale de él. Meta fija de referencia: 20% del ingreso.
 //  - Deudas: cuántas deudas por pagar (sección Deudas) tienen algún pago
-//    registrado en el mes, con la proyección de su saldo según lo que se abona.
+//    registrado en el mes, con la proyección de su saldo al ritmo del abono del mes.
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate, calculateAllFinances } from './financeCalculations';
+import { toBaseCurrency, parsePurchaseDate, calculateAllFinances, calculateSubscriptionMonthlyCost } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
 
 export type AnalysisMonth = 'actual' | 'anterior';
@@ -60,6 +60,7 @@ interface FinancialAnalysis {
     sano: number;                // Hasta este % es sano
     moderado: number;            // Hasta este % es moderado; más arriba es alto
     status: Status;
+    items: { name: string; mensual: number; anual: boolean }[];
   };
   ritmo: {
     ingresos: number;            // Ingresos registrados en el mes
@@ -87,8 +88,7 @@ interface FinancialAnalysis {
       pagada: boolean;
       saldo: number;             // Saldo pendiente hoy
       pagadoMes: number;         // Abonado en el mes analizado
-      abono: number;             // Último mes con abonos: lo que se abonó
-      cuotasRestantes: number | null; // Meses que faltan a ese ritmo (null sin abonos)
+      cuotasRestantes: number | null; // Meses que faltan al ritmo del abono del mes (null sin abono)
       fin: string | null;        // Mes estimado en que termina: 'may 2028'
     }[];
   };
@@ -207,6 +207,10 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
 
   // ---------- Suscripciones: % del ingreso con rangos fijos ----------
   const pctSubs = pctOf(summary.suscripciones.totalMonthly);
+  const subItems = (data.subscriptions || []).map(sub => {
+    const costo = toBase(calculateSubscriptionMonthlyCost(sub), sub.moneda);
+    return { name: sub.name, mensual: sub.billing === 'yearly' ? costo / 12 : costo, anual: sub.billing === 'yearly' };
+  });
 
   // ---------- Deudas por pagar: pagadas si tienen algún abono registrado en el mes ----------
   const mesActual = now.getFullYear() * 12 + now.getMonth();
@@ -224,17 +228,15 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const items = (data.deudaItems || []).filter(d => d.tipo === 'por_pagar').map(d => {
     const saldo = toBase(d.monto || 0, d.moneda);
     const porMes = abonos.get(d.id);
-    const ultimoMes = porMes ? Math.max(...porMes.keys()) : null;
-    const abono = ultimoMes != null ? porMes!.get(ultimoMes) || 0 : 0;
-    // Al ritmo del último mes con abonos; si este mes ya se abonó, el siguiente es el del mes que viene
-    const cuotasRestantes = saldo <= 0 ? 0 : abono > 0 ? Math.ceil(saldo / abono) : null;
+    const pagadoMes = porMes?.get(from.getFullYear() * 12 + from.getMonth()) || 0;
+    // Al ritmo del abono del mes analizado; si este mes ya se abonó, el siguiente es el del mes que viene
+    const cuotasRestantes = saldo <= 0 ? 0 : pagadoMes > 0 ? Math.ceil(saldo / pagadoMes) : null;
     let fin: string | null = null;
     if (cuotasRestantes) {
-      const ultimo = mesActual + (ultimoMes === mesActual ? 1 : 0) + cuotasRestantes - 1;
+      const ultimo = mesActual + (porMes?.get(mesActual) ? 1 : 0) + cuotasRestantes - 1;
       fin = `${MONTHS_SHORT[ultimo % 12]} ${Math.floor(ultimo / 12)}`;
     }
-    const pagadoMes = porMes?.get(from.getFullYear() * 12 + from.getMonth()) || 0;
-    return { name: d.nombre, pagada: deudasPagadas.has(d.id), saldo, pagadoMes, abono, cuotasRestantes, fin };
+    return { name: d.nombre, pagada: deudasPagadas.has(d.id), saldo, pagadoMes, cuotasRestantes, fin };
   });
   const pagadas = items.filter(i => i.pagada).length;
 
@@ -256,6 +258,7 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       sano: SUBS_SANO,
       moderado: SUBS_MODERADO,
       status: base > 0 ? (pctSubs <= SUBS_SANO ? 'good' : pctSubs <= SUBS_MODERADO ? 'warn' : 'bad') : 'info',
+      items: subItems.sort((a, b) => b.mensual - a.mensual),
     },
     ritmo: {
       ingresos,

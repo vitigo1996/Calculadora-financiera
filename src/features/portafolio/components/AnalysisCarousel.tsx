@@ -207,6 +207,13 @@ export const AnalysisCarousel: React.FC = () => {
       {carga > 0 && <rect x="6" y={9 + (31 * (100 - carga)) / 100} width="16" height={(31 * carga) / 100} rx="2.5" fill={STATUS_COLOR[h.status]} />}
     </svg>
   );
+  const bateriaHorizontal = (
+    <svg width="64" height="30" viewBox="0 0 64 30" className="flex-shrink-0">
+      <rect x="1.5" y="1.5" width="55" height="27" rx="6" fill="none" strokeWidth="3" className="stroke-slate-300 dark:stroke-slate-600" />
+      <rect x="58" y="9" width="5" height="12" rx="1.5" className="fill-slate-300 dark:fill-slate-600" />
+      {carga > 0 && <rect x="5.5" y="5.5" width={(47 * carga) / 100} height="19" rx="3" fill={STATUS_COLOR[h.status]} />}
+    </svg>
+  );
 
   // ----- Suscripciones: velocímetro con zonas sana, moderada y alta -----
   const s = a.suscripciones;
@@ -319,7 +326,14 @@ export const AnalysisCarousel: React.FC = () => {
       title: 'Ahorro e inversión',
       body: () => (
         <div className="space-y-2">
-          {kpi('Ahorrado', money(h.neto), STATUS_TEXT[h.status], sinBase ? undefined : `${pctLabel(h.pct)} de tu ingreso`)}
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Ahorrado</p>
+              <p className={`text-xs font-bold font-mono truncate ${STATUS_TEXT[h.status]}`}>{money(h.neto)}</p>
+              {!sinBase && <p className="text-[10px] text-slate-500 dark:text-slate-400">{pctLabel(h.pct)} de tu ingreso</p>}
+            </div>
+            {bateriaHorizontal}
+          </div>
           {h.cuentas.map((c, i) => (
             <div key={i} className="flex justify-between gap-2 text-xs">
               <span className="text-slate-700 dark:text-slate-200 truncate">{c.name}</span>
@@ -344,12 +358,14 @@ export const AnalysisCarousel: React.FC = () => {
               </div>
               <div className="mt-1 ml-6 grid grid-cols-3 gap-2 text-[10px]">
                 {[
-                  { label: 'Saldo', value: money(it.saldo) },
-                  { label: 'Pagado este mes', value: money(it.pagadoMes) },
+                  { label: 'Deuda', value: money(it.saldo) },
+                  { label: 'Abono', value: money(it.pagadoMes) },
                   {
-                    label: 'Termina',
-                    value: it.cuotasRestantes === 0 ? 'Saldada' : it.cuotasRestantes == null ? 'Sin abonos' : it.fin,
-                    extra: it.cuotasRestantes ? `en ${it.cuotasRestantes} ${it.cuotasRestantes === 1 ? 'mes' : 'meses'}` : undefined,
+                    label: 'Terminarías',
+                    value: it.cuotasRestantes === 0 ? 'Saldada' : it.cuotasRestantes == null ? 'Sin abono' : it.fin,
+                    extra: it.cuotasRestantes
+                      ? `en ${it.cuotasRestantes} ${it.cuotasRestantes === 1 ? 'mes' : 'meses'} a este ritmo`
+                      : it.cuotasRestantes == null ? (a.partial ? 'este mes' : `en ${a.periodLabel.toLowerCase()}`) : undefined,
                   },
                 ].map(x => (
                   <div key={x.label} className="min-w-0 leading-tight">
@@ -368,9 +384,20 @@ export const AnalysisCarousel: React.FC = () => {
       title: 'Suscripciones',
       valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} de tu ingreso`}</span>,
       body: () => (
-        <div className="flex justify-between gap-2 text-xs">
-          <span className="font-bold text-slate-800 dark:text-white">Total mensual</span>
-          <span className="font-mono font-bold text-slate-900 dark:text-white">{money(s.mensual)}/mes</span>
+        <div className="space-y-1.5">
+          {s.items.length === 0 ? <p className="text-xs text-slate-500 dark:text-slate-400">No hay suscripciones registradas.</p> : s.items.map((it, i) => (
+            <div key={i} className="flex items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className="text-slate-700 dark:text-slate-200 truncate">{it.name}</span>
+                {it.anual && <span className="px-1.5 rounded-md text-[9px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex-shrink-0">anual</span>}
+              </span>
+              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 flex-shrink-0">{money(it.mensual)}/mes</span>
+            </div>
+          ))}
+          <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
+            <span className="font-bold text-slate-800 dark:text-white">Total mensual</span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white">{money(s.mensual)}/mes</span>
+          </div>
         </div>
       ),
     },
@@ -503,11 +530,9 @@ export const AnalysisCarousel: React.FC = () => {
   return (
     <div className="h-full flex flex-col">
       {/* Título de la tarjeta visible */}
-      {active !== 0 && (
-        <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">{SLIDES[active]}</p>
-        </div>
-      )}
+      <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
+        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">{active === 0 ? 'Análisis' : SLIDES[active]}</p>
+      </div>
 
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div
