@@ -253,7 +253,7 @@ export const BilleteraView: React.FC = () => {
   return (
     <div className="space-y-6 pb-2 animate-fadeIn">
       {/* Menú Superior Sticky Unificado */}
-      <div className="sticky top-0 z-30 bg-slate-50 dark:bg-slate-900 pt-1 pb-2.5 -mx-3.5 px-3.5 flex items-center justify-center border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs">
+      <div className="sticky top-0 z-30 bg-slate-50 dark:bg-slate-900 pt-1 pb-2.5 -mx-1 px-1 flex items-center justify-center border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs">
         <div className="bg-slate-200/80 dark:bg-slate-800 p-1 rounded-2xl flex items-center gap-1 shadow-inner border border-slate-300/80 dark:border-slate-700/60 w-full sm:w-auto">
           <button
             type="button"
@@ -375,7 +375,16 @@ export const BilleteraView: React.FC = () => {
                           </span>
                         </div>
 
-                        {isEditingBilletera ? (
+                        {/* Editar y eliminar: solo con el modo edición activo */}
+                        {isEditingBilletera && (
+                          <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => openEditBilletera(item)}
+                            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                            title="Editar saldo y cuenta"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -394,14 +403,7 @@ export const BilleteraView: React.FC = () => {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        ) : (
-                          <button
-                            onClick={() => openEditBilletera(item)}
-                            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                            title="Editar saldo y cuenta"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                          </div>
                         )}
                       </div>
                     </div>

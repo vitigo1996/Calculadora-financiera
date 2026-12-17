@@ -202,7 +202,16 @@ export const DeudasSection: React.FC = () => {
                     </div>
                   ) : null}
 
-                  {isEditingDeudas ? (
+                  {/* Editar y eliminar: solo con el modo edición activo */}
+                  {isEditingDeudas && (
+                    <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => openEditDeuda(item)}
+                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                      title="Editar deuda y monto"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       onClick={() => {
                         setConfirmConfig({
@@ -220,14 +229,7 @@ export const DeudasSection: React.FC = () => {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  ) : (
-                    <button
-                      onClick={() => openEditDeuda(item)}
-                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                      title="Editar deuda y monto"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
+                    </div>
                   )}
                 </div>
               </div>

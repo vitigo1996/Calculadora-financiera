@@ -71,7 +71,7 @@ describe('getAnalysisPeriod', () => {
 describe('analyzeFinances', () => {
   const day20 = new Date(2026, 2, 20, 12); // mes actual (1 al 20)
   const data = make({
-    people: [{ id: 'p1', name: 'Yo', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
+    people: [{ id: 'p1', name: 'Principal', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
     billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }, { id: 'b2', nombre: 'Nequi', moneda: 'COP', saldo: 0 }],
     portfolioItems: [{ id: 'pf1', nombre: 'CDT', moneda: 'COP', saldo: 0 }],
     housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 300 }],
@@ -180,7 +180,7 @@ describe('analyzeFinances', () => {
     expect(analyzeFinances(data, day20, 'actual').ahorro.meta).toBe(20);
   });
 
-  it('gastos compartidos: el presupuesto cuenta el valor registrado y la base es el ingreso de "Yo"', () => {
+  it('gastos compartidos: el presupuesto cuenta el valor registrado y la base es el ingreso del principal', () => {
     const shared = {
       ...data,
       mode: 'shared',
@@ -229,7 +229,7 @@ describe('analyzeFinances', () => {
 describe('analyzeFinances: proyección de deudas', () => {
   it('la fecha de fin usa el abono del mes que se mira', () => {
     const data = make({
-      people: [{ id: 'p1', name: 'Yo', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
+      people: [{ id: 'p1', name: 'Principal', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
       billeteraItems: [{ id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 0 }],
       deudaItems: [{ id: 'd1', nombre: 'Carro', monto: 300, moneda: 'COP', tipo: 'por_pagar' }],
       expenseMovements: [

@@ -2,7 +2,7 @@
 // Análisis de finanzas de un mes calendario (el actual, del día 1 a hoy,
 // o el anterior completo), solo con lo registrado en la app.
 //
-// Base: el ingreso mensual de "Yo" configurado en Ajustes (aportante principal).
+// Base: el ingreso mensual del aportante principal configurado en Ajustes.
 //
 //  - Presupuesto: los gastos registrados del mes en tres grupos y su parte del
 //    total gastado. Necesidades: lo que coincide por nombre o categoría con un
@@ -48,7 +48,7 @@ interface FinancialAnalysis {
   partial: boolean;              // true si es el mes actual (aún no termina)
   diasMes: number;
   diasTranscurridos: number;
-  ingresoBase: number;           // Ingreso mensual de "Yo" (Ajustes)
+  ingresoBase: number;           // Ingreso mensual del principal (Ajustes)
   categorias: CategorySpend[];   // Gasto por categoría (diapositiva "Gastos del mes")
   presupuesto: {
     secciones: Record<Seccion, { monto: number; pct: number }>; // pct: parte del total gastado

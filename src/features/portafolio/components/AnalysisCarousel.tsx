@@ -28,7 +28,7 @@ export const AnalysisCarousel: React.FC = () => {
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
   const [month, setMonth] = useState<AnalysisMonth>('actual'); // Mes analizado: actual o anterior
-  const [open, setOpen] = useState<'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones' | null>(null); // Detalle desplegado
+  const [open, setOpen] = useState<'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones'>('presupuesto'); // Siempre hay un análisis visible
   const analysis = useMemo(
     () => analyzeFinances(data, now, month),
     [data, month, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
@@ -253,7 +253,6 @@ export const AnalysisCarousel: React.FC = () => {
 
   // ----- Detalle de cada gráfico -----
   type Panel = 'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones';
-  const toggle = (k: Panel) => setOpen(open === k ? null : k);
   const kpi = (label: string, value: string, color = 'text-slate-900 dark:text-white', sub?: string) => (
     <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 min-w-0">
       <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
@@ -418,14 +417,14 @@ export const AnalysisCarousel: React.FC = () => {
     <>
       {monthSwitch}
 
-      {/* Fila deslizable de gráficos; al tocar uno se abre su análisis */}
+      {/* Fila deslizable de gráficos; el tocado muestra su análisis (siempre hay uno activo) */}
       <div className="-mx-4 px-4 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tiles.map(t => (
           <button
             key={t.k}
             type="button"
-            onClick={() => toggle(t.k)}
-            aria-expanded={open === t.k}
+            onClick={() => setOpen(t.k)}
+            aria-pressed={open === t.k}
             className={`w-[84px] flex-shrink-0 rounded-2xl border px-1 pt-2 pb-1.5 flex flex-col items-center transition-colors ${
               open === t.k
                 ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30'
@@ -438,17 +437,13 @@ export const AnalysisCarousel: React.FC = () => {
         ))}
       </div>
 
-      {open ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 p-3 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">{paneles[open].title}</p>
-            {paneles[open].valor && <span>{paneles[open].valor}</span>}
-          </div>
-          {paneles[open].body()}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-900 p-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="text-sm font-bold text-slate-900 dark:text-white">{paneles[open].title}</p>
+          {paneles[open].valor && <span>{paneles[open].valor}</span>}
         </div>
-      ) : (
-        <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">Toca un gráfico para ver su análisis</p>
-      )}
+        {paneles[open].body()}
+      </div>
     </>
   );
 

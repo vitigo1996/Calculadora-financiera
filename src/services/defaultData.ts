@@ -8,7 +8,7 @@ export const initialFinanceData: AppFinanceData = {
   people: [
     {
       id: 'p-1',
-      name: 'Yo',
+      name: 'Principal',
       monthlyIncome: 0,
       healthPensionRate: 0.08,
       enabled: true

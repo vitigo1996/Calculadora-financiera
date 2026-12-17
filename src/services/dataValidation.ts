@@ -127,6 +127,10 @@ export function validateFinanceData(raw: unknown): ValidationResult {
     result.dolarRate = rate;
   }
   if ((result.people as unknown[]).length === 0) result.people = initialFinanceData.people;
+  // El aportante principal antes se llamaba "Yo"
+  for (const p of result.people as { name?: unknown }[]) {
+    if (p && p.name === 'Yo') p.name = 'Principal';
+  }
   if (typeof result.lastUpdated !== 'string') result.lastUpdated = new Date().toISOString();
 
   return { ok: true, data: result as unknown as AppFinanceData, warnings };

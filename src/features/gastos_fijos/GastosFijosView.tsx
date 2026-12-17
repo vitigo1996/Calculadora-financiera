@@ -324,7 +324,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                                   ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 shadow-sm'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300/80 dark:border-transparent'
                               }`}
-                              title={isSharedItem ? 'Gasto compartido entre personas' : 'Gasto individual (100% Yo)'}
+                              title={isSharedItem ? 'Gasto compartido entre personas' : 'Gasto individual (100% Principal)'}
                             >
                               <Users className="w-3.5 h-3.5" />
                             </button>
@@ -498,7 +498,7 @@ export const GastosFijosView: React.FC<{ hideHeader?: boolean; only?: 'vivienda'
                                   ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 shadow-sm'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300/80 dark:border-transparent'
                               }`}
-                              title={isSharedOb ? 'Obligación compartida entre personas' : 'Obligación individual (100% Yo)'}
+                              title={isSharedOb ? 'Obligación compartida entre personas' : 'Obligación individual (100% Principal)'}
                             >
                               <Users className="w-3.5 h-3.5" />
                             </button>

@@ -12,7 +12,9 @@ import {
   Sliders,
   RefreshCw,
   ChevronRight,
-  ChevronDown,
+  ChevronLeft,
+  Check,
+  User,
   Wallet,
   Eye,
   EyeOff,
@@ -52,8 +54,9 @@ export const AjustesView: React.FC = () => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showAcercaDe, setShowAcercaDe] = useState(false);
-  const [isRecordatorioExpanded, setIsRecordatorioExpanded] = useState(false);
-  const [isRespaldoExpanded, setIsRespaldoExpanded] = useState(false);
+  // Menú abierto dentro de Ajustes (se vuelve con el botón de regreso)
+  type Menu = 'perfil' | 'ingresos' | 'reparto' | 'recordatorio' | 'respaldo';
+  const [menu, setMenu] = useState<Menu | null>(null);
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
   const cambiarRecordatorio = async (c: ReminderConfig) => {
@@ -92,7 +95,6 @@ export const AjustesView: React.FC = () => {
     }
     setPendingImport(result.data);
   };
-  const [isIngresosExpanded, setIsIngresosExpanded] = useState(false);
 
   // Asegurar 4 aportantes fijos
   const getPerson = (index: number): PersonProfile => {
@@ -101,7 +103,7 @@ export const AjustesView: React.FC = () => {
     }
     return {
       id: `p-${index + 1}`,
-      name: index === 0 ? 'Yo' : `Persona ${index + 1}`,
+      name: index === 0 ? 'Principal' : `Persona ${index + 1}`,
       monthlyIncome: 0,
       healthPensionRate: index === 0 ? 0.08 : 0,
       enabled: index === 0
@@ -136,12 +138,176 @@ export const AjustesView: React.FC = () => {
   // Calcular total de ingreso familiar
   const totalCombinedIncome = peopleList.reduce((sum, p) => sum + (p.monthlyIncome || 0), 0);
 
+  const ICON_BOX = 'w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0';
+  const SPLIT_OPTIONS: { value: ExpenseSplitMethod; label: string }[] = [
+    { value: 'proportional', label: 'Proporcional (%)' },
+    { value: 'equal', label: '50 / 50 Equitativo' }
+  ];
+
+  // Fila que abre un menú
+  const filaMenu = (icon: React.ReactNode, label: string, onClick: () => void, right?: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <div className={ICON_BOX}>{icon}</div>
+        <h4 className="font-bold text-slate-800 dark:text-white text-sm">{label}</h4>
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        {right}
+        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
+      </div>
+    </button>
+  );
+
+  // Menú con botón para volver (a Perfil o a Ajustes)
+  const subMenu = (padre: Menu | null, titulo: string, icon: React.ReactNode, contenido: React.ReactNode) => (
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() => setMenu(padre)}
+        className="flex items-center gap-1.5 px-2 text-sm font-bold text-blue-600 dark:text-blue-400"
+      >
+        <ChevronLeft className="w-4 h-4" /> {padre === 'perfil' ? 'Perfil' : 'Ajustes'}
+      </button>
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors divide-y divide-slate-200 dark:divide-slate-800">
+        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
+            {icon}
+          </div>
+          <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">{titulo}</span>
+        </div>
+        {contenido}
+      </div>
+    </div>
+  );
+
+  const menus: Record<Menu, () => React.ReactNode> = {
+    perfil: () => subMenu(null, 'Perfil', <User className="w-4 h-4" />, (
+      <>
+        {filaMenu(<Wallet className="w-4 h-4" />, 'Ingresos', () => setMenu('ingresos'), (
+          <span className="font-mono font-bold text-xs sm:text-sm text-blue-600 dark:text-blue-400">{formatCurrency(totalCombinedIncome)}</span>
+        ))}
+        {filaMenu(<Sliders className="w-4 h-4" />, 'Método de reparto', () => setMenu('reparto'), (
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{SPLIT_OPTIONS.find(o => o.value === splitMethod)?.label}</span>
+        ))}
+      </>
+    )),
+    ingresos: () => subMenu('perfil', 'Ingresos', <Wallet className="w-4 h-4" />, (
+      <>
+        {[0, 1, 2, 3].map((idx) => {
+          const person = peopleList[idx];
+          const label = idx === 0 ? 'Principal' : `Persona ${idx + 1}`;
+
+          return (
+            <div key={idx} className="px-4 py-3 flex items-center justify-between gap-3">
+              <span className="font-semibold text-slate-700 dark:text-slate-200 text-xs truncate">
+                {label}
+              </span>
+
+              <AmountCalculatorInput
+                label=""
+                value={person.monthlyIncome ? String(person.monthlyIncome) : ''}
+                onChange={v => handleUpdateIncome(idx, parseFloat(v) || 0)}
+                className="w-44 flex-shrink-0"
+              />
+            </div>
+          );
+        })}
+      </>
+    )),
+    reparto: () => subMenu('perfil', 'Método de reparto', <Sliders className="w-4 h-4" />, (
+      <>
+        {SPLIT_OPTIONS.map(o => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => updateExpenseSplitMethod(o.value)}
+            className="w-full p-4 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left"
+          >
+            <span className={`text-sm font-bold ${splitMethod === o.value ? 'text-blue-600 dark:text-blue-400' : 'text-slate-800 dark:text-white'}`}>{o.label}</span>
+            {splitMethod === o.value && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />}
+          </button>
+        ))}
+      </>
+    )),
+    recordatorio: () => subMenu(null, 'Recordatorio', <Bell className="w-4 h-4" />, (
+      <>
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="block font-semibold text-slate-700 dark:text-slate-200 text-xs">Aviso diario</span>
+            <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Si en el día no registras nada</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => cambiarRecordatorio({ ...reminder, enabled: !reminder.enabled })}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all flex-shrink-0 ${
+              reminder.enabled
+                ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
+                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
+            }`}
+          >
+            {reminder.enabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+            <span>{reminder.enabled ? 'Activo' : 'Apagado'}</span>
+          </button>
+        </div>
+        {reminder.enabled && (
+          <div className="px-4 py-3 flex items-center justify-between gap-3">
+            <span className="font-semibold text-slate-700 dark:text-slate-200 text-xs">Hora del aviso</span>
+            <input
+              type="time"
+              value={reminder.time}
+              onChange={e => e.target.value && cambiarRecordatorio({ ...reminder, time: e.target.value })}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700 dark:[color-scheme:dark]"
+            />
+          </div>
+        )}
+        {reminder.enabled && reminderSinPermiso && (
+          <p className="px-4 py-3 text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
+            Permite las notificaciones de Mis Finanzas en los ajustes del teléfono para recibir el aviso.
+          </p>
+        )}
+      </>
+    )),
+    respaldo: () => subMenu(null, 'Respaldo de datos', <Database className="w-4 h-4" />, (
+      <div className="px-4 py-3 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => runExport('json')}
+          className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+        >
+          <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          Exportar respaldo
+        </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+        >
+          <Upload className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+          Importar respaldo
+        </button>
+        <button
+          type="button"
+          onClick={() => runExport('excel')}
+          className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+        >
+          <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          Exportar Excel
+        </button>
+      </div>
+    )),
+  };
+
   // ==========================================
   // VISTA PRINCIPAL: MENÚ GENERAL DE AJUSTES
   // ==========================================
   return (
     <div className="space-y-6 animate-fadeIn pb-24">
-      {/* Contenedor Principal Unificado con divisiones idénticas */}
+      {menu ? menus[menu]() : (
+      /* Contenedor Principal Unificado con divisiones idénticas */
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors divide-y divide-slate-200 dark:divide-slate-800">
         {/* Encabezado */}
         <div className="p-4 rounded-t-3xl bg-slate-100 dark:bg-slate-800/70 flex items-center gap-2.5">
@@ -151,6 +317,9 @@ export const AjustesView: React.FC = () => {
           <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">AJUSTES</span>
           <InfoButton onClick={() => setInfoModalTitle('Ajustes')} />
         </div>
+
+        {/* 0. PERFIL: ingresos y método de reparto */}
+        {filaMenu(<User className="w-4 h-4" />, 'Perfil', () => setMenu('perfil'))}
 
         {/* 1. MODO VISUAL */}
         <div className="p-4 flex items-center justify-between">
@@ -240,195 +409,13 @@ export const AjustesView: React.FC = () => {
           />
         </div>
 
-        {/* 4. INGRESOS (BOTÓN CON SUBMENÚ DINÁMICO) */}
-        <div className="transition-colors">
-          <button
-            type="button"
-            onClick={() => setIsIngresosExpanded(!isIngresosExpanded)}
-            className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-                <Wallet className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="font-bold text-slate-800 dark:text-white text-sm">Ingresos</h4>
-              </div>
-            </div>
+        {/* 4. RECORDATORIO */}
+        {filaMenu(<Bell className="w-4 h-4" />, 'Recordatorio', () => setMenu('recordatorio'))}
 
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-xs sm:text-sm text-blue-600 dark:text-blue-400">
-                {formatCurrency(totalCombinedIncome)}
-              </span>
-              <div className="flex items-center text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors">
-                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isIngresosExpanded ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
-              </div>
-            </div>
-          </button>
+        {/* 5. RESPALDO DE DATOS */}
+        {filaMenu(<Database className="w-4 h-4" />, 'Respaldo de datos', () => setMenu('respaldo'))}
 
-          {/* Submenú desplegable de los 4 ingresos */}
-          {isIngresosExpanded && (
-            <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200/70 dark:divide-slate-800/70 animate-fadeIn">
-              {[0, 1, 2, 3].map((idx) => {
-                const person = peopleList[idx];
-                const label = idx === 0 ? 'Yo' : `Persona ${idx + 1}`;
-
-                return (
-                  <div key={idx} className="px-4 py-3 flex items-center justify-between gap-3">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200 text-xs truncate">
-                      {label}
-                    </span>
-
-                    <AmountCalculatorInput
-                      label=""
-                      value={person.monthlyIncome ? String(person.monthlyIncome) : ''}
-                      onChange={v => handleUpdateIncome(idx, parseFloat(v) || 0)}
-                      className="w-44 flex-shrink-0"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* 5. MÉTODO DE REPARTO */}
-        <div className="p-4 flex items-center justify-between gap-2 sm:gap-3 relative z-30">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-              <Sliders className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h4 className="font-bold text-slate-800 dark:text-white text-sm leading-tight">
-                <span>Método de</span>
-                <span className="block">Reparto</span>
-              </h4>
-            </div>
-          </div>
-
-          <CustomSelect
-            value={splitMethod}
-            onChange={(val) => updateExpenseSplitMethod(val as ExpenseSplitMethod)}
-            options={[
-              { value: 'proportional', label: 'Proporcional (%)' },
-              { value: 'equal', label: '50 / 50 Equitativo' }
-            ]}
-            fullWidth={false}
-            align="right"
-            className="w-40 sm:w-48"
-          />
-        </div>
-
-        {/* 6. RECORDATORIO DIARIO (DESPLEGABLE) */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setIsRecordatorioExpanded(!isRecordatorioExpanded)}
-            className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-                <Bell className="w-4 h-4" />
-              </div>
-              <h4 className="font-bold text-slate-800 dark:text-white text-sm">Recordatorio</h4>
-            </div>
-            <ChevronDown className={`w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-transform duration-200 ${isRecordatorioExpanded ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
-          </button>
-          {isRecordatorioExpanded && (
-            <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200/70 dark:divide-slate-800/70 animate-fadeIn">
-              <div className="px-4 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="block font-semibold text-slate-700 dark:text-slate-200 text-xs">Aviso diario</span>
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Si en el día no registras nada</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => cambiarRecordatorio({ ...reminder, enabled: !reminder.enabled })}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold border shadow-sm transition-all flex-shrink-0 ${
-                    reminder.enabled
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-blue-500/20'
-                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700'
-                  }`}
-                >
-                  {reminder.enabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
-                  <span>{reminder.enabled ? 'Activo' : 'Apagado'}</span>
-                </button>
-              </div>
-              {reminder.enabled && (
-                <div className="px-4 py-3 flex items-center justify-between gap-3">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 text-xs">Hora del aviso</span>
-                  <input
-                    type="time"
-                    value={reminder.time}
-                    onChange={e => e.target.value && cambiarRecordatorio({ ...reminder, time: e.target.value })}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300/80 dark:border-slate-700 dark:[color-scheme:dark]"
-                  />
-                </div>
-              )}
-              {reminder.enabled && reminderSinPermiso && (
-                <p className="px-4 py-3 text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
-                  Permite las notificaciones de Mis Finanzas en los ajustes del teléfono para recibir el aviso.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* 7. RESPALDO DE DATOS (DESPLEGABLE) */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setIsRespaldoExpanded(!isRespaldoExpanded)}
-            className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40 shadow-xs flex-shrink-0">
-                <Database className="w-4 h-4" />
-              </div>
-              <h4 className="font-bold text-slate-800 dark:text-white text-sm">Respaldo de datos</h4>
-            </div>
-            <ChevronDown className={`w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-transform duration-200 ${isRespaldoExpanded ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
-          </button>
-          {isRespaldoExpanded && (
-            <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 animate-fadeIn">
-              <div className="px-4 py-3 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => runExport('json')}
-                  className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Exportar respaldo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  <Upload className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  Importar respaldo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => runExport('excel')}
-                  className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  Exportar Excel
-                </button>
-              </div>
-            </div>
-          )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={handleImportFile}
-          />
-        </div>
-
-        {/* 8. TUTORIAL */}
+        {/* 6. TUTORIAL */}
         <button
           type="button"
           onClick={() => setShowTutorial(true)}
@@ -443,7 +430,7 @@ export const AjustesView: React.FC = () => {
           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
         </button>
 
-        {/* 9. ACERCA DE */}
+        {/* 7. ACERCA DE */}
         <button
           type="button"
           onClick={() => setShowAcercaDe(true)}
@@ -458,7 +445,7 @@ export const AjustesView: React.FC = () => {
           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-white transition-colors" />
         </button>
 
-        {/* 10. RESTABLECER */}
+        {/* 8. RESTABLECER */}
         <button
           type="button"
           onClick={() => setShowResetConfirm(true)}
@@ -476,6 +463,16 @@ export const AjustesView: React.FC = () => {
         </button>
 
       </div>
+      )}
+
+      {/* Selector de archivo para importar (fuera de los menús) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={handleImportFile}
+      />
 
       <TutorialModal isOpen={showTutorial} onClose={() => setShowTutorial(false)} />
       <AcercaDeModal isOpen={showAcercaDe} onClose={() => setShowAcercaDe(false)} />

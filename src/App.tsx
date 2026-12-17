@@ -130,7 +130,7 @@ const AppContent: React.FC = () => {
           </div>
         )}
         <main
-          className="flex-1 w-full px-3.5 pt-3 pb-24 overflow-x-clip"
+          className="flex-1 w-full px-1 pt-3 pb-24 overflow-x-clip"
         >
           {/* La clave fuerza la animación al cambiar de pestaña */}
           <div key={activeTab} className={swipeDir === 'left' ? 'animate-slideFromRight' : swipeDir === 'right' ? 'animate-slideFromLeft' : ''}>

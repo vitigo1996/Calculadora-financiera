@@ -31,6 +31,16 @@ describe('dataValidation: importación de respaldos (punto 9)', () => {
     expect('customBudgetSplit' in r.data).toBe(false);
   });
 
+  it('renombra al aportante "Yo" como "Principal"', () => {
+    const r = validateFinanceData({
+      mode: 'single', dolarRate: 4000,
+      people: [{ id: 'p1', name: 'Yo', monthlyIncome: 100 }, { id: 'p2', name: 'Ana', monthlyIncome: 50 }],
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.people.map(p => p.name)).toEqual(['Principal', 'Ana']);
+  });
+
   it('rechaza JSON mal formado', () => {
     const r = parseBackupText('{ esto no es json');
     expect(r.ok).toBe(false);

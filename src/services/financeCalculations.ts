@@ -17,8 +17,8 @@ interface PortfolioSlice {
 
 export interface CalculatedSummary {
   ingresos: {
-    principal: number;   // Ingreso mensual de "Yo" (aportante principal) en moneda base
-    ratioYo: number;     // Proporción que aporta "Yo" a los gastos compartidos
+    principal: number;   // Ingreso mensual del aportante principal en moneda base
+    ratioYo: number;     // Proporción que aporta el principal a los gastos compartidos
     isShared: boolean;
   };
   suscripciones: {
@@ -178,7 +178,7 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   const totalIncome = activePeople.reduce((sum, p) => sum + toBase(p.monthlyIncome || 0, p.moneda), 0);
   const p1Income = p1 ? toBase(p1.monthlyIncome || 0, p1.moneda) : 0;
 
-  // Proporción de "Yo" en los gastos compartidos según el método de reparto
+  // Proporción del principal en los gastos compartidos según el método de reparto
   let h4 = 1.0;
   if (isShared) {
     const splitMethod = data.expenseSplitMethod || 'proportional';
@@ -193,11 +193,11 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   }
   const myShare = (amount: number, shared?: boolean) => (shared !== false && isShared ? amount * h4 : amount);
 
-  // Vivienda: parte de "Yo" de cada gasto
+  // Vivienda: parte del principal de cada gasto
   const m4_vivienda = (data.housingExpenses || []).reduce(
     (sum, item) => sum + myShare(toBase(item.totalAmount || 0, item.moneda), item.isShared), 0);
 
-  // Obligaciones: cuota mensual (parte de "Yo")
+  // Obligaciones: cuota mensual (parte del principal)
   const m6_obligaciones = (data.obligations || []).reduce(
     (sum, ob) => sum + myShare(toBase(obligationMonthlyAmount(ob), ob.moneda), ob.isShared), 0);
 
