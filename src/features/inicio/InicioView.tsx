@@ -37,7 +37,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Encabezado: botón del menú principal (Perfil, Ajustes y Análisis) */}
+      {/* Encabezado: botón del menú principal (Perfil, Análisis y ajustes) */}
       <header className="flex items-center px-1 -mb-1">
         <button
           type="button"

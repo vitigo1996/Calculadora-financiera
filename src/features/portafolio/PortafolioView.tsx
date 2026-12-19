@@ -4,15 +4,14 @@ import { formatCurrency, convertToBase } from '../../services/financeCalculation
 import { PortfolioAccountItem } from '../../models/finance';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
-import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
+import { InfoModal } from '../../components/ui/InfoModal';
+import { Encabezado, BotonEditar, BotonAgregar } from '../../components/ui/Encabezado';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import {
   Briefcase,
   Edit2,
-  Plus,
   Trash2,
   X,
-  Check,
   Globe,
   RefreshCw,
   GripVertical,
@@ -103,154 +102,120 @@ export const PortafolioView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      {/* Recuadro Portafolio */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-600 text-white border-2 border-indigo-400 dark:border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-              <Briefcase className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
-                PORTAFOLIO
-              </span>
-              <InfoButton onClick={() => setInfoModalTitle('Portafolio')} />
-            </div>
-          </div>
+    <div className="animate-fadeIn">
+      {/* Activos */}
+      <Encabezado icon={<Briefcase className="w-4 h-4" />} titulo="Portafolio" onInfo={() => setInfoModalTitle('Portafolio')}>
+        {(data.portfolioItems || []).length > 0 && (
+          <BotonEditar activo={isEditingPortfolio} onClick={() => setIsEditingPortfolio(!isEditingPortfolio)} title="Editar Portafolio" />
+        )}
+        <BotonAgregar onClick={openCreateModal} title="Agregar Activo" />
+      </Encabezado>
 
-          {/* Botones de acción: Editar y Agregar (+) */}
-          <div className="flex items-center gap-2">
-            {(data.portfolioItems || []).length > 0 && (
-              <button
-                onClick={() => setIsEditingPortfolio(!isEditingPortfolio)}
-                className={`p-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center shadow-sm ${
-                  isEditingPortfolio
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300/80 dark:border-transparent'
+      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+        {(!data.portfolioItems || data.portfolioItems.length === 0) ? (
+          <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
+            No tienes activos en tu portafolio. Toca <strong>+</strong> para registrar uno.
+          </div>
+        ) : (
+          data.portfolioItems.map((item, idx) => {
+            const itemMoneda = item.moneda || 'COP';
+            const isDiff = itemMoneda !== baseCurrency;
+            const equivalentInBase = convertToBase(item.saldo, itemMoneda, baseCurrency, dolarRate);
+
+            return (
+              <div
+                key={item.id}
+                draggable={isEditingPortfolio}
+                onDragStart={(e) => {
+                  setDraggedPortfolioIdx(idx);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (draggedPortfolioIdx !== null && draggedPortfolioIdx !== idx) {
+                    reorderPortfolioItems(draggedPortfolioIdx, idx);
+                  }
+                  setDraggedPortfolioIdx(null);
+                }}
+                onDragEnd={() => setDraggedPortfolioIdx(null)}
+                className={`px-4 py-3 min-h-[58px] transition-all flex items-center justify-between ${
+                  isEditingPortfolio ? 'cursor-move select-none' : ''
                 }`}
-                title={isEditingPortfolio ? 'Listo' : 'Editar Portafolio'}
               >
-                {isEditingPortfolio ? <Check className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
-              </button>
-            )}
-
-            <button
-              onClick={openCreateModal}
-              className="p-2 rounded-xl text-xs font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800/40 hover:bg-blue-200 transition-all flex items-center justify-center shadow-sm"
-              title="Agregar Activo"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="divide-y divide-slate-200 dark:divide-slate-800">
-          {(!data.portfolioItems || data.portfolioItems.length === 0) ? (
-            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-              No tienes activos en tu portafolio. Toca <strong>+</strong> para registrar uno.
-            </div>
-          ) : (
-            data.portfolioItems.map((item, idx) => {
-              const itemMoneda = item.moneda || 'COP';
-              const isDiff = itemMoneda !== baseCurrency;
-              const equivalentInBase = convertToBase(item.saldo, itemMoneda, baseCurrency, dolarRate);
-
-              return (
-                <div
-                  key={item.id}
-                  draggable={isEditingPortfolio}
-                  onDragStart={(e) => {
-                    setDraggedPortfolioIdx(idx);
-                    e.dataTransfer.effectAllowed = 'move';
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (draggedPortfolioIdx !== null && draggedPortfolioIdx !== idx) {
-                      reorderPortfolioItems(draggedPortfolioIdx, idx);
-                    }
-                    setDraggedPortfolioIdx(null);
-                  }}
-                  onDragEnd={() => setDraggedPortfolioIdx(null)}
-                  className={`p-4 bg-white dark:bg-slate-900 transition-all flex items-center justify-between ${
-                    isEditingPortfolio ? 'cursor-move select-none' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    {/* Indicador de arrastre cuando se está editando */}
-                    {isEditingPortfolio && (
-                      <div className="text-slate-400 dark:text-slate-500 cursor-grab active:cursor-grabbing p-1 flex-shrink-0">
-                        <GripVertical className="w-4 h-4" />
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <h4 className="font-bold text-slate-800 dark:text-white text-sm truncate">
-                        {item.nombre}
-                      </h4>
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  {/* Indicador de arrastre cuando se está editando */}
+                  {isEditingPortfolio && (
+                    <div className="text-slate-400 dark:text-slate-500 cursor-grab active:cursor-grabbing p-1 flex-shrink-0">
+                      <GripVertical className="w-4 h-4" />
                     </div>
-                  </div>
+                  )}
 
-                  {/* Lado Derecho: Saldo y Botón de Edición / Eliminar */}
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <div className="text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {isDiff && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 flex-shrink-0">
-                            {itemMoneda}
-                          </span>
-                        )}
-                        <span className="font-mono font-bold text-sm text-slate-800 dark:text-white">
-                          {hideBalances ? '••••••' : formatCurrency(item.saldo, itemMoneda)}
-                        </span>
-                      </div>
-                      {isDiff && (
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block">
-                          {hideBalances ? '≈ ••••••' : formatCurrency(equivalentInBase, baseCurrency)}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Editar y eliminar: solo con el modo edición activo */}
-                    {isEditingPortfolio && (
-                      <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => openEditModal(item)}
-                        className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                        title="Editar activo"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirmConfig({
-                            isOpen: true,
-                            title: 'Eliminar Activo',
-                            message: `¿Estás seguro de eliminar "${item.nombre}"?`,
-                            confirmText: 'Sí, eliminar',
-                            cancelText: 'Cancelar',
-                            variant: 'danger',
-                            onConfirm: () => deletePortfolioItem(item.id)
-                          });
-                        }}
-                        className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
-                        title="Eliminar activo"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <h4 className="font-bold text-slate-800 dark:text-white text-sm truncate">
+                      {item.nombre}
+                    </h4>
                   </div>
                 </div>
-              );
-            })
-          )}
-        </div>
+
+                {/* Lado Derecho: Saldo y Botón de Edición / Eliminar */}
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <div className="text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {isDiff && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 flex-shrink-0">
+                          {itemMoneda}
+                        </span>
+                      )}
+                      <span className="font-mono font-bold text-sm text-slate-800 dark:text-white">
+                        {hideBalances ? '••••••' : formatCurrency(item.saldo, itemMoneda)}
+                      </span>
+                    </div>
+                    {isDiff && (
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block">
+                        {hideBalances ? '≈ ••••••' : formatCurrency(equivalentInBase, baseCurrency)}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Editar y eliminar: solo con el modo edición activo */}
+                  {isEditingPortfolio && (
+                    <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => openEditModal(item)}
+                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
+                      title="Editar activo"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmConfig({
+                          isOpen: true,
+                          title: 'Eliminar Activo',
+                          message: `¿Estás seguro de eliminar "${item.nombre}"?`,
+                          confirmText: 'Sí, eliminar',
+                          cancelText: 'Cancelar',
+                          variant: 'danger',
+                          onConfirm: () => deletePortfolioItem(item.id)
+                        });
+                      }}
+                      className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
+                      title="Eliminar activo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Modal: Crear / Editar Item de Portafolio */}

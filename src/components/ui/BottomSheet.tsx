@@ -1,12 +1,14 @@
 // =============================================================
 // Ventana que sube desde abajo hasta donde llega su contenido
 // (como máximo, casi toda la pantalla).
-// Se cierra tocando el fondo o deslizándola hacia abajo desde la
-// barra superior, o desde el contenido cuando está arriba del todo.
+// Arriba muestra el título de la sección. Se cierra tocando el
+// fondo o deslizándola hacia abajo desde la barra superior, o
+// desde el contenido cuando está arriba del todo.
 // =============================================================
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ModalPortal } from './ModalPortal';
+import { EncabezadoContext } from './Encabezado';
 
 interface BottomSheetProps {
   isOpen: boolean;                       // false: se anima hacia abajo y luego avisa con onExited
@@ -23,6 +25,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, onExi
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false); // Posición arriba (abierta) para la transición
+  const [lugar, setLugar] = useState<HTMLDivElement | null>(null); // Donde va el título de la sección
 
   // Subir al abrir y bajar al cerrar
   useEffect(() => {
@@ -107,22 +110,29 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, onExi
           className={`absolute inset-x-0 bottom-0 max-w-md mx-auto flex flex-col bg-slate-50 dark:bg-slate-900 rounded-t-3xl shadow-2xl transition-transform ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}
           style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 2.5rem)', transitionDuration: `${DURACION}ms` }}
         >
-          {/* Barra para deslizar (y flecha para volver un paso dentro de la sección) */}
-          <div data-sheet-handle className="relative flex-shrink-0 h-11 flex items-center justify-center cursor-grab">
-            <span className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                aria-label="Volver"
-                className="absolute left-2 top-1/2 -translate-y-1/2 p-1 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
-              >
-                <ChevronLeft className="w-7 h-7" />
-              </button>
-            )}
+          {/* Barra para deslizar y, debajo, el título de la sección (con la flecha para volver un paso) */}
+          <div data-sheet-handle className="flex-shrink-0 cursor-grab">
+            <div className="h-6 flex items-end justify-center">
+              <span className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+            </div>
+            <div className={`min-h-[60px] pt-3 pb-3 pr-4 flex items-center gap-1 ${onBack ? 'pl-2' : 'pl-5'}`}>
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  aria-label="Volver"
+                  className="p-1 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex-shrink-0"
+                >
+                  <ChevronLeft className="w-7 h-7" />
+                </button>
+              )}
+              <div ref={setLugar} className="flex-1 min-w-0 flex" />
+            </div>
           </div>
           <div ref={scrollRef} className="min-h-0 overflow-y-auto overscroll-contain px-1" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}>
-            {children}
+            <EncabezadoContext.Provider value={lugar}>
+              {children}
+            </EncabezadoContext.Provider>
           </div>
         </div>
       </div>

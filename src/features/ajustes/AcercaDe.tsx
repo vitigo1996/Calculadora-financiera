@@ -1,6 +1,6 @@
 // =============================================================
 // Acerca de: nombre, versión, desarrollador y privacidad.
-// Contenido del menú "Acerca de" en Ajustes.
+// Contenido de la pantalla "Acerca de" del menú principal.
 // =============================================================
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';

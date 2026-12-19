@@ -13,7 +13,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
-import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
+import { InfoModal } from '../../components/ui/InfoModal';
+import { Encabezado } from '../../components/ui/Encabezado';
 import { useSubNav } from '../../context/NavContext';
 
 type BudgetSection = 'vivienda' | 'obligaciones' | 'tarjetas';
@@ -111,52 +112,45 @@ export const PresupuestoView: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6 pb-2 animate-fadeIn">
+    <div className="animate-fadeIn">
       {detail !== null ? (
         /* Sección abierta desde una fila del presupuesto */
-        <div className="space-y-4">
+        <>
           {detail === 'vivienda' && <GastosFijosView only="vivienda" />}
           {detail === 'obligaciones' && <GastosFijosView only="obligaciones" />}
           {detail === 'tarjetas' && <TarjetasView />}
-        </div>
+        </>
       ) : (
-        <div className="space-y-6">
+        <>
+          <Encabezado icon={<Receipt className="w-4 h-4" />} titulo="Presupuesto" onInfo={() => setInfoModalTitle('Presupuesto')} />
+
           {/* Secciones del presupuesto: al tocarlas se abre su detalle para editar */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-            <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-                <Receipt className="w-4 h-4" />
-              </div>
-              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">PRESUPUESTO</span>
-              <InfoButton onClick={() => setInfoModalTitle('Presupuesto')} />
-            </div>
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-              {budgetRows.map(row => {
-                const Icon = row.icon;
-                return (
-                  <button
-                    key={row.id}
-                    type="button"
-                    onClick={() => setDetail(row.id)}
-                    className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 active:bg-slate-100 dark:active:bg-slate-800 transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className="w-5 h-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                      <span className="font-bold text-slate-900 dark:text-white">{row.label}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <span className="font-bold font-mono text-blue-700 dark:text-blue-400">
-                        {formatCurrency(row.amount)}
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+            {budgetRows.map(row => {
+              const Icon = row.icon;
+              return (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => setDetail(row.id)}
+                  className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-100 dark:hover:bg-slate-800/50 active:bg-slate-200/70 dark:active:bg-slate-800 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon className="w-5 h-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                    <span className="font-bold text-slate-900 dark:text-white">{row.label}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <span className="font-bold font-mono text-blue-700 dark:text-blue-400">
+                      {formatCurrency(row.amount)}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+              );
+            })}
 
             {/* Total del presupuesto */}
-            <div className="px-4 py-2.5 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60">
+            <div className="px-4 py-2.5 flex items-center justify-between">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Total gastos
               </span>
@@ -164,54 +158,36 @@ export const PresupuestoView: React.FC = () => {
                 {formatCurrency(pres.m7_totalGastos)}
               </span>
             </div>
-          </div>
 
-          {/* Mitad de Mes y Fin de Mes (debajo del presupuesto) */}
-          <div className="grid grid-cols-2 gap-3">
-            {/* Bloque 1: Mitad de Mes */}
-            <div className="bg-white dark:bg-slate-900 py-4 pl-3.5 pr-2.5 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex items-center justify-between gap-1.5">
-              <div className="min-w-0">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Mitad de Mes
-                </span>
-                <div className="text-[15px] leading-tight font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tighter break-all">
-                  {formatCurrency(totalMitadDeMes)}
+            {/* Mitad de Mes y Fin de Mes, separados por una línea */}
+            <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800">
+              {([
+                { id: 'mitad', label: 'Mitad de Mes', total: totalMitadDeMes },
+                { id: 'fin', label: 'Fin de Mes', total: totalFinDeMes },
+              ] as const).map(q => (
+                <div key={q.id} className="py-4 pl-4 pr-2.5 flex items-center justify-between gap-1.5">
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
+                      {q.label}
+                    </span>
+                    <div className="text-[15px] leading-tight font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tighter break-all">
+                      {formatCurrency(q.total)}
+                    </div>
+                  </div>
+                  {/* Ver detalle: centrado verticalmente a la derecha */}
+                  <button
+                    type="button"
+                    onClick={() => setFortnightDetail(q.id)}
+                    className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs flex-shrink-0"
+                    title="Ver detalle de gastos"
+                  >
+                    <Eye className="w-[18px] h-[18px]" />
+                  </button>
                 </div>
-              </div>
-              {/* Ver detalle: centrado verticalmente a la derecha */}
-              <button
-                type="button"
-                onClick={() => setFortnightDetail('mitad')}
-                className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs flex-shrink-0"
-                title="Ver detalle de gastos"
-              >
-                <Eye className="w-[18px] h-[18px]" />
-              </button>
-            </div>
-
-            {/* Bloque 2: Fin de Mes */}
-            <div className="bg-white dark:bg-slate-900 py-4 pl-3.5 pr-2.5 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm transition-colors flex items-center justify-between gap-1.5">
-              <div className="min-w-0">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Fin de Mes
-                </span>
-                <div className="text-[15px] leading-tight font-bold text-blue-700 dark:text-blue-400 font-mono tracking-tighter break-all">
-                  {formatCurrency(totalFinDeMes)}
-                </div>
-              </div>
-              {/* Ver detalle: centrado verticalmente a la derecha */}
-              <button
-                type="button"
-                onClick={() => setFortnightDetail('fin')}
-                className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-xs flex-shrink-0"
-                title="Ver detalle de gastos"
-              >
-                <Eye className="w-[18px] h-[18px]" />
-              </button>
+              ))}
             </div>
           </div>
-
-        </div>
+        </>
       )}
 
       {/* Ventana emergente (solo lectura) con los gastos de cada mitad */}

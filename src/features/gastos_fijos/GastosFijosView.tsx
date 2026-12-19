@@ -4,7 +4,8 @@ import { formatCurrency, obligationMonthlyAmount } from '../../services/financeC
 import { HousingExpense, ObligationItem } from '../../models/finance';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
-import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
+import { InfoModal } from '../../components/ui/InfoModal';
+import { Encabezado, BotonEditar, BotonAgregar } from '../../components/ui/Encabezado';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 
 const DAY_OPTIONS = [
@@ -18,12 +19,10 @@ import {
   Home,
   Layers,
   Edit2,
-  Plus,
   Trash2,
   X,
   Users,
   User,
-  Check,
   GripVertical
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
@@ -190,48 +189,16 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="animate-fadeIn">
       {/* SECCIÓN 1: VIVIENDA */}
       {show('vivienda') && (
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-600 text-white border-2 border-indigo-400 dark:border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-              <Home className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
-                VIVIENDA
-              </span>
-              <InfoButton onClick={() => setInfoModalTitle('Vivienda')} />
-            </div>
-          </div>
-
-          {/* Botones de acción: Editar y Agregar (+) */}
-          <div className="flex items-center gap-2">
-            {(data.housingExpenses || []).length > 0 && (
-              <button
-                onClick={() => setIsEditingHousing(!isEditingHousing)}
-                className={`p-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center shadow-sm ${
-                  isEditingHousing
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300/80 dark:border-transparent'
-                }`}
-                title={isEditingHousing ? 'Listo' : 'Editar Vivienda'}
-              >
-                {isEditingHousing ? <Check className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
-              </button>
-            )}
-
-            <button
-              onClick={openCreateHousing}
-              className="p-2 rounded-xl text-xs font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800/40 hover:bg-blue-200 transition-all flex items-center justify-center shadow-sm"
-              title="Agregar Vivienda"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+      <>
+        <Encabezado icon={<Home className="w-4 h-4" />} titulo="Vivienda" onInfo={() => setInfoModalTitle('Vivienda')}>
+          {(data.housingExpenses || []).length > 0 && (
+            <BotonEditar activo={isEditingHousing} onClick={() => setIsEditingHousing(!isEditingHousing)} title="Editar Vivienda" />
+          )}
+          <BotonAgregar onClick={openCreateHousing} title="Agregar Vivienda" />
+        </Encabezado>
 
         <div className="divide-y divide-slate-200 dark:divide-slate-800">
           {(!data.housingExpenses || data.housingExpenses.length === 0) ? (
@@ -262,11 +229,11 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
                     setDraggedHousingIdx(null);
                   }}
                   onDragEnd={() => setDraggedHousingIdx(null)}
-                  className={`p-4 bg-white dark:bg-slate-900 transition-all flex flex-col gap-2 ${
+                  className={`px-4 py-3 transition-all flex flex-col gap-2 ${
                     isEditingHousing ? 'cursor-move select-none' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="min-h-[32px] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       {isEditingHousing && (
                         <div className="text-slate-400 dark:text-slate-500 cursor-grab active:cursor-grabbing p-1 flex-shrink-0">
@@ -360,50 +327,18 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
             })
           )}
         </div>
-      </div>
+      </>
       )}
 
       {/* SECCIÓN 2: OBLIGACIONES */}
       {show('obligaciones') && (
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-600 text-white border-2 border-indigo-400 dark:border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
-                OBLIGACIONES
-              </span>
-              <InfoButton onClick={() => setInfoModalTitle('Obligaciones')} />
-            </div>
-          </div>
-
-          {/* Botones de acción: Editar y Agregar (+) */}
-          <div className="flex items-center gap-2">
-            {(data.obligations || []).length > 0 && (
-              <button
-                onClick={() => setIsEditingObligations(!isEditingObligations)}
-                className={`p-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center shadow-sm ${
-                  isEditingObligations
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300/80 dark:border-transparent'
-                }`}
-                title={isEditingObligations ? 'Listo' : 'Editar Obligaciones'}
-              >
-                {isEditingObligations ? <Check className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
-              </button>
-            )}
-
-            <button
-              onClick={openCreateObligation}
-              className="p-2 rounded-xl text-xs font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800/40 hover:bg-blue-200 transition-all flex items-center justify-center shadow-sm"
-              title="Agregar Obligación"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+      <>
+        <Encabezado icon={<Layers className="w-4 h-4" />} titulo="Obligaciones" onInfo={() => setInfoModalTitle('Obligaciones')}>
+          {(data.obligations || []).length > 0 && (
+            <BotonEditar activo={isEditingObligations} onClick={() => setIsEditingObligations(!isEditingObligations)} title="Editar Obligaciones" />
+          )}
+          <BotonAgregar onClick={openCreateObligation} title="Agregar Obligación" />
+        </Encabezado>
 
         <div className="divide-y divide-slate-200 dark:divide-slate-800">
           {(!data.obligations || data.obligations.length === 0) ? (
@@ -435,11 +370,11 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
                     setDraggedObligationIdx(null);
                   }}
                   onDragEnd={() => setDraggedObligationIdx(null)}
-                  className={`p-4 bg-white dark:bg-slate-900 transition-all flex flex-col gap-2 ${
+                  className={`px-4 py-3 transition-all flex flex-col gap-2 ${
                     isEditingObligations ? 'cursor-move select-none' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="min-h-[32px] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       {isEditingObligations && (
                         <div className="text-slate-400 dark:text-slate-500 cursor-grab active:cursor-grabbing p-1 flex-shrink-0">
@@ -533,7 +468,7 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
             })
           )}
         </div>
-      </div>
+      </>
       )}
 
       {/* Modal: Crear / Editar Vivienda */}

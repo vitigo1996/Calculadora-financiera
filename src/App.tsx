@@ -5,6 +5,7 @@ import { ChevronLeft } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { NavContext, SubNav } from './context/NavContext';
 import { BottomSheet } from './components/ui/BottomSheet';
+import { EncabezadoContext } from './components/ui/Encabezado';
 import { SideMenu, MenuItem } from './components/ui/SideMenu';
 import { InicioView, Seccion } from './features/inicio/InicioView';
 import { BilleteraView } from './features/billetera/BilleteraView';
@@ -16,8 +17,10 @@ import { AjustesView } from './features/ajustes/AjustesView';
 import { initReminder } from './services/reminderService';
 
 const AppContent: React.FC = () => {
-  // Pantalla aparte (Perfil, Ajustes o Análisis); null es el inicio
+  // Pantalla aparte abierta desde el menú; null es el inicio
   const [screen, setScreen] = useState<MenuItem | null>(null);
+  // Lugar de la barra de arriba donde cada pantalla pone su título
+  const [lugarTitulo, setLugarTitulo] = useState<HTMLDivElement | null>(null);
   // Menú principal (panel lateral)
   const [menuMounted, setMenuMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -111,7 +114,7 @@ const AppContent: React.FC = () => {
   };
   // Botones del inicio: la sección se abre en la ventana desde abajo
   const openSection = (s: Seccion) => { setSheet(s); setSheetOpen(true); };
-  // Menú principal: Perfil, Ajustes o Análisis en pantalla aparte
+  // Menú principal: sus opciones se abren en pantalla aparte
   const openMenu = () => { setMenuMounted(true); setMenuOpen(true); };
   const selectMenu = (item: MenuItem) => { setMenuOpen(false); openScreen(item); };
 
@@ -139,8 +142,7 @@ const AppContent: React.FC = () => {
 
   const renderScreen = () => {
     if (screen === 'analisis') return <AnalisisView />;
-    if (screen === 'ajustes') return <AjustesView />;
-    if (screen === 'perfil') return <AjustesView seccion="perfil" />;
+    if (screen) return <AjustesView seccion={screen} />;
     return <InicioView onOpen={openSection} onMenu={openMenu} />;
   };
 
@@ -166,29 +168,32 @@ const AppContent: React.FC = () => {
         {storageError && (
           <div role="alert" className="sticky top-0 z-40 bg-rose-600 text-white text-xs font-semibold px-4 py-2 text-center">
             No se pudieron guardar los cambios en el dispositivo (almacenamiento lleno o bloqueado).
-            Exporta un respaldo desde Ajustes para no perder información.
+            Exporta un respaldo desde Respaldo de datos en el menú para no perder información.
           </div>
         )}
         <main
           className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-24'}`}
         >
-          {/* Volver un paso: al menú anterior de Ajustes o Perfil, o al inicio */}
+          {/* Volver un paso (a Perfil o al inicio) y, al lado, el título de la pantalla */}
           {screen && (
-            <div className="sticky top-0 z-30 -mx-1 px-1 -mt-3 pt-2 pb-1.5 mb-1 bg-slate-50 dark:bg-slate-900">
+            <div className="sticky top-0 z-30 -mx-1 pl-1 pr-4 -mt-3 pt-2 pb-1.5 mb-1 flex items-center gap-1 bg-slate-50 dark:bg-slate-900">
               <button
                 type="button"
                 onClick={goBack}
                 aria-label="Volver"
-                className="p-1 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                className="p-1 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex-shrink-0"
               >
                 <ChevronLeft className="w-7 h-7" />
               </button>
+              <div ref={setLugarTitulo} className="flex-1 min-w-0 flex" />
             </div>
           )}
           {/* La clave fuerza la animación al cambiar de pantalla */}
           <div key={screen || 'inicio'} className={swipeDir === 'left' ? 'animate-slideFromRight' : swipeDir === 'right' ? 'animate-slideFromLeft' : ''}>
             <NavContext.Provider value={setSubNav}>
-              {renderScreen()}
+              <EncabezadoContext.Provider value={screen ? lugarTitulo : null}>
+                {renderScreen()}
+              </EncabezadoContext.Provider>
             </NavContext.Provider>
           </div>
         </main>
