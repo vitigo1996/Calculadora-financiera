@@ -1,6 +1,6 @@
 import React from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency, toBaseCurrency, availableTrend } from '../../services/financeCalculations';
+import { formatCurrency, availableTrend } from '../../services/financeCalculations';
 import { RegistroView } from '../billetera/RegistroView';
 import { Wallet, ArrowLeftRight, Receipt, Briefcase, PieChart, Settings } from 'lucide-react';
 
@@ -19,11 +19,9 @@ const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?
 /** Pantalla de inicio: dinero disponible, menú de secciones y Registro. */
 export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen }) => {
   const { data, hideBalances } = useFinance();
-  const baseCurrency = data.baseCurrency || 'COP';
 
-  // Disponible: suma de todas las cuentas de la Billetera, en la moneda base
+  // Disponible: saldo de cada cuenta de la Billetera
   const cuentas = data.billeteraItems || [];
-  const disponible = cuentas.reduce((sum, b) => sum + toBaseCurrency(b.saldo || 0, b.moneda, data), 0);
 
   // Gráfica de fondo: tendencia aproximada del último mes (solo referencia visual)
   const trend = React.useMemo(() => availableTrend(data), [data]);
@@ -41,7 +39,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Dinero disponible: total, saldo de cada cuenta y tendencia del último mes de fondo */}
+      {/* Dinero disponible: saldo de cada cuenta y tendencia del último mes de fondo */}
       <div className="relative overflow-hidden rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none">
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 bottom-0 w-full h-3/4 pointer-events-none">
           <path d={curva.area} fill="white" fillOpacity="0.14" />
@@ -49,11 +47,8 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
         </svg>
         <div className="relative px-5 pt-4 pb-3.5">
           <span className="text-xs font-semibold text-white/80">Disponible</span>
-          <div className="mt-0.5 text-[28px] leading-tight font-extrabold font-mono tracking-tight break-all">
-            {hideBalances ? '••••••' : formatCurrency(disponible, baseCurrency)}
-          </div>
           {cuentas.length > 0 && (
-            <div className="mt-3 divide-y divide-white/15">
+            <div className="mt-1.5 divide-y divide-white/15">
               {cuentas.map(b => (
                 <div key={b.id} className="py-1.5 flex items-center justify-between gap-3 text-sm">
                   <span className="font-semibold text-white/90 truncate">{b.nombre}</span>
