@@ -46,7 +46,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
           <path d={curva.linea} fill="none" stroke="white" strokeOpacity="0.45" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="relative px-5 pt-4 pb-3.5">
-          <span className="text-xs font-semibold text-white/80">Disponible</span>
+          <span className="text-xs font-semibold text-white/80">Saldo</span>
           {cuentas.length > 0 && (
             <div className="mt-1.5 divide-y divide-white/15">
               {cuentas.map(b => (
