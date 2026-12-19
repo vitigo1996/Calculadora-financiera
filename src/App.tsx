@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ChevronLeft } from 'lucide-react';
+import { App as CapApp } from '@capacitor/app';
+import { NavContext, SubNav } from './context/NavContext';
 import { InicioView, Seccion } from './features/inicio/InicioView';
 import { BilleteraView } from './features/billetera/BilleteraView';
 import { DeudasSection } from './features/deudas/DeudasView';
@@ -100,6 +102,26 @@ const AppContent: React.FC = () => {
     window.scrollTo(0, 0);
   };
 
+  // Paso atrás dentro de la sección abierta (p. ej. de Tarjetas a Presupuesto)
+  const [subNav, setSubNav] = useState<SubNav | null>(null);
+  const goBack = () => {
+    if (subNav) subNav.back();
+    else openScreen(null);
+  };
+
+  // Botón atrás del teléfono: vuelve un paso; en el inicio cierra la app.
+  // Con una ventana emergente abierta no hace nada (se cierra con sus botones).
+  const backRef = React.useRef<() => void>(() => {});
+  backRef.current = () => {
+    if (document.querySelector('.modal-backdrop-scroll')) return;
+    if (screen) goBack();
+    else void CapApp.exitApp();
+  };
+  React.useEffect(() => {
+    const listener = CapApp.addListener('backButton', () => backRef.current());
+    return () => { void listener.then(l => l.remove()); };
+  }, []);
+
   const renderScreen = () => {
     switch (screen) {
       case 'billetera':
@@ -132,21 +154,23 @@ const AppContent: React.FC = () => {
         <main
           className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-24'}`}
         >
-          {/* Volver al inicio desde una sección */}
+          {/* Volver un paso: a la sección anterior o al inicio */}
           {screen && (
             <div className="sticky top-0 z-30 -mx-1 px-2 -mt-3 pt-3 pb-2.5 mb-1 bg-slate-50 dark:bg-slate-900">
               <button
                 type="button"
-                onClick={() => openScreen(null)}
+                onClick={goBack}
                 className="flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400"
               >
-                <ChevronLeft className="w-4 h-4" /> Inicio
+                <ChevronLeft className="w-4 h-4" /> {subNav ? subNav.label : 'Inicio'}
               </button>
             </div>
           )}
           {/* La clave fuerza la animación al cambiar de pantalla */}
           <div key={screen || 'inicio'} className={swipeDir === 'left' ? 'animate-slideFromRight' : swipeDir === 'right' ? 'animate-slideFromLeft' : ''}>
-            {renderScreen()}
+            <NavContext.Provider value={setSubNav}>
+              {renderScreen()}
+            </NavContext.Provider>
           </div>
         </main>
       </div>

@@ -12,7 +12,6 @@ import {
   Sliders,
   RefreshCw,
   ChevronRight,
-  ChevronLeft,
   Check,
   User,
   Wallet,
@@ -31,6 +30,7 @@ import {
   PieChart
 } from 'lucide-react';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
+import { useSubNav } from '../../context/NavContext';
 import { StorageService } from '../../services/storageService';
 import { parseBackupText } from '../../services/dataValidation';
 import { AppFinanceData } from '../../models/finance';
@@ -58,6 +58,9 @@ export const AjustesView: React.FC = () => {
   // Menú abierto dentro de Ajustes (se vuelve con el botón de regreso)
   type Menu = 'perfil' | 'ingresos' | 'reparto' | 'analisis' | 'recordatorio' | 'respaldo' | 'tema' | 'acerca';
   const [menu, setMenu] = useState<Menu | null>(null);
+  // Volver: desde Ingresos, Reparto, Análisis o Recordatorio a Perfil; desde los demás a Ajustes
+  const menuPadre: Menu | null = menu === 'ingresos' || menu === 'reparto' || menu === 'analisis' || menu === 'recordatorio' ? 'perfil' : null;
+  useSubNav(menu !== null, menuPadre === 'perfil' ? 'Perfil' : 'Ajustes', () => setMenu(menuPadre));
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
   const cambiarRecordatorio = async (c: ReminderConfig) => {
@@ -162,16 +165,9 @@ export const AjustesView: React.FC = () => {
     </button>
   );
 
-  // Menú con botón para volver (a Perfil o a Ajustes)
-  const subMenu = (padre: Menu | null, titulo: string, icon: React.ReactNode, contenido: React.ReactNode) => (
+  // Menú dentro de Ajustes (el botón de arriba vuelve a Perfil o a Ajustes)
+  const subMenu = (titulo: string, icon: React.ReactNode, contenido: React.ReactNode) => (
     <div className="space-y-4">
-      <button
-        type="button"
-        onClick={() => setMenu(padre)}
-        className="flex items-center gap-1.5 px-2 text-sm font-bold text-blue-600 dark:text-blue-400"
-      >
-        <ChevronLeft className="w-4 h-4" /> {padre === 'perfil' ? 'Perfil' : 'Ajustes'}
-      </button>
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors divide-y divide-slate-200 dark:divide-slate-800">
         <div className="p-4 bg-slate-100 dark:bg-slate-800/70 flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
@@ -185,7 +181,7 @@ export const AjustesView: React.FC = () => {
   );
 
   const menus: Record<Menu, () => React.ReactNode> = {
-    perfil: () => subMenu(null, 'Perfil', <User className="w-4 h-4" />, (
+    perfil: () => subMenu('Perfil', <User className="w-4 h-4" />, (
       <>
         {filaMenu(<Wallet className="w-4 h-4" />, 'Ingresos', () => setMenu('ingresos'), (
           <span className="font-mono font-bold text-xs sm:text-sm text-blue-600 dark:text-blue-400">{formatCurrency(totalCombinedIncome)}</span>
@@ -231,7 +227,7 @@ export const AjustesView: React.FC = () => {
       </div>
       </>
     )),
-    ingresos: () => subMenu('perfil', 'Ingresos', <Wallet className="w-4 h-4" />, (
+    ingresos: () => subMenu('Ingresos', <Wallet className="w-4 h-4" />, (
       <>
         {[0, 1, 2, 3].map((idx) => {
           const person = peopleList[idx];
@@ -254,7 +250,7 @@ export const AjustesView: React.FC = () => {
         })}
       </>
     )),
-    reparto: () => subMenu('perfil', 'Método de reparto', <Sliders className="w-4 h-4" />, (
+    reparto: () => subMenu('Método de reparto', <Sliders className="w-4 h-4" />, (
       <>
         {SPLIT_OPTIONS.map(o => (
           <button
@@ -269,7 +265,7 @@ export const AjustesView: React.FC = () => {
         ))}
       </>
     )),
-    tema: () => subMenu(null, 'Tema de colores', <Palette className="w-4 h-4" />, (
+    tema: () => subMenu('Tema de colores', <Palette className="w-4 h-4" />, (
       <>
         {ACCENTS.map(t => (
           <button
@@ -288,14 +284,14 @@ export const AjustesView: React.FC = () => {
       </>
     )),
     // Método de análisis: por ahora solo existe el básico, siempre seleccionado
-    analisis: () => subMenu('perfil', 'Método de análisis', <PieChart className="w-4 h-4" />, (
+    analisis: () => subMenu('Método de análisis', <PieChart className="w-4 h-4" />, (
       <div className="w-full p-4 flex items-center justify-between gap-3">
         <span className="text-sm font-bold text-blue-600 dark:text-blue-400">Análisis básico</span>
         <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
       </div>
     )),
-    acerca: () => subMenu(null, 'Acerca de', <Info className="w-4 h-4" />, <AcercaDe />),
-    recordatorio: () => subMenu('perfil', 'Recordatorio', <Bell className="w-4 h-4" />, (
+    acerca: () => subMenu('Acerca de', <Info className="w-4 h-4" />, <AcercaDe />),
+    recordatorio: () => subMenu('Recordatorio', <Bell className="w-4 h-4" />, (
       <>
         <div className="px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -333,7 +329,7 @@ export const AjustesView: React.FC = () => {
         )}
       </>
     )),
-    respaldo: () => subMenu(null, 'Respaldo de datos', <Database className="w-4 h-4" />, (
+    respaldo: () => subMenu('Respaldo de datos', <Database className="w-4 h-4" />, (
       <div className="px-4 py-3 grid grid-cols-3 gap-2">
         <button
           type="button"

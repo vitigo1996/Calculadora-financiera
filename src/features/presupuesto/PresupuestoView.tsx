@@ -10,11 +10,11 @@ import {
   Layers,
   Eye,
   X,
-  ChevronLeft,
   ChevronRight
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
+import { useSubNav } from '../../context/NavContext';
 
 type BudgetSection = 'vivienda' | 'obligaciones' | 'tarjetas';
 
@@ -29,6 +29,8 @@ export const PresupuestoView: React.FC = () => {
   const [detail, setDetail] = useState<BudgetSection | null>(null);
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
+  // Con una sección abierta, volver lleva al Presupuesto
+  useSubNav(detail !== null, 'Presupuesto', () => setDetail(null));
 
   // Determinar los ítems a pagar según su fecha límite de pago
   const isShared = summary.ingresos.isShared;
@@ -113,13 +115,6 @@ export const PresupuestoView: React.FC = () => {
       {detail !== null ? (
         /* Sección abierta desde una fila del presupuesto */
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => setDetail(null)}
-            className="flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400"
-          >
-            <ChevronLeft className="w-4 h-4" /> Presupuesto
-          </button>
           {detail === 'vivienda' && <GastosFijosView only="vivienda" />}
           {detail === 'obligaciones' && <GastosFijosView only="obligaciones" />}
           {detail === 'tarjetas' && <TarjetasView />}

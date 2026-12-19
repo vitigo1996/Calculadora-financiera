@@ -348,3 +348,38 @@ export function isWithinMonths(dateStr?: string, months?: number): boolean {
   const cutoff = new Date(now.getFullYear(), now.getMonth() - months, now.getDate(), 0, 0, 0, 0);
   return d >= cutoff;
 }
+
+/**
+ * Tendencia aproximada del total disponible (suma de las cuentas de Billetera)
+ * en los últimos `days` días: parte del total actual y descuenta hacia atrás
+ * los ingresos, gastos y transferencias del Registro. Devuelve un valor por día
+ * (el último es hoy), en la moneda base. Es solo una referencia visual.
+ */
+export function availableTrend(data: AppFinanceData, now: Date = new Date(), days = 30): number[] {
+  const billetera = new Set((data.billeteraItems || []).map(b => b.id));
+  const rawId = (id?: string) => (id || '').replace('portfolio:', '').replace('billetera:', '');
+  const isBilletera = (id: string | undefined, kind?: 'billetera' | 'portfolio') =>
+    kind ? kind === 'billetera' : !(id || '').startsWith('portfolio:') && billetera.has(rawId(id));
+
+  // Cambio que cada movimiento produjo en el total de la Billetera
+  const changes = (data.expenseMovements || []).map(m => {
+    const amount = toBaseCurrency(m.amount || 0, m.moneda, data);
+    const fromBilletera = isBilletera(m.sourceAccountId, m.sourceKind);
+    let delta = 0;
+    if (m.type === 'income') delta = fromBilletera ? amount : 0;
+    else if (m.type === 'transfer') {
+      const toBilletera = m.destKind ? m.destKind === 'billetera' : m.destinationType === 'account' && billetera.has(rawId(m.destinationId));
+      delta = (toBilletera ? amount : 0) - (fromBilletera ? amount : 0);
+    } else delta = fromBilletera ? -amount : 0;
+    return { t: new Date(m.date).getTime(), delta };
+  }).filter(c => c.delta !== 0 && !isNaN(c.t));
+
+  const total = (data.billeteraItems || []).reduce((sum, b) => sum + toBaseCurrency(b.saldo || 0, b.moneda, data), 0);
+  const points: number[] = [];
+  for (let i = days; i >= 0; i--) {
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 23, 59, 59, 999).getTime();
+    const later = changes.reduce((sum, c) => sum + (c.t > endOfDay ? c.delta : 0), 0);
+    points.push(total - later);
+  }
+  return points;
+}

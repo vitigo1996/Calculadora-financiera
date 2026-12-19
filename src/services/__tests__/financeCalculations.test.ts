@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  availableTrend,
   calculateAllFinances,
   calculateCardPurchasesTotal,
   calculateCardPaymentDue,
@@ -156,5 +157,29 @@ describe('Cuotas por compra en tarjetas', () => {
       creditCards: [card([{ id: 'p1', concept: 'TV', amount: 1_200_000, installments: 6 }])]
     };
     expect(calculateAllFinances(data).presupuesto.m5_tarjetas).toBe(200_000);
+  });
+});
+
+describe('availableTrend', () => {
+  it('reconstruye el total disponible hacia atrás con el Registro', () => {
+    const now = new Date(2026, 11, 15, 12);
+    const data: AppFinanceData = {
+      ...initialFinanceData,
+      billeteraItems: [
+        { id: 'b1', nombre: 'Banco', moneda: 'COP', saldo: 700 },
+        { id: 'b2', nombre: 'Efectivo', moneda: 'COP', saldo: 100 },
+      ],
+      portfolioItems: [{ id: 'p1', nombre: 'CDT', moneda: 'COP', saldo: 0 }],
+      expenseMovements: [
+        { id: 'm1', type: 'income', name: 'Sueldo', amount: 500, moneda: 'COP', sourceAccountId: 'b1', sourceAccountName: 'Banco', sourceKind: 'billetera', date: new Date(2026, 11, 10).toISOString() },
+        { id: 'm2', type: 'expense', name: 'Mercado', amount: 100, moneda: 'COP', sourceAccountId: 'b1', sourceAccountName: 'Banco', sourceKind: 'billetera', date: new Date(2026, 11, 12).toISOString() },
+        { id: 'm3', type: 'transfer', name: 'Ahorro', amount: 50, moneda: 'COP', sourceAccountId: 'b1', sourceAccountName: 'Banco', sourceKind: 'billetera', destKind: 'portfolio', destinationId: 'p1', date: new Date(2026, 11, 13).toISOString() },
+        { id: 'm4', type: 'transfer', name: 'Retiro', amount: 30, moneda: 'COP', sourceAccountId: 'b1', sourceAccountName: 'Banco', sourceKind: 'billetera', destKind: 'billetera', destinationId: 'b2', date: new Date(2026, 11, 14).toISOString() },
+      ],
+    };
+    const t = availableTrend(data, now, 6);
+    expect(t).toHaveLength(7);
+    // 9 dic: 800 - 500 + 100 + 50 = 450; 10 y 11 dic: 950; 12 dic: 850; 13 dic en adelante: 800
+    expect(t).toEqual([450, 950, 950, 850, 800, 800, 800]);
   });
 });
