@@ -104,16 +104,7 @@ export const StorageService = {
     }));
     sheets.push({ sheet: 'Obligaciones', data: toRows(obligacionesRows.length > 0 ? obligacionesRows : [{ Obligacion: 'Sin obligaciones', DiaPago: '', CuotaMensual: 0, TotalDeuda: 0 }]) });
 
-    // 6. Sheet: Suscripciones
-    const subsRows = (data.subscriptions || []).map(s => ({
-      Suscripcion: s.name,
-      Frecuencia: s.billing === 'yearly' ? 'Anual' : 'Mensual',
-      Miembros: s.members || 1,
-      PrecioTotal: s.totalPrice
-    }));
-    sheets.push({ sheet: 'Suscripciones', data: toRows(subsRows.length > 0 ? subsRows : [{ Suscripcion: 'Sin suscripciones', Frecuencia: '', Miembros: 1, PrecioTotal: 0 }]) });
-
-    // 7. Sheet: Tarjetas
+    // 6. Sheet: Tarjetas
     const tarjetasRows = (data.creditCards || []).map(c => ({
       Tarjeta: c.name,
       DiaCorte: c.cutoffDay ?? '',
@@ -123,7 +114,7 @@ export const StorageService = {
     }));
     sheets.push({ sheet: 'Tarjetas', data: toRows(tarjetasRows.length > 0 ? tarjetasRows : [{ Tarjeta: 'Sin tarjetas', DiaCorte: '', DiaPago: '', CupoTotal: 0, CorteFijado: '' }]) });
 
-    // 8. Sheet: Movimientos
+    // 7. Sheet: Movimientos
     // Origen y destino como se muestran en Registro (en un ingreso, la cuenta es el destino)
     const nameById = (m: NonNullable<AppFinanceData['expenseMovements']>[number]): string | undefined => {
       const id = m.destinationId;

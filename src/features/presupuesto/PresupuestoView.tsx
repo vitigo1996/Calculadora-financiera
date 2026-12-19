@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency as formatCurrencyRaw, calculateCardPaymentDue, toBaseCurrency, obligationMonthlyAmount } from '../../services/financeCalculations';
-import { PortafolioView } from '../portafolio/PortafolioView';
 import { GastosFijosView } from '../gastos_fijos/GastosFijosView';
-import { SuscripcionesView } from '../suscripciones/SuscripcionesView';
 import { TarjetasView } from '../tarjetas/TarjetasView';
 import {
   Receipt,
@@ -12,15 +10,13 @@ import {
   Layers,
   Eye,
   X,
-  Tv,
-  Briefcase,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
 
-type BudgetSection = 'vivienda' | 'obligaciones' | 'suscripciones' | 'tarjetas';
+type BudgetSection = 'vivienda' | 'obligaciones' | 'tarjetas';
 
 export const PresupuestoView: React.FC = () => {
   const { data, summary } = useFinance();
@@ -29,8 +25,6 @@ export const PresupuestoView: React.FC = () => {
   const baseCurrency = data.baseCurrency || 'COP';
   const formatCurrency = (amount: number) => formatCurrencyRaw(amount, baseCurrency);
 
-  // Submenú: Presupuesto | Portafolio
-  const [subView, setSubView] = useState<'presupuesto' | 'portafolio'>('presupuesto');
   // Sección abierta desde una fila del presupuesto
   const [detail, setDetail] = useState<BudgetSection | null>(null);
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
@@ -107,7 +101,7 @@ export const PresupuestoView: React.FC = () => {
   const totalMitadDeMes = mitadDeMesItems.reduce((sum, item) => sum + item.amount, 0);
   const totalFinDeMes = finDeMesItems.reduce((sum, item) => sum + item.amount, 0);
 
-  // Filas del presupuesto (las suscripciones van aparte: no suman al total)
+  // Filas del presupuesto
   const budgetRows: { id: BudgetSection; label: string; icon: React.ComponentType<{ className?: string }>; amount: number }[] = [
     { id: 'vivienda', label: 'Vivienda', icon: Home, amount: pres.m4_vivienda },
     { id: 'obligaciones', label: 'Obligaciones', icon: Layers, amount: pres.m6_obligaciones },
@@ -116,39 +110,7 @@ export const PresupuestoView: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-2 animate-fadeIn">
-      {/* Menú Superior de 2 opciones: Presupuesto | Portafolio (oculto dentro de una sección) */}
-      {detail === null && (
-        <div className="sticky top-0 z-30 bg-slate-50 dark:bg-slate-900 pt-1 pb-2.5 -mx-1 px-1 flex items-center justify-center border-b border-slate-200/80 dark:border-slate-800/80 shadow-xs">
-          <div className="bg-slate-200/80 dark:bg-slate-800 p-1 rounded-2xl flex items-center gap-1 shadow-inner border border-slate-300/80 dark:border-slate-700/60 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => { setSubView('presupuesto'); setDetail(null); }}
-              className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                subView === 'presupuesto'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Receipt className="w-4 h-4" /> Presupuesto
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubView('portafolio')}
-              className={`flex-1 sm:px-8 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                subView === 'portafolio'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Briefcase className="w-4 h-4" /> Portafolio
-            </button>
-          </div>
-        </div>
-      )}
-
-      {subView === 'portafolio' ? (
-        <PortafolioView />
-      ) : detail !== null ? (
+      {detail !== null ? (
         /* Sección abierta desde una fila del presupuesto */
         <div className="space-y-4">
           <button
@@ -160,11 +122,10 @@ export const PresupuestoView: React.FC = () => {
           </button>
           {detail === 'vivienda' && <GastosFijosView only="vivienda" />}
           {detail === 'obligaciones' && <GastosFijosView only="obligaciones" />}
-          {detail === 'suscripciones' && <SuscripcionesView />}
           {detail === 'tarjetas' && <TarjetasView />}
         </div>
       ) : (
-        <div className="space-y-6 pb-14">{/* espacio para el botón flotante de suscripciones */}
+        <div className="space-y-6">
           {/* Secciones del presupuesto: al tocarlas se abre su detalle para editar */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
             <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
@@ -199,7 +160,7 @@ export const PresupuestoView: React.FC = () => {
               })}
             </div>
 
-            {/* Total del presupuesto (sin suscripciones) */}
+            {/* Total del presupuesto */}
             <div className="px-4 py-2.5 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Total gastos
@@ -255,22 +216,6 @@ export const PresupuestoView: React.FC = () => {
             </div>
           </div>
 
-
-          {/* Suscripciones: botón ovalado flotante abajo a la derecha (no suma al presupuesto).
-              Va en <body> para que la animación al cambiar de pestaña no lo mueva. */}
-          <ModalPortal>
-            <div className="fixed inset-x-0 z-30 pointer-events-none" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 78px)' }}>
-              <div className="max-w-md mx-auto px-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setDetail('suscripciones')}
-                  className="pointer-events-auto flex items-center gap-2 pl-3.5 pr-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-bold shadow-lg shadow-blue-600/30 transition-colors"
-                >
-                  <Tv className="w-4 h-4" /> Suscripciones
-                </button>
-              </div>
-            </div>
-          </ModalPortal>
         </div>
       )}
 

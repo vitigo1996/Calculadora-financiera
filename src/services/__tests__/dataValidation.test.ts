@@ -105,7 +105,7 @@ describe('dataValidation: campos retirados', () => {
       { id: 'o2', name: 'Estudio', totalAmount: 200, davidAmount: 200 }
     ],
     creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, minPaymentOverride: 10, lastCutoffDate: 'x', purchases: [] }],
-    subscriptions: [{ id: 's1', name: 'Netflix', totalPrice: 10, members: 1, billing: 'yearly', billingMonth: 'enero', icon: 'tv' }]
+    subscriptions: [{ id: 's1', name: 'Netflix', totalPrice: 10, members: 1, billing: 'yearly' }]
   };
 
   it('quita los campos que la app ya no usa', () => {
@@ -120,7 +120,7 @@ describe('dataValidation: campos retirados', () => {
     expect(d.housingExpenses[0]).not.toHaveProperty('referenceCode');
     expect(d.creditCards[0]).not.toHaveProperty('minPaymentOverride');
     expect(d.creditCards[0]).not.toHaveProperty('lastCutoffDate');
-    expect(d.subscriptions[0]).not.toHaveProperty('billingMonth');
+    expect(d.subscriptions).toBeUndefined();
     expect(d.obligations[0]).not.toHaveProperty('davidAmount');
   });
 

@@ -88,16 +88,6 @@ export interface CreditCardItem {
   payments?: CreditCardPayment[];
 }
 
-export interface SubscriptionItem {
-  id: string;
-  name: string;
-  totalPrice: number;
-  members: number;
-  billing: 'monthly' | 'yearly';
-  period?: PaymentPeriod;
-  paymentDay?: number;
-  moneda?: 'COP' | 'USD';
-}
 
 export interface ExpenseMovement {
   id: string;
@@ -144,6 +134,5 @@ export interface AppFinanceData {
   housingExpenses: HousingExpense[];
   obligations: ObligationItem[];
   creditCards: CreditCardItem[];
-  subscriptions: SubscriptionItem[];
   lastUpdated: string;
 }

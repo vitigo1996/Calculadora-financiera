@@ -9,8 +9,6 @@
 //    Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos
 //    variables: el resto (billeteras y compras con tarjeta). No cuentan los
 //    pagos a tarjetas (la compra ya está contada) ni las transferencias.
-//  - Suscripciones: equivalente mensual (anuales ÷ 12) frente al ingreso base.
-//    Rangos fijos: sano hasta 5%, moderado hasta 10%, alto más arriba.
 //  - Ritmo de gasto: ingresos registrados en el mes frente a todos los gastos
 //    registrados (compras con tarjeta por su valor total). No cuentan los
 //    pagos a tarjetas ni las transferencias.
@@ -21,7 +19,7 @@
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate, calculateAllFinances, calculateSubscriptionMonthlyCost } from './financeCalculations';
+import { toBaseCurrency, parsePurchaseDate, calculateAllFinances } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
 
 export type AnalysisMonth = 'actual' | 'anterior';
@@ -34,9 +32,7 @@ const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
 /** vivienda = necesidades, obligaciones = gastos fijos, tarjetas = gastos variables */
 export type Seccion = 'vivienda' | 'obligaciones' | 'tarjetas';
 
-/** Rangos fijos de las suscripciones (% del ingreso) y meta fija de ahorro */
-const SUBS_SANO = 5;
-const SUBS_MODERADO = 10;
+/** Meta fija de ahorro (% del ingreso) */
 const META_AHORRO = 20;
 
 // ---------------- Resultado ----------------
@@ -53,14 +49,6 @@ interface FinancialAnalysis {
   presupuesto: {
     secciones: Record<Seccion, { monto: number; pct: number }>; // pct: parte del total gastado
     total: number;               // Total gastado en el mes
-  };
-  suscripciones: {
-    mensual: number;             // Equivalente mensual (anuales ÷ 12)
-    pct: number;                 // % del ingreso base
-    sano: number;                // Hasta este % es sano
-    moderado: number;            // Hasta este % es moderado; más arriba es alto
-    status: Status;
-    items: { name: string; mensual: number; anual: boolean }[];
   };
   ritmo: {
     ingresos: number;            // Ingresos registrados en el mes
@@ -204,13 +192,6 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     {} as Record<Seccion, { monto: number; pct: number }>
   );
 
-  // ---------- Suscripciones: % del ingreso con rangos fijos ----------
-  const pctSubs = pctOf(summary.suscripciones.totalMonthly);
-  const subItems = (data.subscriptions || []).map(sub => {
-    const costo = toBase(calculateSubscriptionMonthlyCost(sub), sub.moneda);
-    return { name: sub.name, mensual: sub.billing === 'yearly' ? costo / 12 : costo, anual: sub.billing === 'yearly' };
-  });
-
   // ---------- Deudas por pagar: pagadas si tienen algún abono registrado en el mes ----------
   const mesActual = now.getFullYear() * 12 + now.getMonth();
   // Abonos por deuda y mes (hasta hoy): la proyección parte de hoy, sin importar el mes que se mire
@@ -251,14 +232,6 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     ingresoBase: base,
     categorias: getCategorySpendingBetween(data, from, to, true),
     presupuesto: { secciones, total: totalPres },
-    suscripciones: {
-      mensual: summary.suscripciones.totalMonthly,
-      pct: pctSubs,
-      sano: SUBS_SANO,
-      moderado: SUBS_MODERADO,
-      status: base > 0 ? (pctSubs <= SUBS_SANO ? 'good' : pctSubs <= SUBS_MODERADO ? 'warn' : 'bad') : 'info',
-      items: subItems.sort((a, b) => b.mensual - a.mensual),
-    },
     ritmo: {
       ingresos,
       gastos,

@@ -18,7 +18,6 @@ const make = (extra: Partial<AppFinanceData>): AppFinanceData => ({
   housingExpenses: [],
   obligations: [],
   creditCards: [],
-  subscriptions: [],
   portfolioItems: [],
   deudaItems: [],
   expenseMovements: [],
@@ -76,10 +75,6 @@ describe('analyzeFinances', () => {
     portfolioItems: [{ id: 'pf1', nombre: 'CDT', moneda: 'COP', saldo: 0 }],
     housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 300 }],
     obligations: [{ id: 'o1', name: 'Carro', totalAmount: 100, totalDebtBalance: 450 }],
-    subscriptions: [
-      { id: 's1', name: 'Netflix', totalPrice: 50, members: 1, billing: 'monthly' },
-      { id: 's2', name: 'Prime', totalPrice: 120, members: 1, billing: 'yearly' },
-    ],
     creditCards: [{ id: 'c1', name: 'Visa', creditLimit: 0, moneda: 'COP', payments: [],
       purchases: [{ id: 'p1', concept: 'TV', amount: 300, installments: 6, icon: 'tecnologia', date: new Date(2026, 2, 3).toISOString() }] }],
     expenseMovements: [
@@ -162,18 +157,6 @@ describe('analyzeFinances', () => {
     expect(ant.map(i => i.pagada)).toEqual([false, true, false]);
     // Al ritmo de febrero (50), Juan termina en 2 meses desde marzo
     expect(ant[1]).toMatchObject({ pagadoMes: 50, cuotasRestantes: 2, fin: 'abr 2026' });
-  });
-
-  it('suscripciones: equivalente mensual, % del ingreso y rangos fijos', () => {
-    const s = analyzeFinances(data, day20, 'actual').suscripciones;
-    expect(s.mensual).toBe(60);              // 50 + 120 / 12
-    expect(s.pct).toBe(6);
-    expect([s.sano, s.moderado]).toEqual([5, 10]);
-    expect(s.status).toBe('warn');
-    expect(s.items).toEqual([
-      { name: 'Netflix', mensual: 50, anual: false },
-      { name: 'Prime', mensual: 10, anual: true },
-    ]);
   });
 
   it('ahorro: meta fija del 20 % del ingreso', () => {

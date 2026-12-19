@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
-/** Sección Portafolio (ahorros e inversiones); se muestra dentro de Presupuesto. */
+/** Sección Portafolio (ahorros e inversiones). */
 export const PortafolioView: React.FC = () => {
   const {
     data,

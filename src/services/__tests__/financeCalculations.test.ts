@@ -3,12 +3,11 @@ import {
   calculateAllFinances,
   calculateCardPurchasesTotal,
   calculateCardPaymentDue,
-  calculateSubscriptionMonthlyCost,
   parsePurchaseDate,
   formatCurrency,
   getPurchaseInstallmentInfo
 } from '../financeCalculations';
-import { AppFinanceData, CreditCardItem, SubscriptionItem } from '../../models/finance';
+import { AppFinanceData, CreditCardItem } from '../../models/finance';
 import { initialFinanceData } from '../defaultData';
 
 describe('financeCalculations Service', () => {
@@ -98,19 +97,6 @@ describe('financeCalculations Service', () => {
     });
   });
 
-  describe('calculateSubscriptionMonthlyCost', () => {
-    it('computes monthly cost per member', () => {
-      const sub: SubscriptionItem = {
-        id: 's-1',
-        name: 'Spotify Familiar',
-        totalPrice: 30000,
-        members: 3,
-        billing: 'monthly'
-      };
-      expect(calculateSubscriptionMonthlyCost(sub)).toBe(10000);
-    });
-  });
-
   describe('calculateAllFinances', () => {
     it('computes summary without errors on initial data', () => {
       const summary = calculateAllFinances(initialFinanceData);
@@ -170,18 +156,5 @@ describe('Cuotas por compra en tarjetas', () => {
       creditCards: [card([{ id: 'p1', concept: 'TV', amount: 1_200_000, installments: 6 }])]
     };
     expect(calculateAllFinances(data).presupuesto.m5_tarjetas).toBe(200_000);
-  });
-});
-
-describe('Suscripciones: equivalente mensual', () => {
-  it('reparte las anuales en 12 meses', () => {
-    const data: AppFinanceData = {
-      ...initialFinanceData,
-      subscriptions: [
-        { id: 's1', name: 'Netflix', totalPrice: 40_000, members: 1, billing: 'monthly' },
-        { id: 's2', name: 'Prime', totalPrice: 120_000, members: 1, billing: 'yearly' },
-      ] as SubscriptionItem[],
-    };
-    expect(calculateAllFinances(data).suscripciones.totalMonthly).toBe(50_000);
   });
 });

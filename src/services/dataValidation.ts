@@ -20,7 +20,6 @@ const COLLECTIONS: Record<string, { label: string; text: string[]; numbers: stri
   housingExpenses: { label: 'Vivienda', text: ['name'], numbers: ['totalAmount', 'paymentDay'] },
   obligations: { label: 'Obligaciones', text: ['name'], numbers: ['totalAmount', 'totalDebtBalance', 'paymentDay'] },
   creditCards: { label: 'Tarjetas', text: ['name'], numbers: ['creditLimit', 'paymentDay', 'cutoffDay'] },
-  subscriptions: { label: 'Suscripciones', text: ['name'], numbers: ['totalPrice', 'members'] },
   expenseMovements: { label: 'Registro', text: ['name', 'sourceAccountId'], numbers: ['amount'] }
 };
 
@@ -109,10 +108,11 @@ export function validateFinanceData(raw: unknown): ValidationResult {
     }
   }
 
-  // Campos retirados: el método de análisis ya no existe
+  // Campos retirados: el método de análisis y las suscripciones ya no existen
   delete result.analysisMethod;
   delete result.customBudgetSplit;
   delete result.portfolioExtras;
+  delete result.subscriptions;
   if (result.expenseSplitMethod !== 'proportional' && result.expenseSplitMethod !== 'equal') {
     result.expenseSplitMethod = 'proportional';
   }
@@ -149,8 +149,7 @@ const RETIRED_FIELDS: Record<string, string[]> = {
   portfolioItems: ['icon', 'color'],
   housingExpenses: ['icon', 'referenceCode'],
   obligations: ['icon', 'davidAmount', 'danielaAmount'],
-  creditCards: ['minPaymentOverride', 'lastCutoffDate'],
-  subscriptions: ['icon', 'billingMonth']
+  creditCards: ['minPaymentOverride', 'lastCutoffDate']
 };
 
 /**

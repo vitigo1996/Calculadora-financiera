@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { BottomNav, TabType } from './components/ui/BottomNav';
+import { ChevronLeft } from 'lucide-react';
+import { InicioView, Seccion } from './features/inicio/InicioView';
 import { BilleteraView } from './features/billetera/BilleteraView';
+import { DeudasSection } from './features/deudas/DeudasView';
 import { PresupuestoView } from './features/presupuesto/PresupuestoView';
+import { PortafolioView } from './features/portafolio/PortafolioView';
 import { AnalisisView } from './features/analisis/AnalisisView';
 import { AjustesView } from './features/ajustes/AjustesView';
 import { initReminder } from './services/reminderService';
 
 const AppContent: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabType>('billetera');
+  // Pantalla actual: inicio o una sección abierta desde su menú
+  const [screen, setScreen] = useState<Seccion | null>(null);
   const { storageError } = useFinance();
 
   // Recordatorio diario: permiso y programación al abrir la app
@@ -88,29 +92,30 @@ const AppContent: React.FC = () => {
     };
   }, []);
 
-  const TAB_ORDER: TabType[] = ['billetera', 'presupuesto', 'analisis', 'ajustes'];
-
   // Dirección de la última transición (para la animación de entrada)
   const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
-  const changeTab = (tab: TabType) => {
-    const from = TAB_ORDER.indexOf(activeTab);
-    const to = TAB_ORDER.indexOf(tab);
-    setSwipeDir(to > from ? 'left' : to < from ? 'right' : null);
-    setActiveTab(tab);
+  const openScreen = (next: Seccion | null) => {
+    setSwipeDir(next ? 'left' : 'right');
+    setScreen(next);
+    window.scrollTo(0, 0);
   };
 
-  const renderActiveView = () => {
-    switch (activeTab) {
+  const renderScreen = () => {
+    switch (screen) {
       case 'billetera':
         return <BilleteraView />;
+      case 'deudas':
+        return <DeudasSection />;
       case 'presupuesto':
         return <PresupuestoView />;
+      case 'portafolio':
+        return <PortafolioView />;
       case 'analisis':
         return <AnalisisView />;
       case 'ajustes':
         return <AjustesView />;
       default:
-        return <BilleteraView />;
+        return <InicioView onOpen={openScreen} />;
     }
   };
 
@@ -125,15 +130,25 @@ const AppContent: React.FC = () => {
           </div>
         )}
         <main
-          className="flex-1 w-full px-1 pt-3 pb-24 overflow-x-clip"
+          className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-24'}`}
         >
-          {/* La clave fuerza la animación al cambiar de pestaña */}
-          <div key={activeTab} className={swipeDir === 'left' ? 'animate-slideFromRight' : swipeDir === 'right' ? 'animate-slideFromLeft' : ''}>
-            {renderActiveView()}
+          {/* Volver al inicio desde una sección */}
+          {screen && (
+            <div className="sticky top-0 z-30 -mx-1 px-2 -mt-3 pt-3 pb-2.5 mb-1 bg-slate-50 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => openScreen(null)}
+                className="flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400"
+              >
+                <ChevronLeft className="w-4 h-4" /> Inicio
+              </button>
+            </div>
+          )}
+          {/* La clave fuerza la animación al cambiar de pantalla */}
+          <div key={screen || 'inicio'} className={swipeDir === 'left' ? 'animate-slideFromRight' : swipeDir === 'right' ? 'animate-slideFromLeft' : ''}>
+            {renderScreen()}
           </div>
         </main>
-
-        <BottomNav activeTab={activeTab} setActiveTab={changeTab} />
       </div>
     </div>
   );

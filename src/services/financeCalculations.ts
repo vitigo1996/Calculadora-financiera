@@ -2,8 +2,7 @@ import {
   AppFinanceData,
   CreditCardPurchase,
   CreditCardItem,
-  ObligationItem,
-  SubscriptionItem
+  ObligationItem
 } from '../models/finance';
 
 /** Ítem del portafolio con su valor en moneda base y su proporción. */
@@ -21,9 +20,6 @@ export interface CalculatedSummary {
     ratioPrincipal: number;     // Proporción que aporta el principal a los gastos compartidos
     isShared: boolean;
   };
-  suscripciones: {
-    totalMonthly: number; // Equivalente mensual de las suscripciones
-  };
   presupuesto: {
     m4_vivienda: number;
     m5_tarjetas: number;
@@ -34,11 +30,6 @@ export interface CalculatedSummary {
     totalPortafolio: number;
     items: PortfolioSlice[];
   };
-}
-
-export function calculateSubscriptionMonthlyCost(sub: SubscriptionItem): number {
-  const members = Math.max(1, sub.members || 1);
-  return (sub.totalPrice || 0) / members;
 }
 
 export function calculateCardPurchasesTotal(cc: CreditCardItem): number {
@@ -196,12 +187,6 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
   const m5_tarjetas = (data.creditCards || []).reduce(
     (sum, cc) => sum + toBase(calculateCardPaymentDue(cc) || 0, cc.moneda), 0);
 
-  // Equivalente mensual de las suscripciones: las anuales se reparten en 12 meses
-  const totalMonthlySubs = (data.subscriptions || []).reduce((sum, sub) => {
-    const cost = toBase(calculateSubscriptionMonthlyCost(sub), sub.moneda);
-    return sum + (sub.billing === 'yearly' ? cost / 12 : cost);
-  }, 0);
-
   // Portafolio: valor en moneda base y proporción de cada activo
   const distinctPalette = [
     '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
@@ -217,7 +202,6 @@ export function calculateAllFinances(data: AppFinanceData): CalculatedSummary {
 
   return {
     ingresos: { principal: p1Income, ratioPrincipal: h4, isShared },
-    suscripciones: { totalMonthly: totalMonthlySubs },
     presupuesto: {
       m4_vivienda,
       m5_tarjetas,

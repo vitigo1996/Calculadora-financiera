@@ -20,6 +20,5 @@ export const initialFinanceData: AppFinanceData = {
   housingExpenses: [],
   obligations: [],
   creditCards: [],
-  subscriptions: [],
   expenseMovements: []
 };

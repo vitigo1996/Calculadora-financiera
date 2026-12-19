@@ -1,8 +1,7 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Análisis de finanzas: fila de gráficos (presupuesto, ritmo, ahorro,
-//     deudas y suscripciones) con lo registrado; al tocar uno se abre
-//     su análisis
+//  1. Análisis de finanzas: fila de gráficos (presupuesto, ritmo, ahorro
+//     y deudas) con lo registrado; al tocar uno se abre su análisis
 //  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
 //  3. Proporción del portafolio (torta isométrica)
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
@@ -28,7 +27,7 @@ export const AnalysisCarousel: React.FC = () => {
   // Se recalcula con la fecha actual cada vez que cambian los datos
   const now = new Date();
   const [month, setMonth] = useState<AnalysisMonth>('actual'); // Mes analizado: actual o anterior
-  const [open, setOpen] = useState<'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones'>('presupuesto'); // Siempre hay un análisis visible
+  const [open, setOpen] = useState<'presupuesto' | 'ritmo' | 'ahorro' | 'deudas'>('presupuesto'); // Siempre hay un análisis visible
   const analysis = useMemo(
     () => analyzeFinances(data, now, month),
     [data, month, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
@@ -215,29 +214,6 @@ export const AnalysisCarousel: React.FC = () => {
     </svg>
   );
 
-  // ----- Suscripciones: velocímetro con zonas sana, moderada y alta -----
-  const s = a.suscripciones;
-  const gMax = s.moderado * 1.5 || 1;
-  const polar = (v: number, rad: number) => {
-    const ang = Math.PI * (1 - Math.min(1, Math.max(0, v / gMax)));
-    return [40 + rad * Math.cos(ang), 40 - rad * Math.sin(ang)];
-  };
-  const arco = (v1: number, v2: number) => {
-    const [x1, y1] = polar(v1, 32);
-    const [x2, y2] = polar(v2, 32);
-    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A 32 32 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-  };
-  const [nx, ny] = polar(sinBase ? 0 : s.pct, 24);
-  const velocimetro = (
-    <svg width="60" height="34" viewBox="0 0 80 45" className="text-slate-900 dark:text-white flex-shrink-0">
-      <path d={arco(0, s.sano)} fill="none" stroke="#10b981" strokeWidth="9" />
-      <path d={arco(s.sano, s.moderado)} fill="none" stroke="#f59e0b" strokeWidth="9" />
-      <path d={arco(s.moderado, gMax)} fill="none" stroke="#e11d48" strokeWidth="9" />
-      {!sinBase && <line x1="40" y1="40" x2={nx} y2={ny} stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />}
-      <circle cx="40" cy="40" r="4.5" fill="currentColor" />
-    </svg>
-  );
-
   // ----- Deudas: un check por deuda por pagar -----
   const d = a.deudas;
   const checks = d.total === 0 ? (
@@ -252,7 +228,7 @@ export const AnalysisCarousel: React.FC = () => {
   );
 
   // ----- Detalle de cada gráfico -----
-  type Panel = 'presupuesto' | 'ritmo' | 'ahorro' | 'deudas' | 'suscripciones';
+  type Panel = 'presupuesto' | 'ritmo' | 'ahorro' | 'deudas';
   const kpi = (label: string, value: string, color = 'text-slate-900 dark:text-white', sub?: string) => (
     <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 min-w-0">
       <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{label}</p>
@@ -377,27 +353,6 @@ export const AnalysisCarousel: React.FC = () => {
         </div>
       ),
     },
-    suscripciones: {
-      title: 'Suscripciones',
-      valor: <span className={`font-mono font-bold text-sm ${STATUS_TEXT[s.status]}`}>{sinBase ? '—' : `${pctLabel(s.pct)} de tu ingreso`}</span>,
-      body: () => (
-        <div className="space-y-1.5">
-          {s.items.length === 0 ? <p className="text-xs text-slate-500 dark:text-slate-400">No hay suscripciones registradas.</p> : s.items.map((it, i) => (
-            <div key={i} className="flex items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-1.5 min-w-0">
-                <span className="text-slate-700 dark:text-slate-200 truncate">{it.name}</span>
-                {it.anual && <span className="px-1.5 rounded-md text-[9px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex-shrink-0">anual</span>}
-              </span>
-              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 flex-shrink-0">{money(it.mensual)}/mes</span>
-            </div>
-          ))}
-          <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
-            <span className="font-bold text-slate-800 dark:text-white">Total mensual</span>
-            <span className="font-mono font-bold text-slate-900 dark:text-white">{money(s.mensual)}/mes</span>
-          </div>
-        </div>
-      ),
-    },
   };
 
   // ----- Recuadros: solo el gráfico y el título -----
@@ -409,7 +364,6 @@ export const AnalysisCarousel: React.FC = () => {
     },
     { k: 'ahorro', title: 'Ahorro', visual: bateria },
     { k: 'deudas', title: 'Deudas', visual: checks },
-    { k: 'suscripciones', title: 'Suscripciones', visual: velocimetro },
   ];
 
   const slideFinanzas = (

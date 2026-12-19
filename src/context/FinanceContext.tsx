@@ -3,7 +3,6 @@ import {
   AppFinanceData,
   PersonProfile,
   HousingExpense,
-  SubscriptionItem,
   CreditCardItem,
   ObligationItem,
   BilleteraAccountItem,
@@ -64,10 +63,6 @@ interface FinanceContextType {
   deleteObligation: (id: string) => void;
   reorderObligations: (fromIndex: number, toIndex: number) => void;
   toggleObligationShared: (id: string) => void;
-  addSubscription: (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; moneda?: 'COP' | 'USD' }) => void;
-  updateSubscription: (id: string, updated: Partial<SubscriptionItem>) => void;
-  deleteSubscription: (id: string) => void;
-  reorderSubscriptions: (fromIndex: number, toIndex: number) => void;
   resetToDefault: () => void;
   importData: (imported: unknown) => { ok: true; warnings: string[] } | { ok: false; error: string };
   storageError: boolean;
@@ -568,41 +563,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Suscripciones: crear, editar, eliminar y ordenar
-  const addSubscription = (item: { name: string; totalPrice: number; members: number; billing: 'monthly' | 'yearly'; period?: PaymentPeriod; moneda?: 'COP' | 'USD' }) => {
-    const newSub: SubscriptionItem = {
-      id: generateId('sub'),
-      period: item.period || '1st_fortnight',
-      moneda: item.moneda || 'COP',
-      ...item
-    };
-    setData(prev => ({
-      ...prev,
-      subscriptions: [newSub, ...prev.subscriptions]
-    }));
-  };
-
-  const updateSubscription = (id: string, updated: Partial<SubscriptionItem>) => {
-    setData(prev => ({
-      ...prev,
-      subscriptions: prev.subscriptions.map(s => (s.id === id ? { ...s, ...updated } : s))
-    }));
-  };
-
-  const deleteSubscription = (id: string) => {
-    setData(prev => ({
-      ...prev,
-      subscriptions: prev.subscriptions.filter(s => s.id !== id)
-    }));
-  };
-
-  const reorderSubscriptions = (fromIndex: number, toIndex: number) => {
-    setData(prev => ({
-      ...prev,
-      subscriptions: reorderArray(prev.subscriptions || [], fromIndex, toIndex)
-    }));
-  };
-
   const resetToDefault = () => {
     const def = StorageService.resetData();
     setData(def);
@@ -661,10 +621,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteObligation,
         reorderObligations,
         toggleObligationShared,
-        addSubscription,
-        updateSubscription,
-        deleteSubscription,
-        reorderSubscriptions,
         resetToDefault,
         importData,
         storageError,
