@@ -1,5 +1,6 @@
 // =============================================================
-// Ventana que sube desde abajo y cubre casi toda la pantalla.
+// Ventana que sube desde abajo hasta donde llega su contenido
+// (como máximo, casi toda la pantalla).
 // Se cierra tocando el fondo o deslizándola hacia abajo desde la
 // barra superior, o desde el contenido cuando está arriba del todo.
 // =============================================================
@@ -104,7 +105,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, onExi
           role="dialog"
           aria-modal="true"
           className={`absolute inset-x-0 bottom-0 max-w-md mx-auto flex flex-col bg-slate-50 dark:bg-slate-900 rounded-t-3xl shadow-2xl transition-transform ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}
-          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 2.5rem)', transitionDuration: `${DURACION}ms` }}
+          style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 2.5rem)', transitionDuration: `${DURACION}ms` }}
         >
           {/* Barra para deslizar (y flecha para volver un paso dentro de la sección) */}
           <div data-sheet-handle className="relative flex-shrink-0 h-11 flex items-center justify-center cursor-grab">
@@ -120,7 +121,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, onExi
               </button>
             )}
           </div>
-          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-1 pb-8">
+          <div ref={scrollRef} className="min-h-0 overflow-y-auto overscroll-contain px-1" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}>
             {children}
           </div>
         </div>

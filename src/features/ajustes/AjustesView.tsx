@@ -39,7 +39,8 @@ import { TutorialModal } from './TutorialModal';
 import { AcercaDe } from './AcercaDe';
 import { getReminderConfig, saveReminderConfig, ReminderConfig } from '../../services/reminderService';
 
-export const AjustesView: React.FC = () => {
+/** Ajustes de la app; con `seccion="perfil"` muestra Perfil como pantalla propia. */
+export const AjustesView: React.FC<{ seccion?: 'perfil' }> = ({ seccion }) => {
   const {
     data,
     updatePeople,
@@ -55,12 +56,13 @@ export const AjustesView: React.FC = () => {
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
-  // Menú abierto dentro de Ajustes (se vuelve con el botón de regreso)
+  // Menú abierto (se vuelve con la flecha). Perfil es la pantalla inicial cuando se abre desde el menú principal.
   type Menu = 'perfil' | 'ingresos' | 'reparto' | 'analisis' | 'recordatorio' | 'respaldo' | 'tema' | 'acerca';
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const menuInicial: Menu | null = seccion === 'perfil' ? 'perfil' : null;
+  const [menu, setMenu] = useState<Menu | null>(menuInicial);
   // Volver: desde Ingresos, Reparto, Análisis o Recordatorio a Perfil; desde los demás a Ajustes
   const menuPadre: Menu | null = menu === 'ingresos' || menu === 'reparto' || menu === 'analisis' || menu === 'recordatorio' ? 'perfil' : null;
-  useSubNav(menu !== null, () => setMenu(menuPadre));
+  useSubNav(menu !== menuInicial, () => setMenu(menuPadre));
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
   const cambiarRecordatorio = async (c: ReminderConfig) => {
@@ -375,9 +377,6 @@ export const AjustesView: React.FC = () => {
           <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">AJUSTES</span>
           <InfoButton onClick={() => setInfoModalTitle('Ajustes')} />
         </div>
-
-        {/* 0. PERFIL: ingresos, reparto, recordatorio y ocultar saldos */}
-        {filaMenu(<User className="w-4 h-4" />, 'Perfil', () => setMenu('perfil'))}
 
         {/* 1. MODO VISUAL */}
         <div className="p-4 flex items-center justify-between">

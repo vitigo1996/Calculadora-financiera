@@ -5,6 +5,7 @@ import { ChevronLeft } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { NavContext, SubNav } from './context/NavContext';
 import { BottomSheet } from './components/ui/BottomSheet';
+import { SideMenu, MenuItem } from './components/ui/SideMenu';
 import { InicioView, Seccion } from './features/inicio/InicioView';
 import { BilleteraView } from './features/billetera/BilleteraView';
 import { DeudasSection } from './features/deudas/DeudasView';
@@ -15,8 +16,11 @@ import { AjustesView } from './features/ajustes/AjustesView';
 import { initReminder } from './services/reminderService';
 
 const AppContent: React.FC = () => {
-  // Pantalla aparte (Análisis o Ajustes); null es el inicio
-  const [screen, setScreen] = useState<'analisis' | 'ajustes' | null>(null);
+  // Pantalla aparte (Perfil, Ajustes o Análisis); null es el inicio
+  const [screen, setScreen] = useState<MenuItem | null>(null);
+  // Menú principal (panel lateral)
+  const [menuMounted, setMenuMounted] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   // Ventana desde abajo (Billetera, Deudas, Presupuesto o Portafolio)
   const [sheet, setSheet] = useState<'billetera' | 'deudas' | 'presupuesto' | 'portafolio' | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -78,7 +82,7 @@ const AppContent: React.FC = () => {
   // Evitar desplazamiento de la pantalla de fondo al abrir ventanas emergentes (modales)
   React.useEffect(() => {
     const updateModalScrollLock = () => {
-      const hasModal = document.querySelector('.modal-backdrop-scroll, .bottom-sheet') !== null;
+      const hasModal = document.querySelector('.modal-backdrop-scroll, .bottom-sheet, .side-menu') !== null;
       document.body.classList.toggle('modal-open', hasModal);
       document.documentElement.classList.toggle('modal-open', hasModal);
     };
@@ -100,16 +104,16 @@ const AppContent: React.FC = () => {
 
   // Dirección de la última transición (para la animación de entrada)
   const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
-  const openScreen = (next: 'analisis' | 'ajustes' | null) => {
+  const openScreen = (next: MenuItem | null) => {
     setSwipeDir(next ? 'left' : 'right');
     setScreen(next);
     window.scrollTo(0, 0);
   };
-  // Desde el inicio: Análisis y Ajustes en pantalla aparte; el resto en la ventana desde abajo
-  const openSection = (s: Seccion) => {
-    if (s === 'analisis' || s === 'ajustes') openScreen(s);
-    else { setSheet(s); setSheetOpen(true); }
-  };
+  // Botones del inicio: la sección se abre en la ventana desde abajo
+  const openSection = (s: Seccion) => { setSheet(s); setSheetOpen(true); };
+  // Menú principal: Perfil, Ajustes o Análisis en pantalla aparte
+  const openMenu = () => { setMenuMounted(true); setMenuOpen(true); };
+  const selectMenu = (item: MenuItem) => { setMenuOpen(false); openScreen(item); };
 
   // Paso atrás dentro de la sección abierta (p. ej. de Tarjetas a Presupuesto)
   const [subNav, setSubNav] = useState<SubNav | null>(null);
@@ -123,7 +127,8 @@ const AppContent: React.FC = () => {
   const backRef = React.useRef<() => void>(() => {});
   backRef.current = () => {
     if (document.querySelector('.modal-backdrop-scroll')) return;
-    if (sheet && sheetOpen) { if (subNav) subNav.back(); else setSheetOpen(false); }
+    if (menuMounted && menuOpen) setMenuOpen(false);
+    else if (sheet && sheetOpen) { if (subNav) subNav.back(); else setSheetOpen(false); }
     else if (screen) goBack();
     else void CapApp.exitApp();
   };
@@ -135,7 +140,8 @@ const AppContent: React.FC = () => {
   const renderScreen = () => {
     if (screen === 'analisis') return <AnalisisView />;
     if (screen === 'ajustes') return <AjustesView />;
-    return <InicioView onOpen={openSection} />;
+    if (screen === 'perfil') return <AjustesView seccion="perfil" />;
+    return <InicioView onOpen={openSection} onMenu={openMenu} />;
   };
 
   const renderSheet = () => {
@@ -166,7 +172,7 @@ const AppContent: React.FC = () => {
         <main
           className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-24'}`}
         >
-          {/* Volver un paso: al menú anterior de Ajustes o al inicio */}
+          {/* Volver un paso: al menú anterior de Ajustes o Perfil, o al inicio */}
           {screen && (
             <div className="sticky top-0 z-30 -mx-1 px-1 -mt-3 pt-2 pb-1.5 mb-1 bg-slate-50 dark:bg-slate-900">
               <button
@@ -186,6 +192,16 @@ const AppContent: React.FC = () => {
             </NavContext.Provider>
           </div>
         </main>
+
+        {/* Menú principal */}
+        {menuMounted && (
+          <SideMenu
+            isOpen={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            onExited={() => setMenuMounted(false)}
+            onSelect={selectMenu}
+          />
+        )}
 
         {/* Ventana desde abajo con la sección elegida */}
         {sheet && (

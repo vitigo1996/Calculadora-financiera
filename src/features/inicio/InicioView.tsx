@@ -2,21 +2,20 @@ import React from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, availableTrend } from '../../services/financeCalculations';
 import { RegistroView } from '../billetera/RegistroView';
-import { Wallet, ArrowLeftRight, Receipt, Briefcase, PieChart, Settings } from 'lucide-react';
+import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu } from 'lucide-react';
 
-/** Secciones que se abren desde el menú de inicio. */
-export type Seccion = 'billetera' | 'deudas' | 'presupuesto' | 'portafolio' | 'analisis' | 'ajustes';
+/** Secciones que se abren desde los botones del inicio. */
+export type Seccion = 'billetera' | 'deudas' | 'presupuesto' | 'portafolio';
 
 const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'billetera', label: 'Billetera', icon: Wallet },
   { id: 'deudas', label: 'Deudas', icon: ArrowLeftRight },
   { id: 'presupuesto', label: 'Presupuesto', icon: Receipt },
   { id: 'portafolio', label: 'Portafolio', icon: Briefcase },
-  { id: 'analisis', label: 'Análisis', icon: PieChart },
 ];
 
-/** Pantalla de inicio: nombre de la app y Ajustes, saldo de las cuentas, menú de secciones y Registro. */
-export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen }) => {
+/** Pantalla de inicio: botón del menú principal, saldo de las cuentas, botones de secciones y Registro. */
+export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => void }> = ({ onOpen, onMenu }) => {
   const { data, hideBalances } = useFinance();
 
   // Disponible: saldo de cada cuenta de la Billetera
@@ -38,41 +37,40 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Encabezado: nombre de la app y botón de Ajustes */}
-      <header className="flex items-center justify-between px-2 -mb-1">
-        <h1 className="text-lg font-extrabold tracking-tight text-slate-800 dark:text-white">Mis Finanzas</h1>
+      {/* Encabezado: botón del menú principal (Perfil, Ajustes y Análisis) */}
+      <header className="flex items-center px-1 -mb-1">
         <button
           type="button"
-          onClick={() => onOpen('ajustes')}
-          aria-label="Ajustes"
-          title="Ajustes"
-          className="w-10 h-10 rounded-full bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+          onClick={onMenu}
+          aria-label="Menú"
+          title="Menú"
+          className="w-10 h-10 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
         >
-          <Settings className="w-5 h-5" />
+          <Menu className="w-7 h-7" />
         </button>
       </header>
 
-      {/* Saldo de cada cuenta (izquierda) y tendencia del último mes (derecha) */}
-      <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-5 py-4 flex items-stretch gap-3">
-        <div className="flex-1 min-w-0 space-y-2.5">
+      {/* Saldo de cada cuenta (izquierda) y, a continuación, la tendencia del último mes */}
+      <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-5 py-4 flex items-stretch gap-4">
+        <div className="max-w-[60%] min-w-0 flex-shrink-0 space-y-2.5">
           {cuentas.length === 0 ? (
             <p className="text-sm text-white/85">Aún no tienes cuentas. Agrégalas en Billetera.</p>
           ) : cuentas.map(b => (
             <div key={b.id} className="min-w-0">
               <p className="text-sm font-semibold text-white/90 truncate">{b.nombre}</p>
-              <p className="pl-3 text-base leading-tight font-mono font-bold truncate">
+              <p className="pl-6 text-base leading-tight font-mono font-bold truncate">
                 {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
               </p>
             </div>
           ))}
         </div>
-        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="w-[42%] min-h-[64px] self-stretch flex-shrink-0 pointer-events-none">
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="flex-1 min-w-0 min-h-[64px] self-stretch pointer-events-none">
           <path d={curva.area} fill="white" fillOpacity="0.14" />
           <path d={curva.linea} fill="none" stroke="white" strokeOpacity="0.5" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
 
-      {/* Menú flotante de secciones: se desliza a los lados */}
+      {/* Botones de secciones: se deslizan a los lados si no caben */}
       <nav className="-mx-1 px-1 flex gap-2.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {MENU.map(item => {
           const Icon = item.icon;
@@ -81,7 +79,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
               key={item.id}
               type="button"
               onClick={() => onOpen(item.id)}
-              className="w-[76px] flex-shrink-0 flex flex-col items-center gap-1.5 pt-3 pb-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition-all"
+              className="flex-1 min-w-[76px] flex flex-col items-center gap-1.5 pt-3 pb-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition-all"
             >
               <span className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center">
                 <Icon className="w-5 h-5" />
