@@ -13,10 +13,9 @@ const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?
   { id: 'presupuesto', label: 'Presupuesto', icon: Receipt },
   { id: 'portafolio', label: 'Portafolio', icon: Briefcase },
   { id: 'analisis', label: 'Análisis', icon: PieChart },
-  { id: 'ajustes', label: 'Ajustes', icon: Settings },
 ];
 
-/** Pantalla de inicio: dinero disponible, menú de secciones y Registro. */
+/** Pantalla de inicio: nombre de la app y Ajustes, saldo de las cuentas, menú de secciones y Registro. */
 export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen }) => {
   const { data, hideBalances } = useFinance();
 
@@ -31,7 +30,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
     const rango = max - min;
     const pts = trend.map((v, i) => {
       const x = (i / (trend.length - 1)) * 100;
-      const y = rango > 0 ? 36 - ((v - min) / rango) * 28 : 22; // 8 a 36 de 40
+      const y = rango > 0 ? 36 - ((v - min) / rango) * 30 : 21; // 6 a 36 de 40
       return `${x.toFixed(2)},${y.toFixed(2)}`;
     });
     return { linea: `M ${pts.join(' L ')}`, area: `M 0,40 L ${pts.join(' L ')} L 100,40 Z` };
@@ -39,27 +38,38 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void }> = ({ onOpen 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Dinero disponible: saldo de cada cuenta y tendencia del último mes de fondo */}
-      <div className="relative overflow-hidden rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none">
-        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 bottom-0 w-full h-3/4 pointer-events-none">
-          <path d={curva.area} fill="white" fillOpacity="0.14" />
-          <path d={curva.linea} fill="none" stroke="white" strokeOpacity="0.45" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="relative px-5 pt-4 pb-3.5">
-          <span className="text-xs font-semibold text-white/80">Saldo</span>
-          {cuentas.length > 0 && (
-            <div className="mt-1.5 divide-y divide-white/15">
-              {cuentas.map(b => (
-                <div key={b.id} className="py-1.5 flex items-center justify-between gap-3 text-sm">
-                  <span className="font-semibold text-white/90 truncate">{b.nombre}</span>
-                  <span className="font-mono font-bold flex-shrink-0">
-                    {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
-                  </span>
-                </div>
-              ))}
+      {/* Encabezado: nombre de la app y botón de Ajustes */}
+      <header className="flex items-center justify-between px-2 -mb-1">
+        <h1 className="text-lg font-extrabold tracking-tight text-slate-800 dark:text-white">Mis Finanzas</h1>
+        <button
+          type="button"
+          onClick={() => onOpen('ajustes')}
+          aria-label="Ajustes"
+          title="Ajustes"
+          className="w-10 h-10 rounded-full bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+        >
+          <Settings className="w-5 h-5" />
+        </button>
+      </header>
+
+      {/* Saldo de cada cuenta (izquierda) y tendencia del último mes (derecha) */}
+      <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-5 py-4 flex items-stretch gap-3">
+        <div className="flex-1 min-w-0 space-y-2.5">
+          {cuentas.length === 0 ? (
+            <p className="text-sm text-white/85">Aún no tienes cuentas. Agrégalas en Billetera.</p>
+          ) : cuentas.map(b => (
+            <div key={b.id} className="min-w-0">
+              <p className="text-sm font-semibold text-white/90 truncate">{b.nombre}</p>
+              <p className="pl-3 text-base leading-tight font-mono font-bold truncate">
+                {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
+              </p>
             </div>
-          )}
+          ))}
         </div>
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="w-[42%] min-h-[64px] self-stretch flex-shrink-0 pointer-events-none">
+          <path d={curva.area} fill="white" fillOpacity="0.14" />
+          <path d={curva.linea} fill="none" stroke="white" strokeOpacity="0.5" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
       </div>
 
       {/* Menú flotante de secciones: se desliza a los lados */}

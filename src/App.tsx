@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ChevronLeft } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { NavContext, SubNav } from './context/NavContext';
+import { BottomSheet } from './components/ui/BottomSheet';
 import { InicioView, Seccion } from './features/inicio/InicioView';
 import { BilleteraView } from './features/billetera/BilleteraView';
 import { DeudasSection } from './features/deudas/DeudasView';
@@ -14,8 +15,11 @@ import { AjustesView } from './features/ajustes/AjustesView';
 import { initReminder } from './services/reminderService';
 
 const AppContent: React.FC = () => {
-  // Pantalla actual: inicio o una sección abierta desde su menú
-  const [screen, setScreen] = useState<Seccion | null>(null);
+  // Pantalla aparte (Análisis o Ajustes); null es el inicio
+  const [screen, setScreen] = useState<'analisis' | 'ajustes' | null>(null);
+  // Ventana desde abajo (Billetera, Deudas, Presupuesto o Portafolio)
+  const [sheet, setSheet] = useState<'billetera' | 'deudas' | 'presupuesto' | 'portafolio' | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const { storageError } = useFinance();
 
   // Recordatorio diario: permiso y programación al abrir la app
@@ -74,7 +78,7 @@ const AppContent: React.FC = () => {
   // Evitar desplazamiento de la pantalla de fondo al abrir ventanas emergentes (modales)
   React.useEffect(() => {
     const updateModalScrollLock = () => {
-      const hasModal = document.querySelector('.modal-backdrop-scroll') !== null;
+      const hasModal = document.querySelector('.modal-backdrop-scroll, .bottom-sheet') !== null;
       document.body.classList.toggle('modal-open', hasModal);
       document.documentElement.classList.toggle('modal-open', hasModal);
     };
@@ -96,10 +100,15 @@ const AppContent: React.FC = () => {
 
   // Dirección de la última transición (para la animación de entrada)
   const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
-  const openScreen = (next: Seccion | null) => {
+  const openScreen = (next: 'analisis' | 'ajustes' | null) => {
     setSwipeDir(next ? 'left' : 'right');
     setScreen(next);
     window.scrollTo(0, 0);
+  };
+  // Desde el inicio: Análisis y Ajustes en pantalla aparte; el resto en la ventana desde abajo
+  const openSection = (s: Seccion) => {
+    if (s === 'analisis' || s === 'ajustes') openScreen(s);
+    else { setSheet(s); setSheetOpen(true); }
   };
 
   // Paso atrás dentro de la sección abierta (p. ej. de Tarjetas a Presupuesto)
@@ -109,12 +118,13 @@ const AppContent: React.FC = () => {
     else openScreen(null);
   };
 
-  // Botón atrás del teléfono: vuelve un paso; en el inicio cierra la app.
+  // Botón atrás del teléfono: vuelve un paso o cierra la ventana desde abajo; en el inicio cierra la app.
   // Con una ventana emergente abierta no hace nada (se cierra con sus botones).
   const backRef = React.useRef<() => void>(() => {});
   backRef.current = () => {
     if (document.querySelector('.modal-backdrop-scroll')) return;
-    if (screen) goBack();
+    if (sheet && sheetOpen) { if (subNav) subNav.back(); else setSheetOpen(false); }
+    else if (screen) goBack();
     else void CapApp.exitApp();
   };
   React.useEffect(() => {
@@ -123,7 +133,13 @@ const AppContent: React.FC = () => {
   }, []);
 
   const renderScreen = () => {
-    switch (screen) {
+    if (screen === 'analisis') return <AnalisisView />;
+    if (screen === 'ajustes') return <AjustesView />;
+    return <InicioView onOpen={openSection} />;
+  };
+
+  const renderSheet = () => {
+    switch (sheet) {
       case 'billetera':
         return <BilleteraView />;
       case 'deudas':
@@ -132,12 +148,8 @@ const AppContent: React.FC = () => {
         return <PresupuestoView />;
       case 'portafolio':
         return <PortafolioView />;
-      case 'analisis':
-        return <AnalisisView />;
-      case 'ajustes':
-        return <AjustesView />;
       default:
-        return <InicioView onOpen={openScreen} />;
+        return null;
     }
   };
 
@@ -154,15 +166,16 @@ const AppContent: React.FC = () => {
         <main
           className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-24'}`}
         >
-          {/* Volver un paso: a la sección anterior o al inicio */}
+          {/* Volver un paso: al menú anterior de Ajustes o al inicio */}
           {screen && (
-            <div className="sticky top-0 z-30 -mx-1 px-2 -mt-3 pt-3 pb-2.5 mb-1 bg-slate-50 dark:bg-slate-900">
+            <div className="sticky top-0 z-30 -mx-1 px-1 -mt-3 pt-2 pb-1.5 mb-1 bg-slate-50 dark:bg-slate-900">
               <button
                 type="button"
                 onClick={goBack}
-                className="flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400"
+                aria-label="Volver"
+                className="p-1 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
               >
-                <ChevronLeft className="w-4 h-4" /> {subNav ? subNav.label : 'Inicio'}
+                <ChevronLeft className="w-7 h-7" />
               </button>
             </div>
           )}
@@ -173,6 +186,20 @@ const AppContent: React.FC = () => {
             </NavContext.Provider>
           </div>
         </main>
+
+        {/* Ventana desde abajo con la sección elegida */}
+        {sheet && (
+          <BottomSheet
+            isOpen={sheetOpen}
+            onClose={() => setSheetOpen(false)}
+            onExited={() => setSheet(null)}
+            onBack={subNav ? subNav.back : undefined}
+          >
+            <NavContext.Provider value={setSubNav}>
+              {renderSheet()}
+            </NavContext.Provider>
+          </BottomSheet>
+        )}
       </div>
     </div>
   );

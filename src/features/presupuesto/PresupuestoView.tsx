@@ -30,7 +30,7 @@ export const PresupuestoView: React.FC = () => {
   const [fortnightDetail, setFortnightDetail] = useState<'mitad' | 'fin' | null>(null);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
   // Con una sección abierta, volver lleva al Presupuesto
-  useSubNav(detail !== null, 'Presupuesto', () => setDetail(null));
+  useSubNav(detail !== null, () => setDetail(null));
 
   // Determinar los ítems a pagar según su fecha límite de pago
   const isShared = summary.ingresos.isShared;

@@ -12,8 +12,8 @@ export const AnalisisView: React.FC = () => {
 
   return (
     <div className="animate-fadeIn">
-      {/* Ventana de alto fijo: llena la pantalla debajo del botón para volver al inicio */}
-      <div className="h-[calc(100dvh-4.375rem)] flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
+      {/* Ventana de alto fijo: llena la pantalla debajo de la flecha para volver */}
+      <div className="h-[calc(100dvh-5rem)] flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
         {/* Encabezado */}
         <div className="flex-shrink-0 p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white border-2 border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">

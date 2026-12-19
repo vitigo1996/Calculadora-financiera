@@ -60,7 +60,7 @@ export const AjustesView: React.FC = () => {
   const [menu, setMenu] = useState<Menu | null>(null);
   // Volver: desde Ingresos, Reparto, Análisis o Recordatorio a Perfil; desde los demás a Ajustes
   const menuPadre: Menu | null = menu === 'ingresos' || menu === 'reparto' || menu === 'analisis' || menu === 'recordatorio' ? 'perfil' : null;
-  useSubNav(menu !== null, menuPadre === 'perfil' ? 'Perfil' : 'Ajustes', () => setMenu(menuPadre));
+  useSubNav(menu !== null, () => setMenu(menuPadre));
   const [reminder, setReminder] = useState<ReminderConfig>(getReminderConfig);
   const [reminderSinPermiso, setReminderSinPermiso] = useState(false);
   const cambiarRecordatorio = async (c: ReminderConfig) => {
