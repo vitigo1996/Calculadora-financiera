@@ -5,7 +5,10 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ShoppingBag,
-  CreditCard
+  CreditCard,
+  Mic,
+  ChevronDown,
+  Check
 } from 'lucide-react';
 import { AppFinanceData, DeudaItem } from '../../../models/finance';
 import { AmountCalculatorInput } from '../../../components/ui/AmountCalculatorInput';
@@ -14,6 +17,8 @@ import { formatCurrency, calculateCardPurchasesTotal, cardLabel } from '../../..
 import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
 import { IconPickerModal, getIconComponent, getIconLabel } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
+import { interpretarMejor, RegistroInterpretado } from '../../../services/registroVoz';
+import { dictar } from '../../../services/dictadoService';
 import { ModalPortal } from '../../../components/ui/ModalPortal';
 
 interface MovementModalProps {
@@ -45,6 +50,13 @@ interface MovementModalProps {
   // Registra una compra con tarjeta de crédito (origen = tarjeta)
   onSaveCardPurchase: (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => void;
 }
+
+// Tipos de registro: etiqueta, ícono y colores
+const TIPOS = {
+  expense: { label: 'Gasto', icono: ArrowUpRight, color: 'text-rose-600 dark:text-rose-400', clase: 'bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300' },
+  income: { label: 'Ingreso', icono: ArrowDownLeft, color: 'text-emerald-600 dark:text-emerald-400', clase: 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300' },
+  transfer: { label: 'Transferencia', icono: ArrowLeftRight, color: 'text-blue-600 dark:text-blue-400', clase: 'bg-blue-100 dark:bg-blue-950/60 border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-300' },
+} as const;
 
 // Opciones de cuotas para compras con tarjeta (1 = contado)
 const INSTALLMENT_OPTIONS = Array.from({ length: 48 }, (_, i) => ({
@@ -103,6 +115,56 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   const defaultWalletSource = data.billeteraItems[0] ? `billetera:${data.billeteraItems[0].id}` : '';
   // Origen tarjeta: solo aplica a gastos
   const isCardSource = movementType === 'expense' && movementSourceId.startsWith('tarjeta:');
+
+  // Cambia el tipo de registro y ajusta las opciones para que sigan siendo válidas
+  const cambiarTipo = (tipo: 'expense' | 'income' | 'transfer', nombre = movementName) => {
+    setMovementType(tipo);
+    if (tipo === 'expense' && movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
+    if (tipo !== 'expense' && movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
+    autoIcon(nombre, tipo);
+  };
+  const [tipoAbierto, setTipoAbierto] = useState(false);
+
+  // --- Dictado por voz ---
+  const [escuchando, setEscuchando] = useState(false);
+  const [dictado, setDictado] = useState('');
+  const [errorDictado, setErrorDictado] = useState('');
+
+  // Llena el formulario con lo que se entendió del dictado
+  const aplicarRegistro = (r: RegistroInterpretado) => {
+    setMovementType(r.tipo);
+    setMovementAmount(r.monto !== null ? String(r.monto) : '');
+    setMovementSourceId(r.origen || defaultWalletSource);
+    setMovementExpenseDestId(r.destinoGasto);
+    setMovementIncomeOriginId(r.origenIngreso);
+    if (r.destinoIngreso) setMovementIncomeDestId(r.destinoIngreso);
+    if (r.tipo === 'transfer' && r.destinoTransferencia) setMovementDestTransferId(r.destinoTransferencia);
+    setMovementInstallments(String(r.cuotas || 1));
+    const icono = r.categoria || fallbackIcon(r.tipo);
+    setMovementIcon(icono);
+    setIconLocked(false);
+    // Sin concepto dicho: el nombre de la categoría
+    setMovementName(r.concepto || (r.categoria ? getIconLabel(r.categoria) : ''));
+  };
+
+  const iniciarDictado = async () => {
+    setErrorDictado('');
+    setEscuchando(true);
+    try {
+      const frases = await dictar();
+      const mejor = interpretarMejor(frases, data, categoryHistory);
+      if (mejor) {
+        setDictado(mejor.frase);
+        aplicarRegistro(mejor.registro);
+      } else if (frases.length === 0) {
+        setErrorDictado('No se escuchó nada. Toca el micrófono e inténtalo de nuevo.');
+      }
+    } catch (e) {
+      setErrorDictado(e instanceof Error ? e.message : 'No se pudo usar el dictado.');
+    } finally {
+      setEscuchando(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -230,58 +292,55 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             </button>
           </div>
 
-          {/* Selector de 3 Opciones: Gasto | Ingreso | Transferencia */}
-          <div className="grid grid-cols-3 gap-1.5 mb-4">
-            <button
-              type="button"
-              onClick={() => {
-                setMovementType('expense');
-                if (movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
-                autoIcon(movementName, 'expense');
-              }}
-              className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
-                movementType === 'expense'
-                  ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-300 shadow-sm ring-1 ring-rose-400'
-                  : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <ArrowUpRight className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-              Gasto
-            </button>
+          {/* Dictado: lo que digas llena el formulario para revisarlo antes de guardar */}
+          <button
+            type="button"
+            onClick={iniciarDictado}
+            disabled={escuchando}
+            className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-70 text-white font-bold text-sm shadow-sm transition-colors"
+          >
+            <Mic className={`w-5 h-5 ${escuchando ? 'animate-pulse' : ''}`} />
+            {escuchando ? 'Escuchando...' : dictado ? 'Dictar de nuevo' : 'Dictar registro'}
+          </button>
+          {dictado && !errorDictado && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-snug">
+              Escuché: <span className="font-semibold text-slate-700 dark:text-slate-200">“{dictado}”</span>. Revisa y corrige antes de guardar.
+            </p>
+          )}
+          {errorDictado && (
+            <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400 leading-snug">{errorDictado}</p>
+          )}
 
+          {/* Tipo detectado: se toca para cambiarlo */}
+          <div className="mt-4 mb-4 relative">
             <button
               type="button"
-              onClick={() => {
-                setMovementType('income');
-                if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-                autoIcon(movementName, 'income');
-              }}
-              className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
-                movementType === 'income'
-                  ? 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 shadow-sm ring-1 ring-emerald-400'
-                  : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-              }`}
+              aria-label="Tipo de registro"
+              onClick={() => setTipoAbierto(v => !v)}
+              className={`inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 rounded-xl text-xs font-bold border ${TIPOS[movementType].clase}`}
             >
-              <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              Ingreso
+              {React.createElement(TIPOS[movementType].icono, { className: 'w-3.5 h-3.5' })}
+              {TIPOS[movementType].label}
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${tipoAbierto ? 'rotate-180' : ''}`} />
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMovementType('transfer');
-                if (movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-                autoIcon(movementName, 'transfer');
-              }}
-              className={`py-2.5 px-1.5 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-1 ${
-                movementType === 'transfer'
-                  ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-800 dark:text-blue-300 shadow-sm ring-1 ring-blue-400'
-                  : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              Transferencia
-            </button>
+            {tipoAbierto && (
+              <div className="absolute left-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-1">
+                {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => { cambiarTipo(t); setTipoAbierto(false); }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  >
+                    <span className="flex items-center gap-2">
+                      {React.createElement(TIPOS[t].icono, { className: `w-4 h-4 ${TIPOS[t].color}` })}
+                      {TIPOS[t].label}
+                    </span>
+                    {movementType === t && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleSaveMovement} className="space-y-4">
@@ -456,11 +515,16 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                     value={movementIncomeDestId}
                     onChange={val => setMovementIncomeDestId(val)}
                     options={[
-                      // Los ingresos solo llegan a billeteras
+                      // Los ingresos llegan a billeteras o al portafolio
                       ...data.billeteraItems.map(b => ({
                         value: `billetera:${b.id}`,
                         label: b.nombre,
                         group: 'Billetera'
+                      })),
+                      ...(data.portfolioItems || []).map(p => ({
+                        value: `portfolio:${p.id}`,
+                        label: p.nombre,
+                        group: 'Portafolio'
                       }))
                     ]}
                   />
@@ -566,6 +630,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
           isOpen={iconPickerOpen}
           onClose={() => setIconPickerOpen(false)}
           selectedIconId={movementIcon}
+          tipo={movementType}
           onSelectIcon={id => { setMovementIcon(id); setIconLocked(true); }}
         />
       </div>

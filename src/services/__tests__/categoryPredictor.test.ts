@@ -65,7 +65,7 @@ describe('categoryPredictor Service', () => {
   });
 
   it('respeta el tipo de registro', () => {
-    expect(predictCategory('Salario quincena', { kind: 'income' })).toBe('pago');
+    expect(predictCategory('Salario quincena', { kind: 'income' })).toBe('salario');
     expect(predictCategory('Mercado Exito', { kind: 'income' })).toBeNull();
     expect(predictCategory('Pago', { kind: 'expense' })).toBeNull();
   });

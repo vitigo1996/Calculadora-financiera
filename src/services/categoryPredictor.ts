@@ -5,9 +5,11 @@
 //     parecido, reutiliza la categoría que usaste.
 //  2. Puntúa cada categoría por palabras clave (frases > palabras >
 //     raíces/plurales/diminutivos) y elige la de mayor puntaje.
+//     Tolera errores de una o dos letras y sonidos parecidos.
 //  3. Respeta el tipo de registro: un ingreso solo recibe categorías
 //     de ingreso.
 // =============================================================
+import { parecido } from './textoDifuso';
 
 type MovementKind = 'expense' | 'income' | 'transfer';
 
@@ -77,10 +79,20 @@ const CATEGORY_RULES: CategoryRule[] = [
   { categoryId: 'administracion', keywords: [
     'administracion', 'admin', 'cuota de administracion', 'conjunto', 'copropiedad', 'propiedad horizontal', 'edificio'
   ] },
+  { categoryId: 'energia', keywords: [
+    'energia', 'luz', 'factura de luz', 'recibo de luz', 'recibo de la luz', 'enel', 'codensa', 'air-e',
+    'afinia', 'electricaribe', 'celsia', 'electricidad'
+  ] },
+  { categoryId: 'agua', keywords: [
+    'agua', 'factura de agua', 'recibo del agua', 'recibo de agua', 'acueducto', 'alcantarillado',
+    'triple a', 'eaab', 'aguas de bogota'
+  ] },
+  { categoryId: 'gas', keywords: [
+    'gas', 'gas natural', 'vanti', 'gases de occidente', 'recibo de gas', 'factura del gas', 'pipeta',
+    'cilindro de gas', 'gas propano'
+  ] },
   { categoryId: 'servicios', keywords: [
-    'servicios publicos', 'servicio', 'servicios', 'epm', 'enel', 'codensa', 'emcali', 'air-e', 'afinia',
-    'energia', 'luz', 'factura de luz', 'agua', 'factura de agua', 'acueducto', 'alcantarillado',
-    'gas natural', 'vanti', 'gases de occidente', 'recibo de gas', 'gas', 'aseo urbano', 'recibo'
+    'servicios publicos', 'servicio', 'servicios', 'epm', 'emcali', 'aseo urbano', 'recibo'
   ] },
   { categoryId: 'internet', keywords: [
     'internet', 'wifi', 'fibra', 'television', 'tv cable', 'cable', 'directv', 'hogar claro', 'etb', 'une'
@@ -89,9 +101,13 @@ const CATEGORY_RULES: CategoryRule[] = [
     'celular', 'plan celular', 'plan de datos', 'datos', 'recarga', 'minutos', 'claro', 'tigo', 'movistar',
     'wom', 'virgin', 'telefono', 'linea'
   ] },
+  { categoryId: 'servicio_domestico', keywords: [
+    'empleada', 'empleada domestica', 'servicio domestico', 'senora del aseo', 'senora que hace el aseo',
+    'aseadora', 'dia de aseo', 'planchadora', 'jardinero', 'muchacha del servicio'
+  ] },
   { categoryId: 'aseo', keywords: [
     'aseo', 'limpieza', 'detergente', 'jabon de ropa', 'suavizante', 'cloro', 'escoba', 'trapero',
-    'papel higienico', 'servilletas', 'bolsas de basura', 'lavaloza', 'empleada', 'servicio domestico', 'lavanderia'
+    'papel higienico', 'servilletas', 'bolsas de basura', 'lavaloza', 'lavanderia'
   ] },
   { categoryId: 'muebles', keywords: [
     'mueble', 'muebles', 'sofa', 'cama', 'colchon', 'mesa', 'silla', 'decoracion', 'cortinas', 'sabanas',
@@ -105,11 +121,16 @@ const CATEGORY_RULES: CategoryRule[] = [
     'reparacion', 'reparaciones', 'arreglo', 'plomero', 'fontanero', 'electricista', 'cerrajero', 'pintura',
     'pintor', 'ferreteria', 'herramienta', 'remodelacion', 'obra', 'materiales', 'cemento'
   ] },
+  { categoryId: 'seguridad', keywords: [
+    'vigilancia', 'celaduria', 'celador', 'alarma', 'camaras de seguridad', 'monitoreo', 'seguridad privada',
+    'vigilante'
+  ] },
 
   // ---------- Transporte ----------
   { categoryId: 'gasolina', keywords: [
     'gasolina', 'combustible', 'tanqueo', 'tanquear', 'tanqueada', 'primax', 'terpel', 'esso', 'mobil',
-    'texaco', 'biomax', 'acpm', 'diesel', 'gnv', 'estacion de servicio', 'bomba'
+    'texaco', 'biomax', 'acpm', 'diesel', 'gnv', 'estacion de servicio', 'bomba', 'tanquie', 'tanquee',
+    'tanqueamos', 'eche gasolina'
   ] },
   { categoryId: 'publico', keywords: [
     'transporte publico', 'metro', 'transmilenio', 'sitp', 'mio', 'metroplus', 'metrolinea', 'megabus',
@@ -126,19 +147,41 @@ const CATEGORY_RULES: CategoryRule[] = [
   ] },
   { categoryId: 'mantenimiento', keywords: [
     'mantenimiento', 'mecanico', 'taller', 'cambio de aceite', 'aceite', 'llanta', 'llantas', 'frenos',
-    'repuesto', 'repuestos', 'bateria', 'lavado de carro', 'lavado de moto', 'lavadero', 'tecnomecanica',
-    'revision tecnico', 'alineacion', 'balanceo', 'moto', 'carro', 'vehiculo'
+    'repuesto', 'repuestos', 'bateria', 'tecnomecanica', 'revision tecnico', 'alineacion', 'balanceo',
+    'moto', 'carro', 'vehiculo'
+  ] },
+  { categoryId: 'lavado_vehiculo', keywords: [
+    'lavado de carro', 'lavado de moto', 'lavado del carro', 'lavado de la moto', 'lavadero', 'lavautos',
+    'lavada del carro', 'lavada de la moto', 'car wash', 'polichada', 'brillada'
   ] },
   { categoryId: 'seguro_vehiculo', keywords: [
     'soat', 'seguro del carro', 'seguro de carro', 'seguro de la moto', 'seguro moto', 'seguro vehiculo',
-    'poliza vehiculo', 'impuesto vehicular', 'impuesto del carro', 'impuesto de la moto', 'multa', 'comparendo', 'fotomulta', 'pase', 'licencia de conduccion'
+    'poliza vehiculo'
+  ] },
+  { categoryId: 'impuesto_vehiculo', keywords: [
+    'impuesto vehicular', 'impuesto del carro', 'impuesto de la moto', 'impuesto de vehiculo',
+    'impuesto vehiculo', 'semaforizacion', 'rodamiento'
+  ] },
+  { categoryId: 'multas', keywords: [
+    'multa', 'multas', 'comparendo', 'comparendos', 'fotomulta', 'infraccion', 'grua', 'patios'
   ] },
 
   // ---------- Salud y bienestar ----------
   { categoryId: 'salud', keywords: [
-    'salud', 'medico', 'doctor', 'doctora', 'cita medica', 'consulta', 'eps', 'medicina prepagada',
-    'prepagada', 'sura', 'colsanitas', 'compensar', 'sanitas', 'laboratorio', 'examenes', 'examen',
-    'radiografia', 'ecografia', 'urgencias', 'clinica', 'hospital', 'copago', 'especialista', 'cirugia'
+    'salud', 'medico', 'doctor', 'doctora', 'cita medica', 'consulta', 'eps', 'sura', 'compensar', 'sanitas',
+    'copago', 'especialista'
+  ] },
+  { categoryId: 'prepagada', keywords: [
+    'prepagada', 'medicina prepagada', 'colsanitas', 'plan complementario', 'coomeva prepagada',
+    'sura prepagada', 'allianz salud', 'poliza de salud'
+  ] },
+  { categoryId: 'examenes', keywords: [
+    'laboratorio', 'examenes', 'examen', 'examen de sangre', 'examenes medicos', 'radiografia', 'ecografia',
+    'resonancia', 'colmedica', 'synlab', 'imagenes diagnosticas'
+  ] },
+  { categoryId: 'hospital', keywords: [
+    'hospital', 'clinica', 'urgencias', 'cirugia', 'hospitalizacion', 'operacion', 'ambulancia',
+    'emergencia medica'
   ] },
   { categoryId: 'farmacia', keywords: [
     'farmacia', 'drogueria', 'cruz verde', 'farmatodo', 'drogas la rebaja', 'la rebaja', 'colsubsidio drogueria',
@@ -152,7 +195,11 @@ const CATEGORY_RULES: CategoryRule[] = [
   ] },
   { categoryId: 'gimnasio', keywords: [
     'gimnasio', 'gym', 'smart fit', 'bodytech', 'spinning', 'crossfit', 'yoga', 'pilates', 'entrenador',
-    'deporte', 'futbol', 'cancha', 'natacion', 'piscina', 'proteina', 'suplementos', 'bicicleta'
+    'deporte', 'futbol', 'cancha', 'natacion', 'piscina', 'proteina', 'suplementos'
+  ] },
+  { categoryId: 'implementos_deportivos', keywords: [
+    'implementos deportivos', 'bicicleta', 'balon', 'raqueta', 'guayos', 'tenis deportivos', 'pesas',
+    'mancuernas', 'decathlon', 'casco', 'patineta', 'patines', 'sudadera'
   ] },
   { categoryId: 'terapia', keywords: [
     'psicologo', 'psicologa', 'psicologia', 'terapia', 'terapeuta', 'psiquiatra', 'fisioterapia', 'masaje terapeutico'
@@ -163,12 +210,16 @@ const CATEGORY_RULES: CategoryRule[] = [
     'peluqueria', 'barberia', 'barbero', 'corte de pelo', 'corte de cabello', 'peluquero', 'tinte', 'cepillado', 'keratina'
   ] },
   { categoryId: 'belleza', keywords: [
-    'belleza', 'spa', 'manicure', 'pedicure', 'unas', 'maquillaje', 'cosmeticos', 'skincare', 'cremas',
-    'depilacion', 'cejas', 'pestanas', 'facial', 'masaje', 'perfume', 'perfumeria'
+    'belleza', 'spa', 'manicure', 'pedicure', 'unas', 'depilacion', 'cejas', 'pestanas', 'facial', 'masaje'
   ] },
   { categoryId: 'cuidado_personal', keywords: [
     'cuidado personal', 'aseo personal', 'shampoo', 'champu', 'jabon', 'desodorante', 'crema dental',
     'cepillo de dientes', 'afeitadora', 'cuchillas', 'toallas higienicas', 'panales adulto'
+  ] },
+  { categoryId: 'cosmeticos', keywords: [
+    'cosmeticos', 'perfume', 'perfumes', 'perfumeria', 'maquillaje', 'labial', 'base de maquillaje',
+    'skincare', 'cremas', 'crema facial', 'natura', 'esika', 'yanbal', 'avon', 'sephora', 'fragancia',
+    'locion'
   ] },
 
   // ---------- Compras ----------
@@ -220,12 +271,19 @@ const CATEGORY_RULES: CategoryRule[] = [
   ] },
   { categoryId: 'juegos', keywords: [
     'juego', 'juegos', 'videojuego', 'videojuegos', 'playstation', 'psn', 'ps plus', 'xbox', 'game pass',
-    'nintendo', 'switch', 'steam', 'riot', 'epic games', 'free fire', 'roblox', 'fortnite', 'apuesta',
-    'apuestas', 'casino', 'loteria', 'chance', 'baloto', 'betplay', 'wplay', 'rushbet'
+    'nintendo', 'switch', 'steam', 'riot', 'epic games', 'free fire', 'roblox', 'fortnite'
   ] },
   { categoryId: 'hobbies', keywords: [
     'hobby', 'hobbies', 'pasatiempo', 'manualidades', 'pintura artistica', 'guitarra', 'instrumento',
     'fotografia', 'camara', 'lego', 'coleccion', 'jardineria', 'plantas', 'vivero', 'pesca', 'tienda de musica'
+  ] },
+  { categoryId: 'apuestas', keywords: [
+    'apuesta', 'apuestas', 'apostar', 'casino', 'loteria', 'chance', 'baloto', 'betplay', 'wplay', 'rushbet',
+    'rifa', 'tragamonedas', 'codere'
+  ] },
+  { categoryId: 'tabaco', keywords: [
+    'cigarrillo', 'cigarrillos', 'cigarro', 'tabaco', 'vape', 'vapeador', 'vapeo', 'pod', 'esencias',
+    'hookah', 'narguila', 'marlboro', 'encendedor'
   ] },
 
   // ---------- Viajes ----------
@@ -245,29 +303,60 @@ const CATEGORY_RULES: CategoryRule[] = [
     'tour', 'tours', 'guia turistico', 'entrada parque', 'parque nacional', 'actividad', 'buceo',
     'parapente', 'rafting', 'snorkel', 'city tour', 'souvenir', 'recuerdos'
   ] },
+  { categoryId: 'alquiler_vehiculo', keywords: [
+    'alquiler de carro', 'alquiler de vehiculo', 'alquiler del carro', 'rent a car', 'renta de carro',
+    'localiza', 'hertz', 'alquiler de moto', 'carro alquilado'
+  ] },
+  { categoryId: 'documentos_viaje', keywords: [
+    'pasaporte', 'visa americana', 'visado', 'cita de la visa', 'tramite de visa', 'seguro de viaje',
+    'asistencia de viaje', 'assist card', 'tasa aeroportuaria', 'apostilla'
+  ] },
 
   // ---------- Educación ----------
   { categoryId: 'educacion', keywords: [
-    'educacion', 'colegio', 'universidad', 'matricula', 'pension colegio', 'pension', 'semestre',
-    'icetex', 'jardin infantil', 'guarderia', 'posgrado', 'maestria', 'especializacion', 'diplomado', 'icfes'
+    'educacion', 'colegio', 'matricula', 'pension colegio', 'icfes'
+  ] },
+  { categoryId: 'universidad', keywords: [
+    'universidad', 'semestre', 'matricula de la universidad', 'icetex', 'posgrado', 'maestria',
+    'especializacion', 'diplomado', 'doctorado', 'credito educativo', 'pregrado'
   ] },
   { categoryId: 'cursos', keywords: [
-    'curso', 'cursos', 'capacitacion', 'udemy', 'platzi', 'coursera', 'domestika', 'duolingo', 'ingles',
-    'idiomas', 'clase', 'clases', 'taller', 'seminario', 'certificacion', 'libro', 'libros', 'kindle', 'profesor', 'tutor'
+    'curso', 'cursos', 'capacitacion', 'udemy', 'platzi', 'coursera', 'domestika', 'clase', 'clases',
+    'taller', 'seminario', 'certificacion', 'libro', 'libros', 'kindle', 'profesor', 'tutor'
+  ] },
+  { categoryId: 'idiomas', keywords: [
+    'ingles', 'idiomas', 'idioma', 'frances', 'aleman', 'portugues', 'italiano', 'duolingo', 'berlitz',
+    'clases de ingles', 'open english', 'curso de ingles'
   ] },
   { categoryId: 'utiles', keywords: [
     'utiles', 'utiles escolares', 'papeleria', 'cuaderno', 'cuadernos', 'lapiz', 'lapices', 'esferos',
     'fotocopias', 'copias', 'impresiones', 'panamericana', 'colores', 'marcadores', 'agenda'
   ] },
+  { categoryId: 'transporte_escolar', keywords: [
+    'transporte escolar', 'ruta escolar', 'ruta del colegio', 'buseta del colegio', 'ruta de los ninos'
+  ] },
 
   // ---------- Familia y mascotas ----------
   { categoryId: 'hijos', keywords: [
     'hijo', 'hija', 'hijos', 'bebe', 'panales', 'pañales', 'formula', 'tetero', 'juguete', 'juguetes',
-    'coche bebe', 'ropa de bebe', 'ninera', 'mesada', 'onces del nino'
+    'coche bebe', 'ropa de bebe', 'onces del nino'
+  ] },
+  { categoryId: 'guarderia', keywords: [
+    'guarderia', 'jardin infantil', 'jardin', 'ninera', 'cuidadora', 'babysitter', 'preescolar'
+  ] },
+  { categoryId: 'mesada_hijos', keywords: [
+    'mesada', 'mesada hijo', 'mesada hija', 'mesada de los ninos', 'mesada del nino',
+    'plata para el colegio', 'semanada'
+  ] },
+  { categoryId: 'apoyo_padres', keywords: [
+    'ayuda a mama', 'ayuda a papa', 'plata para mama', 'plata para mi mama', 'plata para mi papa',
+    'envio a mama', 'mercado mama', 'apoyo a mis padres', 'ayuda familiar', 'mesada a mama',
+    'mesada de mama', 'mande a mi mama', 'mande a mama', 'envie a mi mama', 'mande a mi papa',
+    'envie a mi papa', 'le di a mi mama', 'le di a mi papa', 'plata a mi mama', 'plata a mi papa'
   ] },
   { categoryId: 'familia', keywords: [
-    'familia', 'mama', 'papa', 'mamá', 'papá', 'abuela', 'abuelo', 'hermano', 'hermana', 'ayuda familiar',
-    'cuota alimentaria', 'mercado mama', 'envio a mama', 'tia', 'tio', 'suegra', 'pareja', 'novia', 'novio', 'esposa', 'esposo'
+    'familia', 'mama', 'papa', 'mamá', 'papá', 'abuela', 'abuelo', 'hermano', 'hermana', 'cuota alimentaria',
+    'tia', 'tio', 'suegra', 'pareja', 'novia', 'novio', 'esposa', 'esposo'
   ] },
   { categoryId: 'celebraciones', keywords: [
     'cumpleanos', 'cumple', 'fiesta', 'celebracion', 'aniversario', 'boda', 'matrimonio', 'bautizo',
@@ -277,18 +366,37 @@ const CATEGORY_RULES: CategoryRule[] = [
     'donacion', 'donaciones', 'diezmo', 'ofrenda', 'iglesia', 'caridad', 'fundacion', 'limosna', 'propina', 'vaca', 'colecta'
   ] },
   { categoryId: 'mascota', keywords: [
-    'mascota', 'mascotas', 'perro', 'perra', 'gato', 'gata', 'veterinario', 'veterinaria', 'vet', 'purina',
-    'concentrado', 'whiskas', 'dog chow', 'pedigree', 'chunky', 'pet shop', 'petshop', 'arena de gato',
-    'bano perro', 'peluqueria canina', 'guarderia canina', 'vacuna mascota', 'laika'
+    'mascota', 'mascotas', 'perro', 'perra', 'gato', 'gata', 'purina', 'concentrado', 'whiskas', 'dog chow',
+    'pedigree', 'chunky', 'pet shop', 'petshop', 'arena de gato', 'bano perro', 'peluqueria canina',
+    'guarderia canina', 'laika'
+  ] },
+  { categoryId: 'veterinario', keywords: [
+    'veterinario', 'veterinaria', 'vet', 'vacuna mascota', 'vacuna del perro', 'vacuna del gato',
+    'consulta veterinaria', 'desparasitacion', 'esterilizacion'
   ] },
 
   // ---------- Trabajo y negocio ----------
   { categoryId: 'trabajo', keywords: [
-    'trabajo', 'oficina', 'coworking', 'herramientas de trabajo', 'dotacion', 'viaticos', 'almuerzo de trabajo', 'reunion'
+    'trabajo', 'herramientas de trabajo', 'dotacion', 'viaticos', 'almuerzo de trabajo', 'reunion'
   ] },
   { categoryId: 'negocio', keywords: [
-    'negocio', 'emprendimiento', 'inventario', 'mercancia', 'proveedor', 'proveedores', 'insumos',
-    'materia prima', 'publicidad', 'marketing', 'facebook ads', 'google ads', 'local', 'nomina empleados', 'empleado'
+    'negocio', 'emprendimiento', 'local'
+  ] },
+  { categoryId: 'insumos', keywords: [
+    'proveedor', 'proveedores', 'insumos', 'materia prima', 'mercancia', 'inventario', 'surtido',
+    'materiales del negocio'
+  ] },
+  { categoryId: 'publicidad', keywords: [
+    'publicidad', 'marketing', 'facebook ads', 'google ads', 'instagram ads', 'meta ads', 'tiktok ads',
+    'pauta', 'volantes', 'tarjetas de presentacion', 'pendon'
+  ] },
+  { categoryId: 'pago_empleados', keywords: [
+    'nomina empleados', 'pago empleado', 'pago a empleados', 'pago al empleado', 'sueldo empleado',
+    'pago trabajador', 'jornal', 'jornalero', 'pago al ayudante', 'nomina del negocio', 'empleado'
+  ] },
+  { categoryId: 'oficina', keywords: [
+    'oficina', 'coworking', 'arriendo oficina', 'arriendo de la oficina', 'wework', 'escritorio',
+    'sala de juntas'
   ] },
   { categoryId: 'software', keywords: [
     'software', 'licencia', 'chatgpt', 'openai', 'claude', 'anthropic', 'github', 'copilot', 'icloud',
@@ -300,6 +408,78 @@ const CATEGORY_RULES: CategoryRule[] = [
     'fedex', 'deprisa', '4-72', 'paquete', 'encomienda', 'casillero'
   ] },
 
+  // ---------- Ingresos ----------
+  { categoryId: 'salario', keywords: [
+    'nomina', 'sueldo', 'salario', 'quincena', 'pago de nomina', 'pago de la quincena', 'horas extra',
+    'recargos', 'mi sueldo', 'pago del trabajo'
+  ] },
+  { categoryId: 'prima', keywords: [
+    'prima', 'prima de servicios', 'prima de junio', 'prima de diciembre', 'prima navidena', 'cesantias',
+    'intereses de cesantias', 'vacaciones', 'liquidacion', 'indemnizacion'
+  ] },
+  { categoryId: 'bonos', keywords: [
+    'bono', 'bonificacion', 'comision', 'comisiones', 'comision de ventas', 'incentivo', 'propinas'
+  ] },
+  { categoryId: 'honorarios', keywords: [
+    'honorarios', 'freelance', 'cuenta de cobro', 'cliente', 'factura cobrada', 'proyecto', 'consultoria',
+    'asesoria', 'trabajo independiente', 'servicio prestado'
+  ] },
+  { categoryId: 'venta_bienes', keywords: [
+    'venta del carro', 'venta de la moto', 'venta del celular', 'vendi el carro', 'vendi la moto',
+    'vendi el celular', 'vendi mi', 'venta de usado', 'segunda mano', 'marketplace', 'carro', 'moto', 'bicicleta', 'celular', 'computador', 'televisor', 'nevera', 'muebles'
+  ] },
+  { categoryId: 'ventas', keywords: [
+    'venta', 'ventas', 'ventas del negocio', 'vendi', 'vendimos', 'pedido de cliente', 'caja del dia',
+    'ventas del dia'
+  ] },
+  { categoryId: 'arriendo_recibido', keywords: [
+    'arriendo', 'alquiler', 'renta', 'arriendo recibido', 'canon', 'inquilino', 'pago del inquilino',
+    'me pagaron el arriendo'
+  ] },
+  { categoryId: 'rendimientos', keywords: [
+    'rendimiento', 'rendimientos', 'intereses', 'interes', 'intereses ganados', 'cdt', 'cajita', 'bolsillo',
+    'rentabilidad', 'fiducia', 'fic'
+  ] },
+  { categoryId: 'dividendos', keywords: [
+    'dividendo', 'dividendos', 'ganancia', 'ganancias', 'utilidades', 'venta de acciones', 'trading',
+    'cripto', 'bitcoin', 'acciones'
+  ] },
+  { categoryId: 'pension', keywords: [
+    'pension', 'mesada pensional', 'colpensiones', 'pensionado', 'pago de la pension'
+  ] },
+  { categoryId: 'subsidios', keywords: [
+    'subsidio', 'subsidios', 'auxilio', 'auxilio de transporte', 'renta ciudadana', 'ingreso solidario',
+    'familias en accion', 'caja de compensacion', 'subsidio familiar', 'devolucion del iva'
+  ] },
+  { categoryId: 'apoyo_familiar', keywords: [
+    'mesada', 'apoyo familiar', 'me mandaron', 'me mando mi mama', 'me mando mi papa', 'me dio mi mama',
+    'me dio mi papa', 'plata de mi mama', 'plata de mi papa', 'aporte de mi pareja', 'cuota alimentaria',
+    'ayuda de'
+  ] },
+  { categoryId: 'regalo_recibido', keywords: [
+    'regalo', 'regalos', 'me regalaron', 'aguinaldo', 'detalle', 'cumpleanos', 'navidad'
+  ] },
+  { categoryId: 'reembolsos', keywords: [
+    'reembolso', 'reembolsos', 'devolucion', 'devoluciones', 'reintegro', 'me devolvieron',
+    'devolucion de impuestos', 'legalizacion', 'viaticos'
+  ] },
+  { categoryId: 'cobro_prestamo', keywords: [
+    'prestamo', 'deuda', 'me pago la deuda', 'me pagaron la deuda', 'me devolvio', 'cobro', 'cobre',
+    'abono de la deuda', 'me abono'
+  ] },
+  { categoryId: 'premios', keywords: [
+    'premio', 'premios', 'loteria', 'gane la loteria', 'rifa', 'chance', 'baloto', 'apuesta ganada', 'apuesta', 'apuestas',
+    'concurso', 'sorteo'
+  ] },
+  { categoryId: 'herencias', keywords: [
+    'herencia', 'herencias', 'sucesion', 'extraordinario'
+  ] },
+
+  // ---------- Otros gastos ----------
+  { categoryId: 'imprevistos', keywords: [
+    'imprevisto', 'imprevistos', 'emergencia', 'gasto inesperado'
+  ] },
+
   // ---------- Finanzas y obligaciones ----------
   { categoryId: 'credito', keywords: [
     'credito', 'prestamo', 'cuota credito', 'cuota del credito', 'libranza', 'credito de libre inversion',
@@ -308,22 +488,36 @@ const CATEGORY_RULES: CategoryRule[] = [
   { categoryId: 'tarjeta', keywords: [
     'tarjeta', 'tarjeta de credito', 'tc', 'visa', 'mastercard', 'american express', 'amex', 'cuota tarjeta', 'pago tc', 'pago tarjeta'
   ] },
+  { categoryId: 'intereses', keywords: [
+    'intereses', 'interes', 'interes de mora', 'mora', 'intereses tarjeta', 'intereses del credito',
+    'intereses de la tarjeta', 'intereses del credito', 'intereses de la deuda', 'intereses del prestamo'
+  ] },
   { categoryId: 'impuestos', keywords: [
-    'impuesto', 'impuestos', 'predial', 'dian', 'renta anual', 'declaracion de renta', 'retencion',
-    'iva', 'ica', 'valorizacion', 'notaria', 'tramite', 'pasaporte', 'cedula', 'certificado'
+    'impuesto', 'impuestos', 'predial', 'dian', 'renta anual', 'declaracion de renta', 'retencion', 'iva',
+    'ica', 'valorizacion'
+  ] },
+  { categoryId: 'tramites', keywords: [
+    'notaria', 'tramite', 'tramites', 'cedula', 'certificado', 'registraduria', 'duplicado',
+    'licencia de conduccion', 'pase', 'autenticacion', 'escrituras', 'camara de comercio', 'rut'
   ] },
   { categoryId: 'seguros', keywords: [
     'seguro', 'seguros', 'poliza', 'seguro de vida', 'seguro de salud', 'seguro hogar', 'exequial',
-    'funeraria', 'los olivos', 'pension voluntaria', 'pension obligatoria', 'arl', 'seguridad social', 'pila', 'aportes'
+    'funeraria', 'los olivos'
+  ] },
+  { categoryId: 'seguridad_social', keywords: [
+    'seguridad social', 'pila', 'planilla', 'aportes', 'arl', 'pension obligatoria', 'aporte a salud',
+    'aportes a pension', 'mi planilla', 'aportes en linea', 'soi'
+  ] },
+  { categoryId: 'pension_voluntaria', keywords: [
+    'pension voluntaria', 'fondo voluntario', 'afc', 'ahorro voluntario pension', 'skandia'
   ] },
   { categoryId: 'comisiones', keywords: [
-    'comision bancaria', 'cuota de manejo', 'cuota manejo', '4x1000', '4 x 1000', 'gmf', 'intereses',
-    'interes de mora', 'mora', 'retiro cajero', 'costo transferencia', 'comision'
+    'comision bancaria', 'cuota de manejo', 'cuota manejo', '4x1000', '4 x 1000', 'gmf', 'retiro cajero',
+    'costo transferencia', 'comision'
   ] },
   { categoryId: 'pago', keywords: [
-    'pago', 'nomina', 'sueldo', 'salario', 'quincena', 'honorarios', 'liquidacion', 'prima', 'cesantias',
-    'bono', 'bonificacion', 'comision de ventas', 'abono', 'reembolso', 'devolucion', 'venta', 'ventas',
-    'freelance', 'cliente', 'factura cobrada', 'ingreso', 'me pagaron', 'subsidio', 'arriendo recibido'
+    'ingreso', 'otros ingresos', 'pago recibido', 'me pagaron', 'me consignaron', 'me transfirieron',
+    'me llego plata', 'abono', 'me entro plata'
   ] },
   { categoryId: 'inversion', keywords: [
     'inversion', 'acciones', 'etf', 'dividendo', 'dividendos', 'cdt', 'bolsa', 'trii', 'tyba', 'hapi',
@@ -341,10 +535,14 @@ const CATEGORY_RULES: CategoryRule[] = [
 ];
 
 // Categorías válidas para cada tipo de registro
-const INCOME_CATEGORIES = new Set(['pago', 'inversion', 'ahorro', 'transferencia', 'negocio', 'regalos', 'familia']);
+const INCOME_CATEGORIES = new Set([
+  'salario', 'prima', 'bonos', 'honorarios', 'ventas', 'venta_bienes', 'arriendo_recibido', 'rendimientos',
+  'dividendos', 'pension', 'subsidios', 'apoyo_familiar', 'regalo_recibido', 'reembolsos', 'cobro_prestamo',
+  'premios', 'herencias', 'pago'
+]);
 const TRANSFER_CATEGORIES = new Set(['transferencia', 'ahorro', 'inversion', 'tarjeta', 'credito', 'pago']);
 // Categorías que no se sugieren para un gasto (son de ingreso)
-const EXPENSE_EXCLUDED = new Set(['pago']);
+const EXPENSE_EXCLUDED = INCOME_CATEGORIES;
 
 /** Normaliza texto: minúsculas, sin tildes y con espacios simples. */
 export function normalizeText(text: string): string {
@@ -404,6 +602,7 @@ function scoreCategories(normalized: string): Map<string, number> {
         if (t === kw.text) v = 2 * kw.weight;                                         // palabra exacta
         else if (kw.stem.length >= 4 && tokenStems[i] === kw.stem) v = 1.5 * kw.weight; // plural/diminutivo
         else if (kw.text.length >= 5 && t.length >= 4 && kw.text.startsWith(t)) v = 0.6 * kw.weight; // a medio escribir
+        else if (kw.text.length >= 5 && t.length >= 5) v = 1.4 * parecido(t, kw.text) * kw.weight;   // mal escrito o dictado parecido
         if (v > perToken[i]) perToken[i] = v;
       });
     }

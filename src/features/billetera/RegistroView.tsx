@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, cardLabel, isWithinMonths, parsePurchaseDate, getPurchaseInstallmentInfo, isInstallmentPurchase } from '../../services/financeCalculations';
 import { ExpenseMovement, CreditCardItem, CreditCardPurchase } from '../../models/finance';
-import { getIconComponent, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal } from '../../components/ui/IconPicker';
+import { getIconComponent, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal, TipoRegistro } from '../../components/ui/IconPicker';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
@@ -75,6 +75,7 @@ export const RegistroView: React.FC = () => {
     title: string;
     type: 'movement_item' | 'card_purchase_item' | 'registro_form';
     cardId?: string;
+    tipo: TipoRegistro;
   } | null>(null);
 
   // Modo edición del Registro
@@ -350,7 +351,8 @@ export const RegistroView: React.FC = () => {
                           cardId: card.id,
                           currentIcon: p.icon || 'compras',
                           title: 'Cambiar Categoría',
-                          type: 'card_purchase_item'
+                          type: 'card_purchase_item',
+                          tipo: 'expense'
                         })}
                         title="Toca para cambiar la categoría"
                         className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5 border bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/50 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
@@ -439,7 +441,8 @@ export const RegistroView: React.FC = () => {
                         targetId: mov.id,
                         currentIcon: mov.icon || (isIncome ? 'banknote' : isTransfer ? 'layers' : 'shopping_bag'),
                         title: 'Cambiar Categoría',
-                        type: 'movement_item'
+                        type: 'movement_item',
+                        tipo: mov.type || 'expense'
                       })}
                       title="Toca para cambiar la categoría"
                       className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5 border bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
@@ -621,7 +624,7 @@ export const RegistroView: React.FC = () => {
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Categoría</label>
                   <button
                     type="button"
-                    onClick={() => setIconPickerTarget({ currentIcon: editForm.icon, title: 'Cambiar Categoría', type: 'registro_form' })}
+                    onClick={() => setIconPickerTarget({ currentIcon: editForm.icon, title: 'Cambiar Categoría', type: 'registro_form', tipo: editEntry?.kind === 'mov' ? (editEntry.mov.type || 'expense') : 'expense' })}
                     className="w-full flex items-center gap-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white text-left hover:border-blue-500 transition-colors"
                   >
                     <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex-shrink-0">
@@ -666,6 +669,7 @@ export const RegistroView: React.FC = () => {
           onClose={() => setIconPickerTarget(null)}
           selectedIconId={iconPickerTarget.currentIcon}
           title={iconPickerTarget.title}
+          tipo={iconPickerTarget.tipo}
           onSelectIcon={(newIcon) => {
             if (!iconPickerTarget) return;
             if (iconPickerTarget.type === 'card_purchase_item' && iconPickerTarget.targetId && iconPickerTarget.cardId) {
