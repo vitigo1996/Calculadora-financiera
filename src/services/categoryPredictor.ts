@@ -612,6 +612,36 @@ function scoreCategories(normalized: string): Map<string, number> {
   return scores;
 }
 
+/**
+ * Palabra del texto que identifica la categoría ("zapatos para mi hijo" → "zapatos").
+ * Gana la palabra con más puntaje para esa categoría; en empate, la más específica
+ * (la que aparece más adelante en la lista de la categoría: "Netflix" antes que "suscripción").
+ */
+export function palabraClave(texto: string, categoryId: string): string | null {
+  const reglas = COMPILED.filter(r => r.categoryId === categoryId);
+  if (!reglas.length) return null;
+  let mejor: { palabra: string; v: number; k: number } | null = null;
+  for (const palabra of texto.split(/\s+/)) {
+    const t = normalizeText(palabra);
+    if (t.length < 2) continue;
+    const st = stem(t);
+    for (const regla of reglas) {
+      regla.keywords.forEach((kw, k) => {
+        if (kw.isPhrase) return;
+        let v = 0;
+        if (t === kw.text) v = 2 * kw.weight;
+        else if (kw.stem.length >= 4 && st === kw.stem) v = 1.5 * kw.weight;
+        else if (kw.text.length >= 5 && t.length >= 5) {
+          const p = parecido(t, kw.text);
+          if (p >= 0.8) v = 1.4 * p * kw.weight;
+        }
+        if (v > 0 && (!mejor || v > mejor.v || (v === mejor.v && k > mejor.k))) mejor = { palabra, v, k };
+      });
+    }
+  }
+  return mejor ? (mejor as { palabra: string }).palabra : null;
+}
+
 /** Registro previo usado para aprender del historial. */
 export interface CategoryHistoryItem { name?: string; icon?: string }
 

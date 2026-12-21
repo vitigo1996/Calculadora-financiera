@@ -146,6 +146,16 @@
   animation: dibujarGrafica 0.9s cubic-bezier(0.33, 1, 0.68, 1) both;
 }
 
+/* Texto que se desliza solo sin parar (dos copias seguidas) */
+@keyframes marquesina {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-marquesina {
+  animation: marquesina 12s linear infinite;
+}
+
 /* Custom Soft Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;

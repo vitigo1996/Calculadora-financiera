@@ -17,6 +17,7 @@ interface CustomSelectProps<T extends string | number> {
   align?: 'left' | 'right';
   fullWidth?: boolean;
   size?: 'sm' | 'md';
+  compacto?: boolean; // Menos relleno a los lados (para columnas angostas)
 }
 
 export const CustomSelect = <T extends string | number>({
@@ -26,7 +27,8 @@ export const CustomSelect = <T extends string | number>({
   className = '',
   align = 'left',
   fullWidth = true,
-  size = 'md'
+  size = 'md',
+  compacto = false
 }: CustomSelectProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -88,7 +90,7 @@ export const CustomSelect = <T extends string | number>({
     groupedOptions.push({ items: options });
   }
 
-  const py = size === 'sm' ? 'py-1.5 px-3' : 'py-2.5 px-4';
+  const py = size === 'sm' ? 'py-1.5 px-3' : compacto ? 'py-2.5 pl-2.5 pr-2' : 'py-2.5 px-4';
   const textStyle = size === 'sm' ? 'text-xs' : 'text-xs';
 
   return (
@@ -102,7 +104,7 @@ export const CustomSelect = <T extends string | number>({
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full rounded-2xl ${textStyle} font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-700 shadow-xs flex items-center justify-between hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors active:scale-[0.99] cursor-pointer ${py}`}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1 text-left">
+        <div className={`flex items-center ${compacto ? 'gap-1.5' : 'gap-2'} min-w-0 flex-1 text-left`}>
           {SelectedIcon && (
             <SelectedIcon className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
           )}
@@ -111,7 +113,7 @@ export const CustomSelect = <T extends string | number>({
           </span>
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 transition-transform duration-200 flex-shrink-0 ml-1.5 ${
+          className={`w-4 h-4 text-slate-400 transition-transform duration-200 flex-shrink-0 ${compacto ? 'ml-1' : 'ml-1.5'} ${
             isOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''
           }`}
         />

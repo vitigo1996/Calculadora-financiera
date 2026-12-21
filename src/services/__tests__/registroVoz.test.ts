@@ -37,6 +37,23 @@ const data: AppFinanceData = {
 
 const r = (frase: string) => interpretarRegistro(frase, data);
 
+describe('registroVoz: concepto con la palabra clave', () => {
+  it('deja solo la palabra que identifica el gasto o ingreso', () => {
+    expect(r('me gasté 120 mil en unos zapatos para mi hijo en el centro comercial').concepto).toBe('Zapatos');
+    expect(r('pagué el recibo de la luz por 95 mil con Bancolombia').concepto).toBe('Luz');
+    expect(r('compré medicamentos en la droguería por 40 mil').concepto).toBe('Medicamentos');
+    expect(r('pagué 15 mil de taxi para ir al trabajo').concepto).toBe('Taxi');
+    expect(r('pagué la suscripción de Netflix de 45 mil').concepto).toBe('Netflix');
+    expect(r('compré un regalo de cumpleaños para mi mamá por 150 mil').concepto).toBe('Regalo');
+    expect(r('recibí 200 mil de una venta de ropa').concepto).toBe('Venta');
+    expect(r('almorcé con mis compañeros y gasté 35 mil').concepto).toBe('Almuerzo');
+    expect(r('me tomé unas cervezas con los amigos 60 mil').concepto).toBe('Cervezas');
+  });
+  it('los conceptos armados (transferencias, deudas) quedan completos', () => {
+    expect(r('pasé 100 mil de Bancolombia a Nequi').concepto).toBe('Transferencia a Nequi');
+  });
+});
+
 describe('registroVoz: montos', () => {
   it.each([
     ['gasté 150000 en mercado', 150000],
@@ -104,8 +121,8 @@ describe('registroVoz: gastos', () => {
   });
 
   it('el concepto queda limpio', () => {
-    expect(r('pagué 45 mil de gasolina en Terpel desde Bancolombia').concepto).toBe('Gasolina en Terpel');
-    expect(r('compré unos tenis Adidas por 300 mil con efectivo').concepto).toBe('Tenis Adidas');
+    expect(r('pagué 45 mil de gasolina en Terpel desde Bancolombia').concepto).toBe('Terpel');
+    expect(r('compré unos tenis Adidas por 300 mil con efectivo').concepto).toBe('Adidas');
   });
 
   it('tolera errores de dictado en nombres de cuentas', () => {
@@ -341,7 +358,7 @@ describe('registroVoz: préstamos, retiros y ventas', () => {
 
   it('la forma de pago no queda en el concepto', () => {
     const x = r('pagué el arriendo de diciembre 1.650.000 por transferencia de bancolombia');
-    expect(x.concepto).toBe('Arriendo de diciembre');
+    expect(x.concepto).toBe('Arriendo');
     expect(x.categoria).toBe('arriendo');
     expect(x.monto).toBe(1650000);
   });
@@ -406,7 +423,7 @@ describe('registroVoz: transcripciones con errores', () => {
     expect(r('traspasé 200 mil de Bancolombia a Nequi').tipo).toBe('transfer');
     const t = r('tanqueé el carro 90 mil con efectivo');
     expect(t.categoria).toBe('gasolina');
-    expect(t.concepto.toLowerCase()).toContain('tanque');
+    expect(t.concepto).toBe('Gasolina');
   });
 });
 

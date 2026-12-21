@@ -315,8 +315,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
 
   return (
     <ModalPortal>
-      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto px-3 py-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-4 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
           {/* Header del Modal */}
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registrar Movimiento</h3>
@@ -328,9 +328,9 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             </button>
           </div>
 
-          <form onSubmit={handleSaveMovement} className="space-y-4">
+          <form onSubmit={handleSaveMovement} className="space-y-3">
             {/* Izquierda: concepto, categoría y monto. Derecha: tipo, origen y destino */}
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 items-start">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-3 items-start">
               <div>
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Concepto
@@ -350,7 +350,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                       ? 'Ej. Salario, Rendimiento, Pago de amigo'
                       : 'Ej. Retiro de cajero, Transferencia a bolsillo'
                   }
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -412,6 +412,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 </label>
                 {movementType === 'income' ? (
                   <CustomSelect
+                    compacto
                     value={movementIncomeOriginId}
                     onChange={val => setMovementIncomeOriginId(val)}
                     options={[
@@ -431,6 +432,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   />
                 ) : (
                   <CustomSelect
+                    compacto
                     value={movementSourceId}
                     onChange={val => {
                       setMovementSourceId(val);
@@ -488,6 +490,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 </label>
                 {movementType === 'expense' ? (
                   <CustomSelect
+                    compacto
                     value={movementExpenseDestId}
                     onChange={val => setMovementExpenseDestId(val)}
                     options={[
@@ -516,6 +519,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   />
                 ) : movementType === 'income' ? (
                   <CustomSelect
+                    compacto
                     value={movementIncomeDestId}
                     onChange={val => setMovementIncomeDestId(val)}
                     options={[
@@ -534,6 +538,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   />
                 ) : (
                   <CustomSelect
+                    compacto
                     value={movementDestTransferId}
                     onChange={val => setMovementDestTransferId(val)}
                     options={[
@@ -566,6 +571,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   Cuotas
                 </label>
                 <CustomSelect
+                  compacto
                   value={movementInstallments}
                   onChange={val => setMovementInstallments(val)}
                   options={INSTALLMENT_OPTIONS}

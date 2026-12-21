@@ -1,5 +1,6 @@
 import React from 'react';
 import { useFinance } from '../../context/FinanceContext';
+import { BilleteraAccountItem } from '../../models/finance';
 import { formatCurrency, availableTrend } from '../../services/financeCalculations';
 import { RegistroView, RegistroEntry, ordenarEntradas } from '../billetera/RegistroView';
 import { AnalisisView } from '../analisis/AnalisisView';
@@ -16,6 +17,9 @@ const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?
   { id: 'presupuesto', label: 'Presupuesto', icon: Receipt },
   { id: 'portafolio', label: 'Portafolio', icon: Briefcase },
 ];
+
+/** Espacio (px) entre una vuelta y otra de los saldos que se deslizan. */
+const ESPACIO = 20;
 
 /** Períodos de la gráfica (días hacia atrás). */
 const PERIODOS = [
@@ -100,30 +104,21 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Encabezado fijo arriba: botón del menú principal y, a su lado, el saldo de cada cuenta (fila desplazable) */}
-      <header className="sticky top-0 z-30 -mx-1 -mt-3 pl-1 pt-2 pb-2 flex items-center gap-1 bg-slate-50 dark:bg-slate-900">
+      {/* Encabezado fijo arriba, con su propio tono: botón del menú y, a la derecha, el saldo de cada cuenta */}
+      <header className="sticky top-0 z-30 -mx-1 -mt-3 pl-1 pr-3 pt-2 pb-2 flex items-center gap-2 bg-blue-50 dark:bg-slate-800 border-b border-blue-100 dark:border-slate-700/70 rounded-b-3xl shadow-sm">
         <button
           type="button"
           onClick={onMenu}
           aria-label="Menú"
           title="Menú"
-          className="w-10 h-10 flex-shrink-0 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+          className="w-10 h-10 flex-shrink-0 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-blue-100 dark:hover:bg-slate-700 flex items-center justify-center transition-colors"
         >
           <Menu className="w-7 h-7" />
         </button>
         {cuentas.length === 0 ? (
-          <p className="px-1 text-xs text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
+          <p className="flex-1 text-right text-xs text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
         ) : (
-          <div className="flex-1 min-w-0 pl-1 pr-3 flex gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {cuentas.map(b => (
-              <div key={b.id} className="flex-shrink-0 max-w-[160px]">
-                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-tight truncate">{b.nombre}</p>
-                <p className="text-sm font-mono font-bold text-slate-800 dark:text-white leading-tight truncate">
-                  {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
-                </p>
-              </div>
-            ))}
-          </div>
+          <SaldosCuentas cuentas={cuentas} oculto={hideBalances} />
         )}
       </header>
 
@@ -236,6 +231,53 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
 
       {/* Botón flotante para registrar un movimiento */}
       <RegistroView soloBoton />
+    </div>
+  );
+};
+
+/** Saldos de las cuentas alineados a la derecha; si no caben, se deslizan solos sin parar. */
+const SaldosCuentas: React.FC<{ cuentas: BilleteraAccountItem[]; oculto: boolean }> = ({ cuentas, oculto }) => {
+  const cajaRef = React.useRef<HTMLDivElement>(null);
+  const filaRef = React.useRef<HTMLDivElement>(null);
+  const [ancho, setAncho] = React.useState(0); // Ancho de una vuelta cuando no caben; 0 si caben
+
+  React.useLayoutEffect(() => {
+    const caja = cajaRef.current;
+    const fila = filaRef.current;
+    if (!caja || !fila) return;
+    const medir = () => {
+      const vuelta = fila.scrollWidth;           // Incluye el espacio final entre vueltas
+      setAncho(vuelta - ESPACIO > caja.clientWidth ? vuelta : 0);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(caja);
+    ro.observe(fila);
+    return () => ro.disconnect();
+  }, [cuentas, oculto]);
+
+  const items = (copia: boolean) => (
+    <div ref={copia ? undefined : filaRef} aria-hidden={copia || undefined} className="flex-shrink-0 flex gap-5" style={{ paddingRight: ESPACIO }}>
+      {cuentas.map(b => (
+        <div key={b.id} className="flex-shrink-0 text-right">
+          <p className="text-sm font-bold text-blue-600 dark:text-blue-400 leading-tight whitespace-nowrap">{b.nombre}</p>
+          <p className="text-base font-mono font-bold text-slate-900 dark:text-white leading-tight whitespace-nowrap">
+            {oculto ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div ref={cajaRef} className={`flex-1 min-w-0 overflow-hidden flex ${ancho ? 'justify-start' : 'justify-end'}`}>
+      <div
+        className={`flex w-max ${ancho ? 'animate-marquesina' : '-mr-5'}`}
+        style={ancho ? { animationDuration: `${Math.max(8, ancho / 30)}s` } : undefined}
+      >
+        {items(false)}
+        {ancho > 0 && items(true)}
+      </div>
     </div>
   );
 };

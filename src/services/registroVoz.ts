@@ -10,7 +10,7 @@
 // =============================================================
 import { AppFinanceData } from '../models/finance';
 import { calculateCardPaymentDue, calculateCardPurchasesTotal } from './financeCalculations';
-import { predictCategory, CategoryHistoryItem } from './categoryPredictor';
+import { predictCategory, palabraClave, CategoryHistoryItem } from './categoryPredictor';
 import { sinTildes, parecido } from './textoDifuso';
 
 export type TipoMovimiento = 'expense' | 'income' | 'transfer';
@@ -385,6 +385,13 @@ const VERBOS_CON_SENTIDO = [
   'tanquee', 'tanqueamos', 'eche gasolina', 'pedi un domicilio', 'invite'
 ];
 
+// Palabra clave del concepto cuando el verbo ya dice en qué se gastó
+const CONCEPTO_DE_VERBO: Record<string, string> = {
+  almorce: 'Almuerzo', almorzamos: 'Almuerzo', desayune: 'Desayuno', cene: 'Cena', comi: 'Comida', comimos: 'Comida',
+  merque: 'Mercado', mercamos: 'Mercado', tanquee: 'Gasolina', tanqueamos: 'Gasolina', 'eche gasolina': 'Gasolina',
+  'pedi un domicilio': 'Domicilio', invite: 'Invitación'
+};
+
 /** Palabras con que el transcriptor ha confundido los verbos al inicio de un dictado. */
 type ClaseVerbo = 'pago' | 'compra' | 'income' | 'transfer';
 const VERBOS_MAL_OIDOS: Record<string, ClaseVerbo> = {
@@ -617,12 +624,14 @@ export function interpretarRegistro(
   }
 
   // 4. Verbos y relleno no van al concepto
+  let conceptoDelVerbo = '';
   for (const v of [vIngreso, vTransfer, vPago, vCompra, vPreste]) {
     if (!v) continue;
     // "Tanqueé", "almorcé": el verbo también dice en qué se gastó, se deja en el concepto
     const texto = ps.slice(v.pos, v.pos + v.largo).map(p => p.t).join(' ');
-    const dice = v === vCompra && VERBOS_CON_SENTIDO.some(f => f === texto || parecido(texto, f) >= 0.8);
-    if (!dice) marcar(ps, v.pos, v.pos + v.largo);
+    const verbo = v === vCompra ? VERBOS_CON_SENTIDO.find(f => f === texto || parecido(texto, f) >= 0.8) : undefined;
+    if (verbo) conceptoDelVerbo = CONCEPTO_DE_VERBO[verbo] || '';
+    else marcar(ps, v.pos, v.pos + v.largo);
   }
   if (meprestaron) { categoriaFija = 'pago'; conceptoPorDefecto = 'Préstamo recibido'; }
   // "pago de", "compra de", "gasto en" al inicio
@@ -638,6 +647,7 @@ export function interpretarRegistro(
   if (!concepto || /^(deuda|tarjeta|la deuda|la tarjeta|transferencia|pago|abono|cuota|cajero|del cajero)$/i.test(sinTildes(concepto))) {
     concepto = conceptoPorDefecto;
   }
+  const conceptoDictado = concepto !== conceptoPorDefecto;
   r.concepto = concepto ? concepto.charAt(0).toUpperCase() + concepto.slice(1) : '';
   r.monto = monto;
 
@@ -646,7 +656,20 @@ export function interpretarRegistro(
     || predictCategory(r.concepto || frase, { kind: r.tipo, history: historial })
     || (r.concepto !== frase ? predictCategory(frase, { kind: r.tipo, history: historial }) : null);
 
-  // 6. Qué tanto se entendió
+  // 6. El concepto dictado se reduce a su palabra clave ("zapatos para mi hijo" → "Zapatos")
+  if (conceptoDictado && r.concepto) {
+    const palabras = r.concepto.split(' ').filter(w => {
+      const t = sinTildes(w.toLowerCase());
+      return !RELLENO.has(t) && !VERBOS_CON_SENTIDO.includes(t);
+    });
+    const clave = conceptoDelVerbo
+      || (r.categoria ? palabraClave(palabras.join(' '), r.categoria) : null)
+      || palabras[0]
+      || r.concepto;
+    r.concepto = clave.charAt(0).toUpperCase() + clave.slice(1);
+  }
+
+  // 7. Qué tanto se entendió
   r.puntaje = (monto !== null ? 3 : 0) + menciones.length + (r.categoria ? 1 : 0) + (vIngreso || vTransfer || vPago || vCompra ? 1 : 0);
   return r;
 }

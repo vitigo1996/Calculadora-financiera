@@ -1,9 +1,9 @@
 // =============================================================
 // Menú principal: panel que entra desde la izquierda con Perfil
-// y los ajustes de la app. Se cierra tocando el fondo.
+// y los ajustes de la app (incluye ocultar saldos). Se cierra tocando el fondo.
 // =============================================================
 import React, { useEffect, useState } from 'react';
-import { User, Sun, Moon, Palette, Coins, GraduationCap, Database, RefreshCw, Info, ChevronRight } from 'lucide-react';
+import { User, Sun, Moon, Palette, Coins, GraduationCap, Database, RefreshCw, Info, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { ModalPortal } from './ModalPortal';
 import { CustomSelect } from './CustomSelect';
 import { ConfirmModal } from './ConfirmModal';
@@ -30,7 +30,7 @@ const FILA_BOTON = `${FILA} hover:bg-slate-100 dark:hover:bg-slate-800 active:bg
 
 export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, onSelect }) => {
   const [shown, setShown] = useState(false);
-  const { baseCurrency, setBaseCurrency, resetToDefault } = useFinance();
+  const { baseCurrency, setBaseCurrency, resetToDefault, hideBalances, toggleHideBalances } = useFinance();
   const { theme, toggleTheme, accent } = useTheme();
   const [showTutorial, setShowTutorial] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -68,7 +68,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, o
         />
         <nav
           aria-label="Menú principal"
-          className={`absolute inset-y-0 left-0 w-72 max-w-[85%] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 shadow-2xl border-r border-slate-200 dark:border-slate-800 px-2 transition-transform ease-out ${shown ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`absolute inset-y-0 left-0 w-72 max-w-[85%] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 shadow-2xl border-r border-slate-200 dark:border-slate-800 rounded-r-3xl px-2 transition-transform ease-out ${shown ? 'translate-x-0' : '-translate-x-full'}`}
           style={{
             paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1.25rem)',
             paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)',
@@ -91,6 +91,18 @@ export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, o
                 <span className="w-3 h-3 rounded-full" style={{ backgroundColor: temaActual?.color }} />
                 {temaActual?.label}
                 {chevron}
+              </span>
+            ))}
+
+            {/* Ocultar saldos */}
+            {fila(hideBalances ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />, 'Ocultar saldos', toggleHideBalances, (
+              <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold border flex-shrink-0 ${
+                hideBalances
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white border-slate-300/80 dark:border-slate-700'
+              }`}>
+                {hideBalances ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+                {hideBalances ? 'Oculto' : 'Visible'}
               </span>
             ))}
 
