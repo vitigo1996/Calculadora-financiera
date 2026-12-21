@@ -25,6 +25,8 @@ interface AmountCalculatorInputProps {
   required?: boolean;
   className?: string;
   title?: string;
+  /** Muestra el botón de calculadora (+ / -) dentro del campo */
+  calculadora?: boolean;
 }
 
 export const AmountCalculatorInput: React.FC<AmountCalculatorInputProps> = ({
@@ -34,7 +36,8 @@ export const AmountCalculatorInput: React.FC<AmountCalculatorInputProps> = ({
   placeholder = '0',
   required = false,
   className = '',
-  title = 'Ajuste'
+  title = 'Ajuste',
+  calculadora = true
 }) => {
   const [showPopup, setShowPopup] = useState(false);
   // Muestra el valor con separador de miles (1.234.567,5); internamente se guarda sin formato (1234567.5)
@@ -73,9 +76,10 @@ export const AmountCalculatorInput: React.FC<AmountCalculatorInputProps> = ({
           }}
           placeholder={placeholder}
           required={required}
-          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl pl-3.5 pr-11 py-2.5 text-sm text-slate-800 dark:text-white font-mono focus:outline-none focus:border-blue-500 transition-colors"
+          className={`w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl pl-3.5 ${calculadora ? 'pr-11' : 'pr-3.5'} py-2.5 text-sm text-slate-800 dark:text-white font-mono focus:outline-none focus:border-blue-500 transition-colors`}
         />
 
+        {calculadora && (
         <button
           type="button"
           onClick={() => setShowPopup(!showPopup)}
@@ -88,6 +92,7 @@ export const AmountCalculatorInput: React.FC<AmountCalculatorInputProps> = ({
         >
           <Calculator className="w-4 h-4" />
         </button>
+        )}
 
         {/* Modal de Calculadora Centrado en Pantalla */}
         {showPopup && (

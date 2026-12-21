@@ -318,7 +318,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
           {/* Header del Modal */}
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registrar Movimiento</h3>
             <button
               onClick={onClose}
@@ -328,126 +328,84 @@ export const MovementModal: React.FC<MovementModalProps> = ({
             </button>
           </div>
 
-          {/* Dictado: lo que digas llena el formulario para revisarlo antes de guardar */}
-          {grabando ? (
-            <button
-              type="button"
-              onClick={detenerDictado}
-              className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold text-sm shadow-sm transition-colors"
-            >
-              <Square className="w-4 h-4 fill-current animate-pulse" />
-              Escuchando... toca para terminar
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={iniciarDictado}
-              disabled={aviso !== null}
-              className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-70 text-white font-bold text-sm shadow-sm transition-colors"
-            >
-              {aviso ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
-              {aviso?.fase === 'descargando'
-                ? `Descargando modelo de voz${aviso.progreso !== undefined ? ` ${Math.round(aviso.progreso * 100)}%` : '...'}`
-                : aviso?.fase === 'transcribiendo'
-                  ? 'Transcribiendo...'
-                  : dictado ? 'Dictar de nuevo' : 'Dictar registro'}
-            </button>
-          )}
-          {aviso?.fase === 'descargando' && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-snug">
-              Solo esta vez (190 MB). Después el dictado funciona sin internet.
-            </p>
-          )}
-          {dictado && !errorDictado && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-snug">
-              Escuché: <span className="font-semibold text-slate-700 dark:text-slate-200">“{dictado}”</span>. Revisa y corrige antes de guardar.
-            </p>
-          )}
-          {errorDictado && (
-            <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400 leading-snug">{errorDictado}</p>
-          )}
-
-          {/* Tipo detectado: se toca para cambiarlo */}
-          <div className="mt-4 mb-4 relative">
-            <button
-              type="button"
-              aria-label="Tipo de registro"
-              onClick={() => setTipoAbierto(v => !v)}
-              className={`inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 rounded-xl text-xs font-bold border ${TIPOS[movementType].clase}`}
-            >
-              {React.createElement(TIPOS[movementType].icono, { className: 'w-3.5 h-3.5' })}
-              {TIPOS[movementType].label}
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${tipoAbierto ? 'rotate-180' : ''}`} />
-            </button>
-            {tipoAbierto && (
-              <div className="absolute left-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-1">
-                {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => { cambiarTipo(t); setTipoAbierto(false); }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
-                  >
-                    <span className="flex items-center gap-2">
-                      {React.createElement(TIPOS[t].icono, { className: `w-4 h-4 ${TIPOS[t].color}` })}
-                      {TIPOS[t].label}
-                    </span>
-                    {movementType === t && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           <form onSubmit={handleSaveMovement} className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Concepto
-              </label>
-              <div className="flex gap-2">
-              {/* Ícono de categoría: se detecta solo; tocarlo permite cambiarlo */}
-              <button
-                type="button"
-                aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
-                title={getIconLabel(movementIcon)}
-                onClick={() => setIconPickerOpen(true)}
-                className="flex-shrink-0 w-11 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center"
-              >
-                {React.createElement(getIconComponent(movementIcon), { className: 'w-5 h-5' })}
-              </button>
-              <input
-                type="text"
-                value={movementName}
-                onChange={e => {
-                  const val = e.target.value;
-                  setMovementName(val);
-                  autoIcon(val, movementType);
-                }}
-                placeholder={
-                  movementType === 'expense'
-                    ? 'Ej. Supermercado, Almuerzo, Transporte'
-                    : movementType === 'income'
-                    ? 'Ej. Salario, Rendimiento, Pago de amigo'
-                    : 'Ej. Retiro de cajero, Transferencia a bolsillo'
-                }
-                className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-              />
+            {/* Izquierda: concepto, categoría y monto. Derecha: tipo, origen y destino */}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 items-start">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Concepto
+                </label>
+                <input
+                  type="text"
+                  value={movementName}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setMovementName(val);
+                    autoIcon(val, movementType);
+                  }}
+                  placeholder={
+                    movementType === 'expense'
+                      ? 'Ej. Supermercado, Almuerzo, Transporte'
+                      : movementType === 'income'
+                      ? 'Ej. Salario, Rendimiento, Pago de amigo'
+                      : 'Ej. Retiro de cajero, Transferencia a bolsillo'
+                  }
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                />
               </div>
-            </div>
 
-            {/* Monto con Calculadora */}
-            <AmountCalculatorInput
-              label="Monto"
-              value={movementAmount}
-              onChange={setMovementAmount}
-              placeholder="0"
-              required
-              title="Ajuste"
-            />
+              {/* Tipo detectado: se toca para cambiarlo */}
+              <div className="relative">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Tipo
+                  </label>
+                <button
+                  type="button"
+                  aria-label="Tipo de registro"
+                  onClick={() => setTipoAbierto(v => !v)}
+                  className={`w-full flex items-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs font-bold border ${TIPOS[movementType].clase}`}
+                >
+                  {React.createElement(TIPOS[movementType].icono, { className: 'w-3.5 h-3.5' })}
+                  {TIPOS[movementType].label}
+                  <ChevronDown className={`w-3.5 h-3.5 ml-auto flex-shrink-0 transition-transform ${tipoAbierto ? 'rotate-180' : ''}`} />
+                </button>
+                {tipoAbierto && (
+                  <div className="absolute right-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-1">
+                    {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => { cambiarTipo(t); setTipoAbierto(false); }}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                      >
+                        <span className="flex items-center gap-2">
+                          {React.createElement(TIPOS[t].icono, { className: `w-4 h-4 ${TIPOS[t].color}` })}
+                          {TIPOS[t].label}
+                        </span>
+                        {movementType === t && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            {/* Selector de Cuenta Origen / Destino */}
-            <div className="space-y-3">
-              {/* 1. Origen */}
+              {/* Categoría: se detecta sola; tocarla permite cambiarla */}
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Categoría
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
+                  onClick={() => setIconPickerOpen(true)}
+                  className="w-full flex items-center gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-slate-800 dark:text-white text-left"
+                >
+                  {React.createElement(getIconComponent(movementIcon), { className: 'w-4 h-4 flex-shrink-0 text-blue-600 dark:text-blue-400' })}
+                  <span className="truncate">{getIconLabel(movementIcon)}</span>
+                </button>
+              </div>
+
+              {/* Origen */}
               <div>
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Origen
@@ -513,26 +471,16 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 )}
               </div>
 
-              {/* Compra con tarjeta: número de cuotas en lugar de destino */}
-              {isCardSource && (
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Cuotas
-                  </label>
-                  <CustomSelect
-                    value={movementInstallments}
-                    onChange={val => setMovementInstallments(val)}
-                    options={INSTALLMENT_OPTIONS}
-                  />
-                  {parseInt(movementInstallments, 10) > 1 && (parseFloat(movementAmount) || 0) > 0 && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      Cuota mensual: {formatCurrency((parseFloat(movementAmount) || 0) / parseInt(movementInstallments, 10))}
-                    </p>
-                  )}
-                </div>
-              )}
+              <AmountCalculatorInput
+                label="Monto"
+                value={movementAmount}
+                onChange={setMovementAmount}
+                placeholder="0"
+                required
+                calculadora={false}
+              />
 
-              {/* 2. Destino (no aplica a compras con tarjeta) */}
+              {/* Destino (no aplica a compras con tarjeta) */}
               {!isCardSource && (
               <div>
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
@@ -609,74 +557,134 @@ export const MovementModal: React.FC<MovementModalProps> = ({
               </div>
 
               )}
-
-              {/* Si es transferencia entre monedas distintas, mostrar conversión TRM */}
-              {movementType === 'transfer' && (() => {
-                const isSrcPort = movementSourceId.startsWith('portfolio:');
-                const rSrcId = movementSourceId.replace('portfolio:', '').replace('billetera:', '');
-                const srcAcc = isSrcPort
-                  ? (data.portfolioItems || []).find(p => p.id === rSrcId)
-                  : (data.billeteraItems || []).find(b => b.id === rSrcId);
-                const srcCurr = srcAcc?.moneda || 'COP';
-
-                const isDstPort = movementDestTransferId.startsWith('portfolio:');
-                const rDstId = movementDestTransferId.replace('portfolio:', '').replace('billetera:', '');
-                const dstAcc = isDstPort
-                  ? (data.portfolioItems || []).find(p => p.id === rDstId)
-                  : (data.billeteraItems || []).find(b => b.id === rDstId);
-                const dstCurr = dstAcc?.moneda || 'COP';
-
-                const isDiff = srcCurr !== dstCurr;
-                const numAmt = parseFloat(movementAmount) || 0;
-                const rate = data.dolarRate || 3600;
-                const convertedAmt =
-                  srcCurr === 'USD' && dstCurr === 'COP'
-                    ? numAmt * rate
-                    : rate > 0
-                    ? numAmt / rate
-                    : 0;
-
-                if (!isDiff || numAmt <= 0) return null;
-
-                return (
-                  <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 rounded-2xl text-xs space-y-1.5 animate-fadeIn">
-                    <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
-                      <span>Tasa de cambio (TRM):</span>
-                      <span className="font-mono font-bold text-slate-800 dark:text-white">
-                        1 USD = {formatCurrency(rate, 'COP')}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
-                      <span>Se descuenta ({srcCurr}):</span>
-                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                        {hideBalances ? '••••••' : formatCurrency(numAmt, srcCurr)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
-                      <span>Se acredita ({dstCurr}):</span>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {hideBalances ? '••••••' : formatCurrency(convertedAmt, dstCurr)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
 
-            <div className="flex items-center gap-2 pt-3">
+            {/* Compra con tarjeta: número de cuotas en lugar de destino */}
+            {isCardSource && (
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Cuotas
+                </label>
+                <CustomSelect
+                  value={movementInstallments}
+                  onChange={val => setMovementInstallments(val)}
+                  options={INSTALLMENT_OPTIONS}
+                />
+                {parseInt(movementInstallments, 10) > 1 && (parseFloat(movementAmount) || 0) > 0 && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Cuota mensual: {formatCurrency((parseFloat(movementAmount) || 0) / parseInt(movementInstallments, 10))}
+                  </p>
+                )}
+              </div>
+            )}
+
+          {/* Si es transferencia entre monedas distintas, mostrar conversión TRM */}
+            {movementType === 'transfer' && (() => {
+              const isSrcPort = movementSourceId.startsWith('portfolio:');
+              const rSrcId = movementSourceId.replace('portfolio:', '').replace('billetera:', '');
+              const srcAcc = isSrcPort
+                ? (data.portfolioItems || []).find(p => p.id === rSrcId)
+                : (data.billeteraItems || []).find(b => b.id === rSrcId);
+              const srcCurr = srcAcc?.moneda || 'COP';
+
+              const isDstPort = movementDestTransferId.startsWith('portfolio:');
+              const rDstId = movementDestTransferId.replace('portfolio:', '').replace('billetera:', '');
+              const dstAcc = isDstPort
+                ? (data.portfolioItems || []).find(p => p.id === rDstId)
+                : (data.billeteraItems || []).find(b => b.id === rDstId);
+              const dstCurr = dstAcc?.moneda || 'COP';
+
+              const isDiff = srcCurr !== dstCurr;
+              const numAmt = parseFloat(movementAmount) || 0;
+              const rate = data.dolarRate || 3600;
+              const convertedAmt =
+                srcCurr === 'USD' && dstCurr === 'COP'
+                  ? numAmt * rate
+                  : rate > 0
+                  ? numAmt / rate
+                  : 0;
+
+              if (!isDiff || numAmt <= 0) return null;
+
+              return (
+                <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 rounded-2xl text-xs space-y-1.5 animate-fadeIn">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 font-medium">
+                    <span>Tasa de cambio (TRM):</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-white">
+                      1 USD = {formatCurrency(rate, 'COP')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
+                    <span>Se descuenta ({srcCurr}):</span>
+                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                      {hideBalances ? '••••••' : formatCurrency(numAmt, srcCurr)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
+                    <span>Se acredita ({dstCurr}):</span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {hideBalances ? '••••••' : formatCurrency(convertedAmt, dstCurr)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+            {aviso?.fase === 'descargando' && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
+                Solo esta vez (190 MB). Después el dictado funciona sin internet.
+              </p>
+            )}
+            {dictado && !errorDictado && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
+                Escuché: <span className="font-semibold text-slate-700 dark:text-slate-200">“{dictado}”</span>. Revisa y corrige antes de guardar.
+              </p>
+            )}
+            {errorDictado && (
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 leading-snug">{errorDictado}</p>
+            )}
+
+            {/* Dictado, cancelar y guardar */}
+            <div className="flex items-center gap-2 pt-1">
+              {grabando ? (
+                <button
+                  type="button"
+                  onClick={detenerDictado}
+                  className="flex-1 min-w-0 h-12 flex items-center justify-center gap-2 px-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold text-xs leading-tight shadow-sm transition-colors"
+                >
+                  <Square className="w-4 h-4 flex-shrink-0 fill-current animate-pulse" />
+                  Escuchando... toca para terminar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={iniciarDictado}
+                  disabled={aviso !== null}
+                  className="flex-1 min-w-0 h-12 flex items-center justify-center gap-2 px-3 rounded-2xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-70 text-white font-bold text-xs leading-tight shadow-sm transition-colors"
+                >
+                  {aviso ? <Loader2 className="w-5 h-5 flex-shrink-0 animate-spin" /> : <Mic className="w-5 h-5 flex-shrink-0" />}
+                  {aviso?.fase === 'descargando'
+                    ? `Descargando modelo de voz${aviso.progreso !== undefined ? ` ${Math.round(aviso.progreso * 100)}%` : '...'}`
+                    : aviso?.fase === 'transcribiendo'
+                      ? 'Transcribiendo...'
+                      : dictado ? 'Dictar de nuevo' : 'Dictar registro'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs py-3 rounded-2xl transition-colors border border-slate-300/80 dark:border-transparent text-center"
+                aria-label="Cancelar"
+                title="Cancelar"
+                className="flex-shrink-0 w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-transparent flex items-center justify-center transition-colors"
               >
-                Cancelar
+                <X className="w-5 h-5" />
               </button>
-
               <button
                 type="submit"
-                className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 rounded-2xl shadow-sm transition-all text-center"
+                aria-label="Guardar registro"
+                title="Guardar registro"
+                className="flex-shrink-0 w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-sm flex items-center justify-center transition-all"
               >
-                Guardar Registro
+                <Check className="w-6 h-6" />
               </button>
             </div>
           </form>
