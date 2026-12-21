@@ -4,13 +4,13 @@ import { formatCurrency, availableTrend } from '../../services/financeCalculatio
 import { RegistroView, RegistroEntry, ordenarEntradas } from '../billetera/RegistroView';
 import { AnalisisView } from '../analisis/AnalisisView';
 import { getIconLabel } from '../../components/ui/IconPicker';
-import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu, History, ChevronRight } from 'lucide-react';
+import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu, ChevronRight } from 'lucide-react';
 
 /** Secciones que se abren desde los botones del inicio. */
 export type Seccion = 'movimientos' | 'billetera' | 'deudas' | 'presupuesto' | 'portafolio';
 
+/** Botones de secciones (Movimientos se abre desde su recuadro). */
 const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'movimientos', label: 'Movimientos', icon: History },
   { id: 'billetera', label: 'Cuentas', icon: Wallet },
   { id: 'deudas', label: 'Deudas', icon: ArrowLeftRight },
   { id: 'presupuesto', label: 'Presupuesto', icon: Receipt },
@@ -92,9 +92,9 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
     };
   }, [trend]);
 
-  // Últimos 2 movimientos registrados
+  // Últimos 3 movimientos registrados
   const ultimos = React.useMemo(
-    () => ordenarEntradas(data.expenseMovements || [], data.creditCards).slice(0, 2),
+    () => ordenarEntradas(data.expenseMovements || [], data.creditCards).slice(0, 3),
     [data.expenseMovements, data.creditCards]
   );
 
@@ -192,35 +192,15 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         </div>
       </div>
 
-      {/* Botones de secciones (círculos con el nombre debajo): se deslizan a los lados si no caben */}
-      <nav className="-mx-1 px-1 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {MENU.map(item => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onOpen(item.id)}
-              className="flex-1 min-w-[64px] flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
-            >
-              <span className="w-14 h-14 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 shadow-sm flex items-center justify-center">
-                <Icon className="w-6 h-6" />
-              </span>
-              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Dos columnas: a la izquierda los últimos 2 movimientos (al tocar se abre Movimientos) */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Dos columnas: a la izquierda los últimos 3 movimientos (al tocar se abre Movimientos); a la derecha los botones de secciones en 2x2 */}
+      <div className="grid grid-cols-2 gap-3 items-start">
         <button
           type="button"
           onClick={() => onOpen('movimientos')}
           className="min-w-0 text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden active:scale-[0.98] transition-transform"
         >
           <div className="px-3 pt-2 pb-1 flex items-center justify-between gap-1">
-            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">Últimos movimientos</span>
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">Movimientos</span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           </div>
           {ultimos.length === 0 ? (
@@ -231,7 +211,24 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
             </div>
           )}
         </button>
-        <div />
+        <nav className="grid grid-cols-2 gap-x-2 gap-y-3">
+          {MENU.map(item => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onOpen(item.id)}
+                className="min-w-0 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
+              >
+                <span className="w-14 h-14 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 shadow-sm flex items-center justify-center">
+                  <Icon className="w-6 h-6" />
+                </span>
+                <span className="max-w-full text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Análisis de finanzas */}
