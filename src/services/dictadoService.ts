@@ -1,13 +1,33 @@
 // =============================================================
 // Dictado por voz
-// En el teléfono usa el reconocedor de voz de Android (ventana de
-// Google); en el navegador, el reconocimiento de voz del navegador.
-// Devuelve las transcripciones posibles, de la más probable a la menos.
+// En el teléfono transcribe dentro del dispositivo con Whisper
+// (plugin nativo "Dictado"), sin Google ni internet; el modelo de
+// voz se descarga una sola vez. En el navegador usa el
+// reconocimiento de voz del navegador.
 // =============================================================
-import { Capacitor } from '@capacitor/core';
-import { SpeechRecognition } from '@capacitor-community/speech-recognition';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-const IDIOMA = 'es-CO';
+export type FaseDictado = 'descargando' | 'grabando' | 'transcribiendo';
+export interface AvisoDictado {
+  fase: FaseDictado;
+  /** Avance de la descarga del modelo, de 0 a 1 */
+  progreso?: number;
+}
+
+interface DictadoNativo {
+  estado(): Promise<{ compatible: boolean; modeloListo: boolean }>;
+  descargarModelo(): Promise<void>;
+  dictar(opciones: { prompt: string }): Promise<{ texto: string }>;
+  detener(): Promise<void>;
+  cancelar(): Promise<void>;
+  addListener(evento: 'estadoDictado', fn: (e: { estado: 'grabando' | 'transcribiendo' }) => void): Promise<PluginListenerHandle>;
+  addListener(evento: 'progresoModelo', fn: (e: { recibido: number; total: number }) => void): Promise<PluginListenerHandle>;
+}
+
+const Dictado = registerPlugin<DictadoNativo>('Dictado');
+
+const mensaje = (e: unknown, defecto: string) =>
+  e instanceof Error && e.message ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : defecto;
 
 // Reconocimiento de voz del navegador (sin tipos en TypeScript)
 interface ResultadoWeb { transcript: string }
@@ -20,6 +40,8 @@ interface ReconocedorWeb {
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
+  stop: () => void;
+  abort: () => void;
 }
 type ConstructorWeb = new () => ReconocedorWeb;
 
@@ -28,38 +50,44 @@ function reconocedorWeb(): ConstructorWeb | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-/** Escucha un dictado y devuelve las transcripciones posibles. Lanza un error con un mensaje para el usuario. */
-export async function dictar(): Promise<string[]> {
-  if (Capacitor.isNativePlatform()) {
-    const permiso = await SpeechRecognition.checkPermissions();
-    if (permiso.speechRecognition !== 'granted') {
-      const pedido = await SpeechRecognition.requestPermissions();
-      if (pedido.speechRecognition !== 'granted') {
-        throw new Error('Permite el uso del micrófono a Mis Finanzas para dictar tus registros.');
-      }
-    }
+let reconocedorActual: ReconocedorWeb | null = null;
+
+async function dictarNativo(prompt: string, aviso: (a: AvisoDictado) => void): Promise<string[]> {
+  const { compatible, modeloListo } = await Dictado.estado();
+  if (!compatible) throw new Error('Este teléfono no es compatible con el dictado sin conexión.');
+
+  if (!modeloListo) {
+    aviso({ fase: 'descargando', progreso: 0 });
+    const progreso = await Dictado.addListener('progresoModelo', e => {
+      aviso({ fase: 'descargando', progreso: e.total > 0 ? e.recibido / e.total : undefined });
+    });
     try {
-      const res = await SpeechRecognition.start({
-        language: IDIOMA,
-        maxResults: 5,
-        prompt: 'Dicta tu registro',
-        partialResults: false,
-        popup: true
-      });
-      return (res.matches || []).filter(Boolean);
+      await Dictado.descargarModelo();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // Cerrar la ventana de dictado o no decir nada no es un error (Android devuelve un código numérico)
-      if (/^-?\d+$/.test(msg.trim()) || /cancel|no match|didn't understand/i.test(msg)) return [];
-      throw new Error('No se pudo usar el dictado. Revisa que el teléfono tenga el reconocimiento de voz de Google activo.');
+      throw new Error(mensaje(e, 'No se pudo descargar el modelo de voz.'));
+    } finally {
+      await progreso.remove();
     }
   }
 
+  const estado = await Dictado.addListener('estadoDictado', e => aviso({ fase: e.estado }));
+  try {
+    const { texto } = await Dictado.dictar({ prompt });
+    return texto ? [texto] : [];
+  } catch (e) {
+    throw new Error(mensaje(e, 'No se pudo usar el dictado.'));
+  } finally {
+    await estado.remove();
+  }
+}
+
+function dictarWeb(aviso: (a: AvisoDictado) => void): Promise<string[]> {
   const Reconocedor = reconocedorWeb();
-  if (!Reconocedor) throw new Error('Este dispositivo no permite dictar.');
+  if (!Reconocedor) return Promise.reject(new Error('Este dispositivo no permite dictar.'));
   return new Promise((resolve, reject) => {
     const rec = new Reconocedor();
-    rec.lang = IDIOMA;
+    reconocedorActual = rec;
+    rec.lang = 'es-CO';
     rec.maxAlternatives = 5;
     rec.interimResults = false;
     let resultado: string[] = [];
@@ -68,11 +96,37 @@ export async function dictar(): Promise<string[]> {
       resultado = Array.from({ length: alternativas.length }, (_, i) => alternativas[i].transcript);
     };
     rec.onerror = e => {
+      reconocedorActual = null;
       if (e.error === 'no-speech' || e.error === 'aborted') resolve([]);
-      else if (e.error === 'not-allowed') reject(new Error('Permite el uso del micrófono para dictar tus registros.'));
+      else if (e.error === 'not-allowed') reject(new Error('Permite el acceso al micrófono para poder dictar.'));
       else reject(new Error('No se pudo usar el dictado.'));
     };
-    rec.onend = () => resolve(resultado);
+    rec.onend = () => {
+      reconocedorActual = null;
+      resolve(resultado);
+    };
     rec.start();
+    aviso({ fase: 'grabando' });
   });
+}
+
+/**
+ * Escucha un dictado y devuelve las transcripciones posibles (la más probable primero).
+ * `prompt` orienta la transcripción con los nombres registrados en la app.
+ * Lanza un error con un mensaje para el usuario.
+ */
+export function dictar(prompt: string, aviso: (a: AvisoDictado) => void): Promise<string[]> {
+  return Capacitor.isNativePlatform() ? dictarNativo(prompt, aviso) : dictarWeb(aviso);
+}
+
+/** Termina de escuchar y transcribe lo dicho hasta ahora. */
+export function detenerDictado(): void {
+  if (Capacitor.isNativePlatform()) void Dictado.detener();
+  else reconocedorActual?.stop();
+}
+
+/** Termina de escuchar sin usar lo dicho. */
+export function cancelarDictado(): void {
+  if (Capacitor.isNativePlatform()) void Dictado.cancelar();
+  else reconocedorActual?.abort();
 }

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   ArrowUpRight,
@@ -7,6 +7,8 @@ import {
   ShoppingBag,
   CreditCard,
   Mic,
+  Square,
+  Loader2,
   ChevronDown,
   Check
 } from 'lucide-react';
@@ -17,8 +19,8 @@ import { formatCurrency, calculateCardPurchasesTotal, cardLabel } from '../../..
 import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
 import { IconPickerModal, getIconComponent, getIconLabel } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
-import { interpretarMejor, RegistroInterpretado } from '../../../services/registroVoz';
-import { dictar } from '../../../services/dictadoService';
+import { interpretarMejor, vocabularioDictado, RegistroInterpretado } from '../../../services/registroVoz';
+import { dictar, detenerDictado, cancelarDictado, AvisoDictado } from '../../../services/dictadoService';
 import { ModalPortal } from '../../../components/ui/ModalPortal';
 
 interface MovementModalProps {
@@ -126,9 +128,15 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   const [tipoAbierto, setTipoAbierto] = useState(false);
 
   // --- Dictado por voz ---
-  const [escuchando, setEscuchando] = useState(false);
+  const [aviso, setAviso] = useState<AvisoDictado | null>(null);
   const [dictado, setDictado] = useState('');
   const [errorDictado, setErrorDictado] = useState('');
+
+  // Al cerrar el formulario mientras se escucha, se descarta lo dicho
+  const grabando = aviso?.fase === 'grabando';
+  useEffect(() => {
+    if (!isOpen && grabando) cancelarDictado();
+  }, [isOpen, grabando]);
 
   // Llena el formulario con lo que se entendió del dictado
   const aplicarRegistro = (r: RegistroInterpretado) => {
@@ -149,9 +157,9 @@ export const MovementModal: React.FC<MovementModalProps> = ({
 
   const iniciarDictado = async () => {
     setErrorDictado('');
-    setEscuchando(true);
+    setAviso({ fase: 'grabando' });
     try {
-      const frases = await dictar();
+      const frases = await dictar(vocabularioDictado(data), setAviso);
       const mejor = interpretarMejor(frases, data, categoryHistory);
       if (mejor) {
         setDictado(mejor.frase);
@@ -162,7 +170,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
     } catch (e) {
       setErrorDictado(e instanceof Error ? e.message : 'No se pudo usar el dictado.');
     } finally {
-      setEscuchando(false);
+      setAviso(null);
     }
   };
 
@@ -293,15 +301,35 @@ export const MovementModal: React.FC<MovementModalProps> = ({
           </div>
 
           {/* Dictado: lo que digas llena el formulario para revisarlo antes de guardar */}
-          <button
-            type="button"
-            onClick={iniciarDictado}
-            disabled={escuchando}
-            className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-70 text-white font-bold text-sm shadow-sm transition-colors"
-          >
-            <Mic className={`w-5 h-5 ${escuchando ? 'animate-pulse' : ''}`} />
-            {escuchando ? 'Escuchando...' : dictado ? 'Dictar de nuevo' : 'Dictar registro'}
-          </button>
+          {grabando ? (
+            <button
+              type="button"
+              onClick={detenerDictado}
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold text-sm shadow-sm transition-colors"
+            >
+              <Square className="w-4 h-4 fill-current animate-pulse" />
+              Escuchando... toca para terminar
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={iniciarDictado}
+              disabled={aviso !== null}
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-70 text-white font-bold text-sm shadow-sm transition-colors"
+            >
+              {aviso ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
+              {aviso?.fase === 'descargando'
+                ? `Descargando modelo de voz${aviso.progreso !== undefined ? ` ${Math.round(aviso.progreso * 100)}%` : '...'}`
+                : aviso?.fase === 'transcribiendo'
+                  ? 'Transcribiendo...'
+                  : dictado ? 'Dictar de nuevo' : 'Dictar registro'}
+            </button>
+          )}
+          {aviso?.fase === 'descargando' && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-snug">
+              Solo esta vez. Después el dictado funciona sin internet.
+            </p>
+          )}
           {dictado && !errorDictado && (
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-snug">
               Escuché: <span className="font-semibold text-slate-700 dark:text-slate-200">“{dictado}”</span>. Revisa y corrige antes de guardar.

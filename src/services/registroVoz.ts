@@ -524,7 +524,7 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
   for (const v of [vIngreso, vTransfer, vPago, vCompra, vPreste]) if (v) marcar(ps, v.pos, v.pos + v.largo);
   if (meprestaron) { categoriaFija = 'pago'; conceptoPorDefecto = 'Préstamo recibido'; }
   // "pago de", "compra de", "gasto en" al inicio
-  const resto = ps.filter(p => !p.usada);
+  const resto = ps.filter(p => !p.usada && p.t !== '$');
   while (resto.length && RELLENO.has(resto[0].t)) resto.shift();
   while (resto.length && RELLENO.has(resto[resto.length - 1].t)) resto.pop();
   let concepto = resto.map(p => p.original).join(' ')
@@ -559,4 +559,20 @@ export function interpretarMejor(frases: string[], data: AppFinanceData, histori
     if (!mejor || registro.puntaje > mejor.registro.puntaje + (i > 0 ? 0.5 : 0)) mejor = { frase, registro };
   });
   return mejor;
+}
+
+/**
+ * Texto que orienta al transcriptor de voz: un ejemplo del estilo de los registros
+ * y los nombres de cuentas, tarjetas, deudas y presupuesto, para que los escriba igual.
+ */
+export function vocabularioDictado(data: AppFinanceData): string {
+  const nombres = [...new Set(entidades(data).map(e => e.nombre.trim()).filter(Boolean))];
+  let lista = '';
+  for (const n of nombres) {
+    const siguiente = lista ? `${lista}, ${n}` : n;
+    if (siguiente.length > 400) break;
+    lista = siguiente;
+  }
+  const ejemplo = 'Pagué $50.000 del mercado desde mi cuenta.';
+  return lista ? `${ejemplo} ${lista}.` : ejemplo;
 }

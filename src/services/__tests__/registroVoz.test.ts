@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { interpretarRegistro, interpretarMejor } from '../registroVoz';
+import { interpretarRegistro, interpretarMejor, vocabularioDictado } from '../registroVoz';
 import { AppFinanceData } from '../../models/finance';
 import { initialFinanceData } from '../defaultData';
 
@@ -67,6 +67,12 @@ describe('registroVoz: montos', () => {
     expect(x.monto).toBe(2000000);
     expect(x.cuotas).toBe(12);
     expect(x.origen).toBe('tarjeta:c1');
+  });
+
+  it('el signo $ que escribe el transcriptor no queda en el concepto', () => {
+    const x = r('Compré mercado por $80.000 en Nequi.');
+    expect(x.monto).toBe(80000);
+    expect(x.concepto).not.toContain('$');
   });
 });
 
@@ -349,5 +355,14 @@ describe('registroVoz: varias transcripciones', () => {
     const m = interpretarMejor(['pague 200 de la deuda de juan', 'pagué 200 mil de la deuda de Juan desde Nequi'], data);
     expect(m?.registro.monto).toBe(200000);
     expect(m?.registro.origen).toBe('billetera:b2');
+  });
+});
+
+describe('vocabularioDictado', () => {
+  it('incluye los nombres registrados sin repetir', () => {
+    const v = vocabularioDictado(data);
+    expect(v).toContain('Bancolombia');
+    expect(v).toContain('Visa');
+    expect(v.split('Nequi').length).toBe(2);
   });
 });
