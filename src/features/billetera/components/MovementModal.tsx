@@ -361,7 +361,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   </label>
                 <button
                   type="button"
-                  aria-label="Tipo de registro"
+                  aria-label="Tipo de movimiento"
                   onClick={() => setTipoAbierto(v => !v)}
                   className={`w-full flex items-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs font-bold border ${TIPOS[movementType].clase}`}
                 >
@@ -447,7 +447,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                       ...data.billeteraItems.map(b => ({
                         value: `billetera:${b.id}`,
                         label: b.nombre,
-                        group: 'Billetera'
+                        group: 'Cuentas'
                       })),
                       // Portafolio solo como origen de transferencias (no de gastos)
                       ...(movementType === 'transfer'
@@ -523,7 +523,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                       ...data.billeteraItems.map(b => ({
                         value: `billetera:${b.id}`,
                         label: b.nombre,
-                        group: 'Billetera'
+                        group: 'Cuentas'
                       })),
                       ...(data.portfolioItems || []).map(p => ({
                         value: `portfolio:${p.id}`,
@@ -542,7 +542,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                         .map(b => ({
                           value: `billetera:${b.id}`,
                           label: b.nombre,
-                          group: 'Billetera'
+                          group: 'Cuentas'
                         })),
                       ...(data.portfolioItems || [])
                         .filter(p => `portfolio:${p.id}` !== movementSourceId && p.id !== movementSourceId)
@@ -666,7 +666,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                     ? `Descargando modelo de voz${aviso.progreso !== undefined ? ` ${Math.round(aviso.progreso * 100)}%` : '...'}`
                     : aviso?.fase === 'transcribiendo'
                       ? 'Transcribiendo...'
-                      : dictado ? 'Dictar de nuevo' : 'Dictar registro'}
+                      : dictado ? 'Dictar de nuevo' : 'Dictar movimiento'}
                 </button>
               )}
               <button
@@ -680,8 +680,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
               </button>
               <button
                 type="submit"
-                aria-label="Guardar registro"
-                title="Guardar registro"
+                aria-label="Guardar movimiento"
+                title="Guardar movimiento"
                 className="flex-shrink-0 w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-sm flex items-center justify-center transition-all"
               >
                 <Check className="w-6 h-6" />

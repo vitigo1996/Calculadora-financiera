@@ -54,7 +54,7 @@ describe('dataValidation: importación de respaldos (punto 9)', () => {
   it('rechaza una colección que no es lista', () => {
     const r = validateFinanceData({ billeteraItems: 'x' });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toContain('Billetera');
+    if (!r.ok) expect(r.error).toContain('Cuentas');
   });
 
   it('rechaza registros sin id o con montos no numéricos', () => {

@@ -87,9 +87,9 @@ export const BilleteraView: React.FC = () => {
   return (
     <div className="animate-fadeIn">
       {/* Cuentas */}
-      <Encabezado icon={<Wallet className="w-4 h-4" />} titulo="Billetera" onInfo={() => setInfoModalTitle('Billetera')}>
+      <Encabezado icon={<Wallet className="w-4 h-4" />} titulo="Cuentas" onInfo={() => setInfoModalTitle('Billetera')}>
         {(data.billeteraItems || []).length > 0 && (
-          <BotonEditar activo={isEditingBilletera} onClick={() => setIsEditingBilletera(!isEditingBilletera)} title="Editar Billetera" />
+          <BotonEditar activo={isEditingBilletera} onClick={() => setIsEditingBilletera(!isEditingBilletera)} title="Editar cuentas" />
         )}
         <BotonAgregar onClick={openCreateBilletera} title="Agregar Cuenta" />
       </Encabezado>
@@ -97,7 +97,7 @@ export const BilleteraView: React.FC = () => {
       <div className="divide-y divide-slate-200 dark:divide-slate-800">
         {(!data.billeteraItems || data.billeteraItems.length === 0) ? (
           <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-            No tienes cuentas en tu billetera. Toca <strong>+</strong> para registrar una.
+            No tienes cuentas. Toca <strong>+</strong> para registrar una.
           </div>
         ) : (
           data.billeteraItems.map((item, idx) => {
@@ -204,7 +204,7 @@ export const BilleteraView: React.FC = () => {
                     type="text"
                     value={billeteraName}
                     onChange={e => setBilleteraName(e.target.value)}
-                    placeholder="Ej. Billetera Principal, Efectivo, Banco"
+                    placeholder="Ej. Cuenta Principal, Efectivo, Banco"
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
                     required
                   />

@@ -2,23 +2,24 @@ import React from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, availableTrend } from '../../services/financeCalculations';
 import { RegistroView } from '../billetera/RegistroView';
-import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu } from 'lucide-react';
+import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu, History } from 'lucide-react';
 
 /** Secciones que se abren desde los botones del inicio. */
-export type Seccion = 'billetera' | 'deudas' | 'presupuesto' | 'portafolio';
+export type Seccion = 'movimientos' | 'billetera' | 'deudas' | 'presupuesto' | 'portafolio';
 
 const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'billetera', label: 'Billetera', icon: Wallet },
+  { id: 'movimientos', label: 'Movimientos', icon: History },
+  { id: 'billetera', label: 'Cuentas', icon: Wallet },
   { id: 'deudas', label: 'Deudas', icon: ArrowLeftRight },
   { id: 'presupuesto', label: 'Presupuesto', icon: Receipt },
   { id: 'portafolio', label: 'Portafolio', icon: Briefcase },
 ];
 
-/** Pantalla de inicio: botón del menú principal, saldo de las cuentas, botones de secciones y Registro. */
+/** Pantalla de inicio: botón del menú principal, saldo de las cuentas, botones de secciones y botón para registrar. */
 export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => void }> = ({ onOpen, onMenu }) => {
   const { data, hideBalances } = useFinance();
 
-  // Disponible: saldo de cada cuenta de la Billetera
+  // Disponible: saldo de cada cuenta
   const cuentas = data.billeteraItems || [];
 
   // Gráfica de fondo: tendencia aproximada del último mes (solo referencia visual)
@@ -54,7 +55,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
       <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-5 py-4 flex items-stretch gap-4">
         <div className="max-w-[60%] min-w-0 flex-shrink-0 space-y-2.5">
           {cuentas.length === 0 ? (
-            <p className="text-sm text-white/85">Aún no tienes cuentas. Agrégalas en Billetera.</p>
+            <p className="text-sm text-white/85">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
           ) : cuentas.map(b => (
             <div key={b.id} className="min-w-0">
               <p className="text-sm font-semibold text-white/90 truncate">{b.nombre}</p>
@@ -70,8 +71,8 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         </svg>
       </div>
 
-      {/* Botones de secciones: se deslizan a los lados si no caben */}
-      <nav className="-mx-1 px-1 flex gap-2.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Botones de secciones (círculos con el nombre debajo): se deslizan a los lados si no caben */}
+      <nav className="-mx-1 px-1 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {MENU.map(item => {
           const Icon = item.icon;
           return (
@@ -79,10 +80,10 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
               key={item.id}
               type="button"
               onClick={() => onOpen(item.id)}
-              className="flex-1 min-w-[76px] flex flex-col items-center gap-1.5 pt-3 pb-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition-all"
+              className="flex-1 min-w-[64px] flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
             >
-              <span className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center">
-                <Icon className="w-5 h-5" />
+              <span className="w-14 h-14 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 shadow-sm flex items-center justify-center">
+                <Icon className="w-6 h-6" />
               </span>
               <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">{item.label}</span>
             </button>
@@ -90,7 +91,8 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         })}
       </nav>
 
-      <RegistroView />
+      {/* Botón flotante para registrar un movimiento */}
+      <RegistroView soloBoton />
     </div>
   );
 };

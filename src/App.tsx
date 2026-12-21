@@ -9,6 +9,7 @@ import { EncabezadoContext } from './components/ui/Encabezado';
 import { SideMenu, MenuItem } from './components/ui/SideMenu';
 import { InicioView, Seccion } from './features/inicio/InicioView';
 import { BilleteraView } from './features/billetera/BilleteraView';
+import { RegistroView } from './features/billetera/RegistroView';
 import { DeudasSection } from './features/deudas/DeudasView';
 import { PresupuestoView } from './features/presupuesto/PresupuestoView';
 import { PortafolioView } from './features/portafolio/PortafolioView';
@@ -24,8 +25,8 @@ const AppContent: React.FC = () => {
   // Menú principal (panel lateral)
   const [menuMounted, setMenuMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  // Ventana desde abajo (Billetera, Deudas, Presupuesto o Portafolio)
-  const [sheet, setSheet] = useState<'billetera' | 'deudas' | 'presupuesto' | 'portafolio' | null>(null);
+  // Ventana desde abajo (Movimientos, Cuentas, Deudas, Presupuesto o Portafolio)
+  const [sheet, setSheet] = useState<Seccion | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const { storageError } = useFinance();
 
@@ -148,6 +149,8 @@ const AppContent: React.FC = () => {
 
   const renderSheet = () => {
     switch (sheet) {
+      case 'movimientos':
+        return <RegistroView />;
       case 'billetera':
         return <BilleteraView />;
       case 'deudas':

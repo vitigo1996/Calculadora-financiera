@@ -172,7 +172,7 @@ export function applyNewMovement(
   const sourceMoneda: Moneda = sourceAcc?.moneda || 'COP';
   const sourceAccountName = sourceAcc
     ? sourceAcc.nombre
-    : sourceKind === 'portfolio' ? 'Portafolio' : 'Billetera';
+    : sourceKind === 'portfolio' ? 'Portafolio' : 'Cuentas';
 
   // Ingreso suma; gasto/transferencia resta (sin bajar de 0)
   const srcResult = adjustAccount(prev, sourceKind, input.sourceAccountId, isIncome ? amount : -amount, !isIncome);

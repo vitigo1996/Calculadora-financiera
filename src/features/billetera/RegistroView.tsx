@@ -5,7 +5,8 @@ import { ExpenseMovement, CreditCardItem, CreditCardPurchase } from '../../model
 import { getIconComponent, normalizeIconId, ALL_ICON_ITEMS, IconPickerModal, TipoRegistro } from '../../components/ui/IconPicker';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
-import { InfoModal, InfoButton } from '../../components/ui/InfoModal';
+import { InfoModal } from '../../components/ui/InfoModal';
+import { Encabezado, BotonEditar } from '../../components/ui/Encabezado';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import { MovementModal } from './components/MovementModal';
 import {
@@ -16,7 +17,6 @@ import {
   ArrowDownLeft,
   History,
   Calendar,
-  Check,
   Filter,
   CreditCard
 } from 'lucide-react';
@@ -41,8 +41,9 @@ const INCOME_FILTER = '__ingresos';
 
 /** Fecha (texto) de una entrada del Registro. */
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
-/** Registro de movimientos de la pantalla de inicio, con el botón flotante para registrar. */
-export const RegistroView: React.FC = () => {
+/** Movimientos: lista con el botón flotante para registrar.
+ *  Con soloBoton muestra únicamente el botón flotante (pantalla de inicio). */
+export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = false }) => {
   const {
     data,
     hideBalances,
@@ -229,38 +230,14 @@ export const RegistroView: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-2 animate-fadeIn">
-      {/* SECCIÓN 2: REGISTRO (Movimientos) DIRECTAMENTE DEBAJO */}
+      {!soloBoton && (
+      <>
+      <Encabezado icon={<History className="w-4 h-4" />} titulo="Movimientos" onInfo={() => setInfoModalTitle('Registro')}>
+        {movements.length > 0 && (
+          <BotonEditar activo={isEditingMovements} onClick={() => setIsEditingMovements(!isEditingMovements)} title="Editar movimientos" />
+        )}
+      </Encabezado>
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-        <div className="p-4 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-600 text-white border-2 border-indigo-400 dark:border-indigo-400 flex items-center justify-center shadow-xs flex-shrink-0">
-              <History className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-slate-800 dark:text-white text-base tracking-wide uppercase">
-                REGISTRO
-              </span>
-              <InfoButton onClick={() => setInfoModalTitle('Registro')} />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {movements.length > 0 && (
-              <button
-                onClick={() => setIsEditingMovements(!isEditingMovements)}
-                className={`p-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center shadow-sm ${
-                  isEditingMovements
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300/80 dark:border-transparent'
-                }`}
-                title={isEditingMovements ? 'Listo' : 'Editar Registro'}
-              >
-                {isEditingMovements ? <Check className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
-              </button>
-            )}
-          </div>
-        </div>
-
         {/* Barra con Desplegable de Categoría y Desplegable de Tiempo al lado */}
         {movements.length > 0 && (
           <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
@@ -515,7 +492,7 @@ export const RegistroView: React.FC = () => {
                       <button
                         onClick={() => openEditEntry(entry)}
                         className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-transparent transition-colors"
-                        title="Editar este registro"
+                        title="Editar este movimiento"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -525,8 +502,8 @@ export const RegistroView: React.FC = () => {
                         onClick={() => {
                           setConfirmConfig({
                             isOpen: true,
-                            title: 'Eliminar Registro',
-                            message: `¿Estás seguro de eliminar el registro "${mov.name}"?`,
+                            title: 'Eliminar Movimiento',
+                            message: `¿Estás seguro de eliminar el movimiento "${mov.name}"?`,
                             confirmText: 'Sí, eliminar',
                             cancelText: 'Cancelar',
                             variant: 'danger',
@@ -534,7 +511,7 @@ export const RegistroView: React.FC = () => {
                           });
                         }}
                         className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 transition-colors"
-                        title="Eliminar este registro"
+                        title="Eliminar este movimiento"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -559,10 +536,13 @@ export const RegistroView: React.FC = () => {
         )}
       </div>
 
+      </>
+      )}
+
       {/* Botón flotante para registrar un movimiento (abajo a la derecha).
           Va en <body> para que la animación al cambiar de pantalla no lo mueva. */}
       <ModalPortal>
-        <div className="fixed inset-x-0 z-30 pointer-events-none" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
+        <div className={`fixed inset-x-0 pointer-events-none ${soloBoton ? 'z-30' : 'z-[45]'}`} style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
           <div className="max-w-md mx-auto px-4 flex justify-end">
             <button
               type="button"
@@ -599,7 +579,7 @@ export const RegistroView: React.FC = () => {
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
             <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-slate-800 dark:text-white">Editar registro</h3>
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">Editar movimiento</h3>
                 <button
                   onClick={() => setEditEntry(null)}
                   className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"

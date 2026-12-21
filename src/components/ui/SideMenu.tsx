@@ -128,7 +128,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, o
       <ConfirmModal
         isOpen={showResetConfirm}
         title="Restablecer"
-        message="Se borrarán todos tus datos: cuentas, registros, deudas, presupuesto y portafolio. Esta acción no se puede deshacer."
+        message="Se borrarán todos tus datos: cuentas, movimientos, deudas, presupuesto y portafolio. Esta acción no se puede deshacer."
         confirmText="Restablecer"
         cancelText="Cancelar"
         variant="danger"

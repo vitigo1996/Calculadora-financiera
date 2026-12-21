@@ -14,13 +14,13 @@ type ValidationResult =
  */
 const COLLECTIONS: Record<string, { label: string; text: string[]; numbers: string[] }> = {
   people: { label: 'Aportantes', text: ['name'], numbers: ['monthlyIncome'] },
-  billeteraItems: { label: 'Billetera', text: ['nombre'], numbers: ['saldo'] },
+  billeteraItems: { label: 'Cuentas', text: ['nombre'], numbers: ['saldo'] },
   deudaItems: { label: 'Deudas', text: ['nombre'], numbers: ['monto'] },
   portfolioItems: { label: 'Portafolio', text: ['nombre'], numbers: ['saldo'] },
   housingExpenses: { label: 'Vivienda', text: ['name'], numbers: ['totalAmount', 'paymentDay'] },
   obligations: { label: 'Obligaciones', text: ['name'], numbers: ['totalAmount', 'totalDebtBalance', 'paymentDay'] },
   creditCards: { label: 'Tarjetas', text: ['name'], numbers: ['creditLimit', 'paymentDay', 'cutoffDay'] },
-  expenseMovements: { label: 'Registro', text: ['name', 'sourceAccountId'], numbers: ['amount'] }
+  expenseMovements: { label: 'Movimientos', text: ['name', 'sourceAccountId'], numbers: ['amount'] }
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

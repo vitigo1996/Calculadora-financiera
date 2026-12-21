@@ -69,7 +69,7 @@ export const StorageService = {
       Cuenta: b.nombre,
       Saldo: b.saldo
     }));
-    sheets.push({ sheet: 'Billetera', data: toRows(billeteraRows.length > 0 ? billeteraRows : [{ Cuenta: 'Sin cuentas', Saldo: 0 }]) });
+    sheets.push({ sheet: 'Cuentas', data: toRows(billeteraRows.length > 0 ? billeteraRows : [{ Cuenta: 'Sin cuentas', Saldo: 0 }]) });
 
     // 2. Sheet: Deudas
     const deudasRows = (data.deudaItems || []).map(d => ({
@@ -139,7 +139,7 @@ export const StorageService = {
           : m.destinationType === 'card' ? cardLabel(destName) : destName || 'Gasto general'
       };
     });
-    sheets.push({ sheet: 'Registro', data: toRows(movimientosRows.length > 0 ? movimientosRows : [{ Fecha: '', Tipo: '', Concepto: 'Sin registros', Monto: 0, Origen: '', Destino: '' }]) });
+    sheets.push({ sheet: 'Movimientos', data: toRows(movimientosRows.length > 0 ? movimientosRows : [{ Fecha: '', Tipo: '', Concepto: 'Sin movimientos', Monto: 0, Origen: '', Destino: '' }]) });
 
     const blob = await writeExcelFile(sheets).toBlob();
     await saveFile(blob, `Finanzas_Export_${today()}.xlsx`, 'Guardar Excel');
