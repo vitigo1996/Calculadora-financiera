@@ -30,6 +30,15 @@ export interface RegistroInterpretado {
   puntaje: number;                   // Qué tanto se entendió (para elegir entre varias transcripciones)
 }
 
+/** Lo que la app aprendió de las correcciones hechas tras un dictado. */
+export interface AprendizajeDictado {
+  /** Cómo se transcribió el nombre de una cuenta, tarjeta o deuda ("nekis" → Nequi) */
+  alias: { texto: string; ref: string }[];
+  /** Palabras que inician un registro de cierto tipo ("paquete" → gasto) */
+  verbos: { texto: string; tipo: TipoMovimiento }[];
+}
+const SIN_APRENDIZAJE: AprendizajeDictado = { alias: [], verbos: [] };
+
 // ------------------------------------------------------------------
 // Palabras de la frase
 // ------------------------------------------------------------------
@@ -205,8 +214,27 @@ const GENERICAS = new Set([
   'pago', 'cuota', 'gasto', 'gastos', 'plan', 'servicio', 'servicios'
 ]);
 
-function entidades(data: AppFinanceData): Entidad[] {
+/** Cuenta, tarjeta o deuda que corresponde a un valor del formulario ("billetera:id", "card:id", "deuda:id"...). */
+function entidadDeRef(ref: string, data: AppFinanceData): Entidad | null {
+  const [clase, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
+  if (clase === 'billetera') { const b = data.billeteraItems.find(x => x.id === id); return b ? { clase: 'billetera', id, nombre: b.nombre } : null; }
+  if (clase === 'portfolio') { const x = (data.portfolioItems || []).find(p => p.id === id); return x ? { clase: 'portfolio', id, nombre: x.nombre } : null; }
+  if (clase === 'tarjeta' || clase === 'card') { const c = data.creditCards.find(x => x.id === id); return c ? { clase: 'card', id, nombre: c.name } : null; }
+  if (clase === 'deuda') {
+    const d = (data.deudaItems || []).find(x => x.id === id);
+    return d ? { clase: d.tipo === 'por_cobrar' ? 'deuda_cobrar' : 'deuda_pagar', id, nombre: d.nombre, monto: d.monto } : null;
+  }
+  return null;
+}
+
+function entidades(data: AppFinanceData, alias: AprendizajeDictado['alias'] = []): Entidad[] {
+  // Nombres aprendidos: se buscan igual que el nombre real de la cuenta
+  const aprendidas = alias.flatMap(a => {
+    const e = entidadDeRef(a.ref, data);
+    return e ? [{ ...e, nombre: a.texto }] : [];
+  });
   return [
+    ...aprendidas,
     ...(data.billeteraItems || []).map(b => ({ clase: 'billetera' as const, id: b.id, nombre: b.nombre })),
     ...(data.portfolioItems || []).map(p => ({ clase: 'portfolio' as const, id: p.id, nombre: p.nombre })),
     ...(data.creditCards || []).map(c => ({ clase: 'card' as const, id: c.id, nombre: c.name })),
@@ -290,9 +318,9 @@ function rolDe(ps: Palabra[], desde: number): { rol: 'origen' | 'destino' | null
   return { rol: null, prep, inicio: k + 1 };
 }
 
-function buscarMenciones(ps: Palabra[], data: AppFinanceData): Mencion[] {
+function buscarMenciones(ps: Palabra[], data: AppFinanceData, alias: AprendizajeDictado['alias'] = []): Mencion[] {
   const encontradas: Mencion[] = [];
-  for (const e of entidades(data)) {
+  for (const e of entidades(data, alias)) {
     const m = buscarMencion(ps, e);
     if (m) encontradas.push({ ...m, rol: null });
   }
@@ -301,6 +329,8 @@ function buscarMenciones(ps: Palabra[], data: AppFinanceData): Mencion[] {
   const ocupadas = new Set<number>();
   const elegidas: Mencion[] = [];
   for (const m of encontradas) {
+    // Un nombre aprendido y el nombre real de la misma cuenta cuentan una sola vez
+    if (elegidas.some(e => e.clase === m.clase && e.id === m.id)) continue;
     let libre = true;
     for (let k = m.desde; k < m.hasta; k++) if (ocupadas.has(k)) libre = false;
     if (!libre) continue;
@@ -319,16 +349,52 @@ const FRASES_INGRESO = [
   'me transfirio', 'me llego', 'me llegaron', 'me entro', 'me entraron', 'cobre', 'gane', 'me devolvieron',
   'me devolvio', 'me abono', 'me abonaron', 'me dieron', 'me dio', 'me mandaron', 'me mando', 'me regalaron',
   'me depositaron', 'me deposito', 'ingresaron', 'entraron', 'llego la', 'llego el', 'me cayo',
-  'me cayeron', 'me giraron', 'me enviaron', 'me envio', 'vendi', 'me prestaron', 'me presto'
+  'me cayeron', 'me giraron', 'me enviaron', 'me envio', 'vendi', 'me prestaron', 'me presto',
+  // Variaciones coloquiales
+  'me pasaron', 'me hicieron una transferencia', 'me hicieron un nequi', 'me reembolsaron', 'me reintegraron',
+  'me liquidaron', 'me cancelaron', 'me compraron', 'me gane', 'nos pagaron', 'nos consignaron', 'cobramos',
+  'vendimos', 'facture', 'me ingreso', 'me ingresaron', 'entro plata', 'llego plata', 'me cayo plata',
+  'me pagaron la', 'me pagaron el', 'recibo de pago de', 'me regalo', 'me devolvieron la plata'
 ];
 // Dinero que yo presto a alguien
-const FRASES_PRESTE = ['le preste', 'les preste', 'preste', 'le di prestado', 'le prestamos', 'prestamos'];
+const FRASES_PRESTE = ['le preste', 'les preste', 'preste', 'le di prestado', 'le prestamos', 'prestamos', 'le fie', 'le di fiado'];
 const FRASES_TRANSFERENCIA = [
   'transferi', 'transfiero', 'pase', 'paso', 'movi', 'muevo', 'traslade', 'traslado',
-  'guarde', 'ahorre', 'meti', 'invert', 'invierto', 'retire', 'saque', 'recargue', 'cargue'
+  'guarde', 'ahorre', 'meti', 'invert', 'invierto', 'retire', 'saque', 'recargue', 'cargue',
+  // Variaciones coloquiales
+  'traspase', 'traspaso', 'consigne', 'deposite', 'mande plata', 'envie plata', 'pase plata', 'movi plata',
+  'hice una transferencia', 'transferimos', 'pasamos', 'ahorramos', 'separe', 'aparte', 'abone al ahorro'
 ];
-const FRASES_PAGO = ['pague', 'pago', 'abone', 'abono', 'cancele', 'cancelo', 'cubri', 'saldar', 'salde', 'pagar', 'abonar'];
-const FRASES_COMPRA = ['compre', 'compro', 'gaste', 'gasto', 'consumi', 'pedi', 'tome', 'comi', 'almorce'];
+const FRASES_PAGO = [
+  'pague', 'pago', 'abone', 'abono', 'cancele', 'cancelo', 'cubri', 'saldar', 'salde', 'pagar', 'abonar',
+  // Variaciones coloquiales
+  'pagamos', 'abonamos', 'hice el pago', 'hice un pago', 'hice un abono', 'di un abono', 'di la cuota',
+  'pague la cuota', 'liquide', 'me toco pagar', 'tocó pagar', 'toco pagar', 'puse para'
+];
+const FRASES_COMPRA = [
+  'compre', 'compro', 'gaste', 'gasto', 'consumi', 'pedi', 'tome', 'comi', 'almorce',
+  // Variaciones coloquiales
+  'compramos', 'gastamos', 'me compre', 'me gaste', 'me tome', 'comimos', 'almorzamos', 'desayune', 'cene',
+  'merque', 'mercamos', 'tanquee', 'tanqueamos', 'eche gasolina', 'invite', 'me cobraron', 'me costo',
+  'costo', 'me salio', 'pedimos', 'pedi un domicilio', 'se me fueron', 'se fueron', 'se me fue', 'se fue en'
+];
+
+// Verbos de gasto que también dicen en qué se gastó: quedan en el concepto
+const VERBOS_CON_SENTIDO = [
+  'tome', 'me tome', 'comi', 'comimos', 'almorce', 'almorzamos', 'desayune', 'cene', 'merque', 'mercamos',
+  'tanquee', 'tanqueamos', 'eche gasolina', 'pedi un domicilio', 'invite'
+];
+
+/** Palabras con que el transcriptor ha confundido los verbos al inicio de un dictado. */
+type ClaseVerbo = 'pago' | 'compra' | 'income' | 'transfer';
+const VERBOS_MAL_OIDOS: Record<string, ClaseVerbo> = {
+  paquete: 'pago', paguet: 'pago', pague: 'pago', paque: 'pago', page: 'pago', pare: 'pago', pade: 'pago', pagu: 'pago',
+  compeo: 'compra', compee: 'compra', compe: 'compra', caste: 'compra', casto: 'compra',
+  presivo: 'income', recibe: 'income', resibi: 'income', decidir: 'income', decivir: 'income',
+  pase: 'transfer', ase: 'transfer', paset: 'transfer', saca: 'transfer', sake: 'transfer', sarca: 'transfer'
+};
+// Sustantivos que suenan como verbos pero no lo son al inicio ("recibo del agua", "cobro de manejo")
+const NO_SON_VERBOS = new Set(['recibo', 'recibos', 'cobro', 'cobros', 'prestamo', 'prestamos', 'pagos', 'compras', 'gastos']);
 
 /** Posición de la primera frase de la lista que aparece en el texto (por palabras). */
 function encontrar(ps: Palabra[], frases: string[]): { pos: number; largo: number } | null {
@@ -347,6 +413,22 @@ function encontrar(ps: Palabra[], frases: string[]): { pos: number; largo: numbe
   return mejor;
 }
 
+/** Clase de verbo que sugiere una palabra parecida a un verbo conocido (para el inicio del dictado). */
+function verboPorSonido(t: string): ClaseVerbo | null {
+  if (VERBOS_MAL_OIDOS[t]) return VERBOS_MAL_OIDOS[t];
+  if (t.length < 5 || NO_SON_VERBOS.has(t)) return null;
+  const listas: [string[], ClaseVerbo][] = [[FRASES_PAGO, 'pago'], [FRASES_COMPRA, 'compra'], [FRASES_INGRESO, 'income'], [FRASES_TRANSFERENCIA, 'transfer']];
+  let mejor: { tipo: ClaseVerbo; sim: number } | null = null;
+  for (const [lista, tipo] of listas) {
+    for (const f of lista) {
+      if (f.includes(' ')) continue;
+      const sim = parecido(t, f);
+      if (sim >= 0.8 && (!mejor || sim > mejor.sim)) mejor = { tipo, sim };
+    }
+  }
+  return mejor ? mejor.tipo : null;
+}
+
 const marcar = (ps: Palabra[], desde: number, hasta: number) => {
   for (let k = Math.max(0, desde); k < Math.min(ps.length, hasta); k++) ps[k].usada = true;
 };
@@ -361,8 +443,12 @@ const conPrefijo = (m: { clase: ClaseEntidad; id: string }) =>
  * Interpreta una frase dictada con los datos de la app.
  * @param historial Registros previos (concepto → categoría) para aprender.
  */
-export function interpretarRegistro(frase: string, data: AppFinanceData, historial: CategoryHistoryItem[] = []): RegistroInterpretado {
+export function interpretarRegistro(
+  frase: string, data: AppFinanceData, historial: CategoryHistoryItem[] = [], aprendido: AprendizajeDictado = SIN_APRENDIZAJE
+): RegistroInterpretado {
   const ps = palabras(frase);
+  // Verbos aprendidos de correcciones anteriores
+  const aprendidos = (tipo: TipoMovimiento) => aprendido.verbos.filter(v => v.tipo === tipo).map(v => v.texto);
   const billeteras = data.billeteraItems || [];
   const billeteraPorDefecto = billeteras[0] ? `billetera:${billeteras[0].id}` : '';
 
@@ -377,7 +463,7 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
   let monto: number | null = montoElegido ? montoElegido.valor : null;
 
   // 2. Cuentas, tarjetas, deudas y presupuesto nombrados
-  const menciones = buscarMenciones(ps, data);
+  const menciones = buscarMenciones(ps, data, aprendido.alias);
   const cuentas = menciones.filter(m => m.clase === 'billetera' || m.clase === 'portfolio');
   const tarjeta = menciones.find(m => m.clase === 'card');
   const deudaPagar = menciones.find(m => m.clase === 'deuda_pagar');
@@ -386,10 +472,18 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
   const presupuesto = encontrar(ps, FRASES_PAGO) ? menciones.find(m => m.clase === 'vivienda' || m.clase === 'obligacion') : undefined;
 
   // 3. Verbos
-  const vIngreso = encontrar(ps, FRASES_INGRESO);
-  const vTransfer = encontrar(ps, FRASES_TRANSFERENCIA);
-  const vPago = encontrar(ps, FRASES_PAGO);
-  const vCompra = encontrar(ps, FRASES_COMPRA);
+  let vIngreso = encontrar(ps, [...FRASES_INGRESO, ...aprendidos('income')]);
+  let vTransfer = encontrar(ps, [...FRASES_TRANSFERENCIA, ...aprendidos('transfer')]);
+  let vPago = encontrar(ps, FRASES_PAGO);
+  let vCompra = encontrar(ps, [...FRASES_COMPRA, ...aprendidos('expense')]);
+  // Sin verbo reconocido: la primera palabra suele ser el verbo mal transcrito ("Paquete $200.000…")
+  if (!vIngreso && !vTransfer && !vPago && !vCompra && ps.length && !ps[0].usada) {
+    const clase = verboPorSonido(ps[0].t);
+    if (clase === 'income') vIngreso = { pos: 0, largo: 1 };
+    else if (clase === 'transfer') vTransfer = { pos: 0, largo: 1 };
+    else if (clase === 'pago') vPago = { pos: 0, largo: 1 };
+    else if (clase === 'compra') vCompra = { pos: 0, largo: 1 };
+  }
   const vPreste = encontrar(ps, FRASES_PRESTE);
   const meprestaron = /\bme prest(aron|o)\b/.test(sinTildes(frase));
 
@@ -458,7 +552,9 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
     usar(tarjeta);
   } else if (cuentas.length >= 2 && !vIngreso && !vPago && !vCompra) {
     // Entre cuentas propias: de la que tiene "de/desde" a la que tiene "a/para"
-    const origen = cuentas.find(c => c.rol === 'origen') || cuentas[0];
+    // Si las dos parecen de origen ("de Daviplata desde Bancolombia"), manda "desde"
+    const origen = cuentas.find(c => c.rol === 'origen' && rolDe(ps, c.desde).prep === 'desde')
+      || cuentas.find(c => c.rol === 'origen') || cuentas[0];
     const destino = cuentas.find(c => c !== origen && c.rol === 'destino') || cuentas.find(c => c !== origen)!;
     r.tipo = 'transfer';
     r.origen = conPrefijo(origen);
@@ -478,7 +574,7 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
       categoriaFija = destino.clase === 'portfolio' ? (/ahorr|guard/.test(frase.toLowerCase()) ? 'ahorro' : 'inversion') : 'transferencia';
       conceptoPorDefecto = `Transferencia a ${destino.nombre}`;
     }
-  } else if (vTransfer && cuentas.length === 1 && cuentas[0].rol === 'origen' && /^(retire|saque)/.test(ps[vTransfer.pos].t)
+  } else if (vTransfer && cuentas.length === 1 && cuentas[0].rol === 'origen' && /^(retire|saque|saca|sake|sarca)/.test(ps[vTransfer.pos].t)
     && billeteras.some(b => /efectivo|cash|caja menor/.test(sinTildes(b.nombre)) && b.id !== cuentas[0].id)) {
     // "Retiré 300 mil de Bancolombia": pasa a la cuenta de efectivo
     const origen = cuentas[0];
@@ -521,7 +617,13 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
   }
 
   // 4. Verbos y relleno no van al concepto
-  for (const v of [vIngreso, vTransfer, vPago, vCompra, vPreste]) if (v) marcar(ps, v.pos, v.pos + v.largo);
+  for (const v of [vIngreso, vTransfer, vPago, vCompra, vPreste]) {
+    if (!v) continue;
+    // "Tanqueé", "almorcé": el verbo también dice en qué se gastó, se deja en el concepto
+    const texto = ps.slice(v.pos, v.pos + v.largo).map(p => p.t).join(' ');
+    const dice = v === vCompra && VERBOS_CON_SENTIDO.some(f => f === texto || parecido(texto, f) >= 0.8);
+    if (!dice) marcar(ps, v.pos, v.pos + v.largo);
+  }
   if (meprestaron) { categoriaFija = 'pago'; conceptoPorDefecto = 'Préstamo recibido'; }
   // "pago de", "compra de", "gasto en" al inicio
   const resto = ps.filter(p => !p.usada && p.t !== '$');
@@ -550,11 +652,13 @@ export function interpretarRegistro(frase: string, data: AppFinanceData, histori
 }
 
 /** Entre varias transcripciones del mismo dictado, elige la que mejor se entiende. */
-export function interpretarMejor(frases: string[], data: AppFinanceData, historial: CategoryHistoryItem[] = []): { frase: string; registro: RegistroInterpretado } | null {
+export function interpretarMejor(
+  frases: string[], data: AppFinanceData, historial: CategoryHistoryItem[] = [], aprendido: AprendizajeDictado = SIN_APRENDIZAJE
+): { frase: string; registro: RegistroInterpretado } | null {
   let mejor: { frase: string; registro: RegistroInterpretado } | null = null;
   frases.forEach((frase, i) => {
     if (!frase || !frase.trim()) return;
-    const registro = interpretarRegistro(frase, data, historial);
+    const registro = interpretarRegistro(frase, data, historial, aprendido);
     // A igualdad, gana la primera (la más probable para el reconocedor)
     if (!mejor || registro.puntaje > mejor.registro.puntaje + (i > 0 ? 0.5 : 0)) mejor = { frase, registro };
   });
@@ -562,17 +666,105 @@ export function interpretarMejor(frases: string[], data: AppFinanceData, histori
 }
 
 /**
- * Texto que orienta al transcriptor de voz: un ejemplo del estilo de los registros
- * y los nombres de cuentas, tarjetas, deudas y presupuesto, para que los escriba igual.
+ * Texto que orienta al transcriptor de voz: frases de ejemplo con los verbos y montos como se dictan
+ * los registros, y los nombres de cuentas, tarjetas, deudas y presupuesto, para que los escriba igual.
  */
 export function vocabularioDictado(data: AppFinanceData): string {
   const nombres = [...new Set(entidades(data).map(e => e.nombre.trim()).filter(Boolean))];
+  const cuenta = data.billeteraItems[0]?.nombre || 'mi cuenta';
+  const otra = data.billeteraItems[1]?.nombre || 'ahorros';
+  const ejemplos = [
+    `Pagué $50.000 del mercado desde ${cuenta}.`,
+    `Compré un almuerzo por $25.000.`,
+    `Me pagaron el salario, $3.000.000, en ${cuenta}.`,
+    `Recibí $200.000.`,
+    `Pasé $100.000 de ${cuenta} a ${otra}.`,
+    `Gasté $80.000 en gasolina.`
+  ].join(' ');
   let lista = '';
   for (const n of nombres) {
     const siguiente = lista ? `${lista}, ${n}` : n;
-    if (siguiente.length > 400) break;
+    if (siguiente.length > 300) break;
     lista = siguiente;
   }
-  const ejemplo = 'Pagué $50.000 del mercado desde mi cuenta.';
-  return lista ? `${ejemplo} ${lista}.` : ejemplo;
+  return lista ? `${ejemplos} ${lista}.` : ejemplos;
+}
+
+/** Valores con que se guardó un registro dictado (después de las correcciones del usuario). */
+type RegistroFinal = Pick<RegistroInterpretado, 'tipo' | 'origen' | 'destinoGasto' | 'origenIngreso' | 'destinoIngreso' | 'destinoTransferencia'>;
+
+/**
+ * Compara lo que se entendió del dictado con lo que el usuario guardó y devuelve lo que hay que aprender:
+ * cómo se transcribió el nombre de una cuenta corregida y con qué palabra empieza un tipo de registro corregido.
+ */
+export function aprenderDeCorreccion(
+  frase: string, data: AppFinanceData, interpretado: RegistroInterpretado, final: RegistroFinal,
+  aprendido: AprendizajeDictado = SIN_APRENDIZAJE
+): AprendizajeDictado {
+  const nuevo: AprendizajeDictado = { alias: [], verbos: [] };
+  const campos: [keyof RegistroFinal, 'origen' | 'destino'][] =
+    final.tipo === 'expense' ? [['origen', 'origen'], ['destinoGasto', 'destino']]
+      : final.tipo === 'income' ? [['origenIngreso', 'origen'], ['destinoIngreso', 'destino']]
+        : [['origen', 'origen'], ['destinoTransferencia', 'destino']];
+  for (const [campo, rol] of campos) {
+    const valor = final[campo];
+    if (!valor || valor === interpretado[campo] || valor === 'none' || valor === 'general') continue;
+    const entidad = entidadDeRef(valor, data);
+    if (!entidad) continue;
+    const texto = textoDelRol(frase, data, rol, entidad, aprendido);
+    if (texto) nuevo.alias.push({ texto, ref: valor });
+  }
+
+  // Tipo corregido sin verbo reconocido: la primera palabra indica ese tipo
+  if (final.tipo !== interpretado.tipo) {
+    const ps = palabras(frase);
+    const hayVerbo = [FRASES_INGRESO, FRASES_TRANSFERENCIA, FRASES_PAGO, FRASES_COMPRA, FRASES_PRESTE].some(l => encontrar(ps, l));
+    const primera = ps[0]?.t || '';
+    if (!hayVerbo && /^[a-zñ]{4,}$/.test(primera) && !RELLENO.has(primera) && !esPalabraNumero(primera)
+      && !predictCategory(primera, { kind: 'expense' }) && !predictCategory(primera, { kind: 'income' })
+      && !buscarMenciones(ps, data, aprendido.alias).some(m => m.desde === 0)) {
+      nuevo.verbos.push({ texto: primera, tipo: final.tipo });
+    }
+  }
+  return nuevo;
+}
+
+/** Palabras de la frase que nombran la cuenta de cierto papel (de dónde sale o a dónde llega el dinero). */
+function textoDelRol(frase: string, data: AppFinanceData, rol: 'origen' | 'destino', entidad: Entidad, aprendido: AprendizajeDictado): string | null {
+  const ps = palabras(frase);
+  for (const m of buscarMontos(ps)) marcar(ps, m.desde, m.hasta);
+  for (const lista of [FRASES_INGRESO, FRASES_TRANSFERENCIA, FRASES_PAGO, FRASES_COMPRA, FRASES_PRESTE]) {
+    const v = encontrar(ps, lista);
+    if (v) marcar(ps, v.pos, v.pos + v.largo);
+  }
+  const menciones = buscarMenciones(ps, data, aprendido.alias);
+  // Se entendió otra cuenta en ese papel por un parecido (no por el nombre exacto): así se transcribe esta
+  const otra = menciones.find(m => m.rol === rol && !(m.clase === entidad.clase && m.id === entidad.id));
+  if (otra) return otra.puntaje < 1.9 ? ps.slice(otra.desde, otra.hasta).map(p => p.t).join(' ') : null;
+  for (const m of menciones) marcar(ps, m.desde, m.hasta);
+
+  // Si no, las palabras que siguen a "desde/con" (origen) o "a/en/para" (destino)
+  const fuertes = rol === 'origen' ? ['desde', 'con', 'usando'] : ['a', 'al', 'para', 'hacia', 'en', 'pa'];
+  const debiles = rol === 'origen' ? ['de', 'del', 'por'] : [];
+  const inicial = sinTildes(entidad.nombre).charAt(0);
+  for (const [preps, debil] of [[fuertes, false], [debiles, true]] as [string[], boolean][]) {
+    for (let i = 0; i < ps.length; i++) {
+      if (ps[i].usada || !preps.includes(ps[i].t)) continue;
+      let j = i + 1;
+      while (j < ps.length && (ARTICULOS.has(ps[j].t) || ['cuenta', 'tarjeta', 'billetera'].includes(ps[j].t))) j++;
+      const tramo: string[] = [];
+      while (j < ps.length && tramo.length < 3 && !ps[j].usada && !RELLENO.has(ps[j].t)
+        && !PREP_ORIGEN.has(ps[j].t) && !PREP_DESTINO.has(ps[j].t) && !esPalabraNumero(ps[j].t) && /^[a-zñ0-9]+$/.test(ps[j].t)) {
+        tramo.push(ps[j].t);
+        j++;
+      }
+      const texto = tramo.join(' ');
+      if (texto.length < 3) continue;
+      // Un concepto ("del mercado") no es una cuenta
+      if (predictCategory(texto, { kind: 'expense' }) || predictCategory(texto, { kind: 'income' })) continue;
+      if (debil && texto.charAt(0) !== inicial) continue;
+      return texto;
+    }
+  }
+  return null;
 }

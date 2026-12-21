@@ -42,10 +42,11 @@ import java.util.concurrent.Future;
 )
 public class DictadoPlugin extends Plugin {
 
+    // Whisper small (multilingüe, se usa en español), cuantizado: 190 MB
     private static final String URL_MODELO =
-        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin";
-    private static final String NOMBRE_MODELO = "ggml-base-q5_1.bin";
-    private static final String SHA256_MODELO = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898";
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin";
+    private static final String NOMBRE_MODELO = "ggml-small-q5_1.bin";
+    private static final String SHA256_MODELO = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb";
 
     private static final int FRECUENCIA = 16000;
     private static final int MUESTRAS_MARCO = FRECUENCIA / 10;   // 100 ms
@@ -60,6 +61,9 @@ public class DictadoPlugin extends Plugin {
     private final ExecutorService hiloCarga = Executors.newSingleThreadExecutor();
     private final ExecutorService hiloDescarga = Executors.newSingleThreadExecutor();
 
+    // Último dictado, para transcribirlo otra vez si no se entendió bien
+    private volatile float[] ultimoAudio = null;
+    private volatile String ultimoPrompt = null;
     private volatile boolean enCurso = false;
     private volatile boolean detenerSolicitado = false;
     private volatile boolean cancelado = false;
@@ -104,6 +108,31 @@ public class DictadoPlugin extends Plugin {
         }
     }
 
+    /** Transcribe de nuevo el último dictado con el modelo completo (más lento y preciso): otra versión para comparar. */
+    @PluginMethod
+    public void otraVersion(PluginCall call) {
+        final float[] audio = ultimoAudio;
+        final String prompt = ultimoPrompt;
+        if (audio == null || enCurso) {
+            resolverTexto(call, "");
+            return;
+        }
+        enCurso = true;
+        hiloDictado.execute(() -> {
+            try {
+                notificarEstado("transcribiendo");
+                long ctx = contextoModelo();
+                byte[] bytes;
+                synchronized (CANDADO_MODELO) {
+                    bytes = ctx == 0 ? null : Whisper.transcribir(ctx, audio, hilos(), prompt, false);
+                }
+                resolverTexto(call, bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8).trim());
+            } finally {
+                enCurso = false;
+            }
+        });
+    }
+
     /** Termina la grabación y transcribe lo dicho hasta ahora. */
     @PluginMethod
     public void detener(PluginCall call) {
@@ -144,11 +173,15 @@ public class DictadoPlugin extends Plugin {
         hiloDictado.execute(() -> {
             try {
                 float[] audio = grabar();
+                ultimoAudio = null;
                 if (cancelado || audio.length == 0) {
                     resolverTexto(call, "");
                     return;
                 }
                 notificarEstado("transcribiendo");
+                audio = LimpiezaAudio.limpiar(audio);
+                ultimoAudio = audio;
+                ultimoPrompt = prompt;
                 long ctx = carga.get();
                 if (ctx == 0) {
                     call.reject("No se pudo cargar el modelo de voz.");
@@ -156,7 +189,7 @@ public class DictadoPlugin extends Plugin {
                 }
                 byte[] bytes;
                 synchronized (CANDADO_MODELO) {
-                    bytes = Whisper.transcribir(ctx, audio, hilos(), prompt);
+                    bytes = Whisper.transcribir(ctx, audio, hilos(), prompt, true);
                 }
                 if (bytes == null) {
                     call.reject("No se pudo transcribir el dictado.");
@@ -270,12 +303,19 @@ public class DictadoPlugin extends Plugin {
         File destino = archivoModelo();
         if (destino.exists()) return;
         File carpeta = destino.getParentFile();
+        // Modelos de versiones anteriores: se borran para no ocupar espacio
+        File[] viejos = carpeta != null ? carpeta.listFiles() : null;
+        if (viejos != null) {
+            for (File f : viejos) {
+                if (!f.getName().startsWith(NOMBRE_MODELO) && !f.delete()) f.deleteOnExit();
+            }
+        }
         if (carpeta != null && !carpeta.exists() && !carpeta.mkdirs()) throw new IOException("Sin espacio");
         File parcial = new File(destino.getPath() + ".parcial");
 
         HttpURLConnection conexion = (HttpURLConnection) new URL(URL_MODELO).openConnection();
         conexion.setConnectTimeout(20000);
-        conexion.setReadTimeout(30000);
+        conexion.setReadTimeout(60000);
         conexion.setInstanceFollowRedirects(true);
         try {
             if (conexion.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + conexion.getResponseCode());

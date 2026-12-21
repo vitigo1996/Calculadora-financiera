@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   X,
   ArrowUpRight,
@@ -19,7 +19,8 @@ import { formatCurrency, calculateCardPurchasesTotal, cardLabel } from '../../..
 import { predictCategory, CategoryHistoryItem } from '../../../services/categoryPredictor';
 import { IconPickerModal, getIconComponent, getIconLabel } from '../../../components/ui/IconPicker';
 import { useFinance } from '../../../context/FinanceContext';
-import { interpretarMejor, vocabularioDictado, RegistroInterpretado } from '../../../services/registroVoz';
+import { interpretarMejor, vocabularioDictado, aprenderDeCorreccion, RegistroInterpretado } from '../../../services/registroVoz';
+import { cargarAprendizaje, guardarAprendizaje } from '../../../services/aprendizajeDictado';
 import { dictar, detenerDictado, cancelarDictado, AvisoDictado } from '../../../services/dictadoService';
 import { ModalPortal } from '../../../components/ui/ModalPortal';
 
@@ -132,11 +133,32 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   const [dictado, setDictado] = useState('');
   const [errorDictado, setErrorDictado] = useState('');
 
+  // Lo último que se entendió del dictado, para aprender de las correcciones al guardar
+  const [interpretacion, setInterpretacion] = useState<{ frase: string; registro: RegistroInterpretado } | null>(null);
+
   // Al cerrar el formulario mientras se escucha, se descarta lo dicho
   const grabando = aviso?.fase === 'grabando';
+  const grabandoRef = useRef(false);
+  grabandoRef.current = grabando;
   useEffect(() => {
     if (!isOpen && grabando) cancelarDictado();
   }, [isOpen, grabando]);
+  useEffect(() => () => {
+    if (grabandoRef.current) cancelarDictado();
+  }, []);
+
+  // Compara lo dictado con lo que se guarda y recuerda las correcciones
+  const aprenderCorrecciones = () => {
+    if (!interpretacion) return;
+    guardarAprendizaje(aprenderDeCorreccion(interpretacion.frase, data, interpretacion.registro, {
+      tipo: movementType,
+      origen: movementSourceId,
+      destinoGasto: movementExpenseDestId,
+      origenIngreso: movementIncomeOriginId,
+      destinoIngreso: movementIncomeDestId,
+      destinoTransferencia: movementDestTransferId
+    }, cargarAprendizaje()));
+  };
 
   // Llena el formulario con lo que se entendió del dictado
   const aplicarRegistro = (r: RegistroInterpretado) => {
@@ -159,9 +181,13 @@ export const MovementModal: React.FC<MovementModalProps> = ({
     setErrorDictado('');
     setAviso({ fase: 'grabando' });
     try {
-      const frases = await dictar(vocabularioDictado(data), setAviso);
-      const mejor = interpretarMejor(frases, data, categoryHistory);
+      const aprendido = cargarAprendizaje();
+      // Bien entendido: monto, verbo y alguna cuenta o categoría
+      const bienEntendido = (frases: string[]) => (interpretarMejor(frases, data, categoryHistory, aprendido)?.registro.puntaje ?? 0) >= 5;
+      const frases = await dictar(vocabularioDictado(data), setAviso, bienEntendido);
+      const mejor = interpretarMejor(frases, data, categoryHistory, aprendido);
       if (mejor) {
+        setInterpretacion(mejor);
         setDictado(mejor.frase);
         aplicarRegistro(mejor.registro);
       } else if (frases.length === 0) {
@@ -187,6 +213,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
       const card = data.creditCards.find(c => c.id === cardId);
       if (!card) return;
       const n = parseInt(movementInstallments, 10);
+      aprenderCorrecciones();
       onSaveCardPurchase(cardId, {
         concept: movementName.trim() || 'Compra',
         amount,
@@ -271,6 +298,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
         ? 'Ingreso'
         : 'Transferencia';
 
+    aprenderCorrecciones();
     onSave({
       type: movementType,
       name: movementName.trim() || defaultName,
@@ -327,7 +355,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
           )}
           {aviso?.fase === 'descargando' && (
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-snug">
-              Solo esta vez. Después el dictado funciona sin internet.
+              Solo esta vez (190 MB). Después el dictado funciona sin internet.
             </p>
           )}
           {dictado && !errorDictado && (

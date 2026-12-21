@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { interpretarRegistro, interpretarMejor, vocabularioDictado } from '../registroVoz';
+import { interpretarRegistro, interpretarMejor, vocabularioDictado, aprenderDeCorreccion, RegistroInterpretado } from '../registroVoz';
+import { sinRepeticiones } from '../dictadoService';
 import { AppFinanceData } from '../../models/finance';
 import { initialFinanceData } from '../defaultData';
 
@@ -363,6 +364,95 @@ describe('vocabularioDictado', () => {
     const v = vocabularioDictado(data);
     expect(v).toContain('Bancolombia');
     expect(v).toContain('Visa');
-    expect(v.split('Nequi').length).toBe(2);
+    expect(v.split('Daviplata').length).toBe(2);
+    expect(v).toContain('Pagué $50.000 del mercado desde Bancolombia.');
+  });
+});
+
+describe('registroVoz: transcripciones con errores', () => {
+  it('reconoce un verbo mal transcrito al inicio', () => {
+    const x = r('Paquete $200.000 de la deuda de Juan desde Nequi.');
+    expect(x.tipo).toBe('expense');
+    expect(x.destinoGasto).toBe('deuda:d1');
+    expect(x.concepto).toBe('Abono Préstamo Juan');
+    expect(r('Presivo 80.000 de rendimientos en el CDT Davivienda.').tipo).toBe('income');
+  });
+
+  it('otros verbos mal transcritos', () => {
+    const pago = r('Paré la Visa con Bancolombia, $500.000.');
+    expect(pago.destinoGasto).toBe('card:c1');
+    expect(pago.origen).toBe('billetera:b1');
+    const retiro = r('Saca $100.000 del cajero de Bancolombia.');
+    expect(retiro.tipo).toBe('transfer');
+    expect(retiro.destinoTransferencia).toBe('billetera:b3');
+  });
+
+  it('"de X desde Y": el origen es el de "desde"', () => {
+    const x = r('Mandé $300.000 de Daviplata desde Bancolombia.');
+    expect(x.tipo).toBe('transfer');
+    expect(x.origen).toBe('billetera:b1');
+    expect(x.destinoTransferencia).toBe('billetera:b4');
+  });
+
+  it('un sustantivo parecido a un verbo no cambia el tipo', () => {
+    expect(r('recibo del agua 60 mil').tipo).toBe('expense');
+    expect(r('cobro de la cuota de manejo 25 mil').tipo).toBe('expense');
+  });
+
+  it('entiende expresiones coloquiales', () => {
+    expect(r('me cobraron 20 mil de cuota de manejo con Bancolombia').tipo).toBe('expense');
+    expect(r('me hicieron una transferencia de 150 mil a Nequi').tipo).toBe('income');
+    expect(r('se me fueron 40 mil en el almuerzo con Nequi').tipo).toBe('expense');
+    expect(r('traspasé 200 mil de Bancolombia a Nequi').tipo).toBe('transfer');
+    const t = r('tanqueé el carro 90 mil con efectivo');
+    expect(t.categoria).toBe('gasolina');
+    expect(t.concepto.toLowerCase()).toContain('tanque');
+  });
+});
+
+describe('registroVoz: aprende de las correcciones', () => {
+  const final = (x: RegistroInterpretado, cambios: Partial<RegistroInterpretado>) => ({
+    tipo: x.tipo, origen: x.origen, destinoGasto: x.destinoGasto, origenIngreso: x.origenIngreso,
+    destinoIngreso: x.destinoIngreso, destinoTransferencia: x.destinoTransferencia, ...cambios
+  });
+
+  it('aprende cómo se transcribió el nombre de una cuenta', () => {
+    const frase = 'pagué 30 mil del almuerzo desde Mequis';
+    const antes = r(frase);
+    expect(antes.origen).toBe('billetera:b1'); // no la reconoció: quedó la cuenta por defecto
+    const aprendido = aprenderDeCorreccion(frase, data, antes, final(antes, { origen: 'billetera:b2' }));
+    expect(aprendido.alias).toEqual([{ texto: 'mequis', ref: 'billetera:b2' }]);
+    // La próxima vez la reconoce, aunque la frase sea distinta
+    const despues = interpretarRegistro('gasté 15 mil en un tinto con mequis', data, [], aprendido);
+    expect(despues.origen).toBe('billetera:b2');
+  });
+
+  it('no aprende un concepto como nombre de cuenta', () => {
+    const frase = 'pagué 30 mil del mercado';
+    const antes = r(frase);
+    const aprendido = aprenderDeCorreccion(frase, data, antes, final(antes, { origen: 'billetera:b2' }));
+    expect(aprendido.alias).toEqual([]);
+  });
+
+  it('no cambia una cuenta dicha con su nombre exacto', () => {
+    const frase = 'pagué 30 mil del almuerzo desde Nequi';
+    const antes = r(frase);
+    const aprendido = aprenderDeCorreccion(frase, data, antes, final(antes, { origen: 'billetera:b4' }));
+    expect(aprendido.alias).toEqual([]);
+  });
+
+  it('aprende la palabra con que empieza un tipo de registro corregido', () => {
+    const frase = 'Zapeé 50 mil en Nequi';
+    const antes = r(frase);
+    const aprendido = aprenderDeCorreccion(frase, data, antes, final(antes, { tipo: 'income', destinoIngreso: 'billetera:b2' }));
+    expect(aprendido.verbos).toEqual([{ texto: 'zapee', tipo: 'income' }]);
+    expect(interpretarRegistro('Zapeé 20 mil en Nequi', data, [], aprendido).tipo).toBe('income');
+  });
+});
+
+describe('sinRepeticiones', () => {
+  it('quita una frase repetida seguida', () => {
+    expect(sinRepeticiones('Mandé $300.000 a Daviplata. Mandé $300.000 a Daviplata.')).toBe('Mandé $300.000 a Daviplata.');
+    expect(sinRepeticiones('Pagué el agua. Compré pan.')).toBe('Pagué el agua. Compré pan.');
   });
 });
