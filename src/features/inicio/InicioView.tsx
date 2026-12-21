@@ -33,6 +33,31 @@ function valorCorto(v: number): string {
   return `${signo}$${Math.round(a)}`;
 }
 
+/** Trazo suave que pasa por todos los puntos sin pasarse de los valores (cúbica monótona). */
+function curvaSuave(pts: [number, number][]): string {
+  const n = pts.length;
+  if (n < 2) return pts.length ? `M ${pts[0][0]},${pts[0][1]}` : '';
+  const dx: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1][0] - pts[i][0]);
+    m.push((pts[i + 1][1] - pts[i][1]) / dx[i]);
+  }
+  // Pendiente en cada punto: plana en picos y valles para no pasarse
+  const t = pts.map((_, i) => {
+    if (i === 0) return m[0];
+    if (i === n - 1) return m[n - 2];
+    if (m[i - 1] * m[i] <= 0) return 0;
+    return (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  });
+  let d = `M ${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    d += ` C ${(x0 + h).toFixed(2)},${(y0 + t[i] * h).toFixed(2)} ${(x1 - h).toFixed(2)},${(y1 - t[i + 1] * h).toFixed(2)} ${x1.toFixed(2)},${y1.toFixed(2)}`;
+  }
+  return d;
+}
+
 /** Pantalla de inicio: menú, cuentas, gráfica del dinero, secciones, últimos movimientos y análisis. */
 export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => void }> = ({ onOpen, onMenu }) => {
   const { data, hideBalances, baseCurrency } = useFinance();
@@ -50,11 +75,20 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
     const alto = max + margen;
     const bajo = min - margen;
     const y = (v: number) => ((alto - v) / (alto - bajo)) * 40;
-    const pts = trend.map((v, i) => `${((i / (trend.length - 1)) * 100).toFixed(2)},${y(v).toFixed(2)}`);
+    const pts = trend.map((v, i) => [(i / (trend.length - 1)) * 100, y(v)] as [number, number]);
+    const linea = curvaSuave(pts);
+    // Fechas aproximadas del eje x: inicio, dos intermedias y hoy
+    const hoy = new Date();
+    const fechas = [0, 1 / 3, 2 / 3, 1].map(f => {
+      const i = Math.round(f * (trend.length - 1));
+      const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - (trend.length - 1 - i));
+      return { pos: (i / (trend.length - 1)) * 100, texto: fecha.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) };
+    });
     return {
-      linea: `M ${pts.join(' L ')}`,
-      area: `M 0,40 L ${pts.join(' L ')} L 100,40 Z`,
-      regla: [alto, (alto + bajo) / 2, bajo]
+      linea,
+      area: `${linea} L 100,40 L 0,40 Z`,
+      regla: [alto, (alto + bajo) / 2, bajo],
+      fechas
     };
   }, [trend]);
 
@@ -95,35 +129,52 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         </div>
       )}
 
-      {/* Gráfica del dinero en las cuentas, con su regla y los períodos abajo */}
-      <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-4 pt-3 pb-3">
-        <p className="text-[11px] font-semibold text-white/80">
-          Saldo total{' '}
-          <span className="font-mono font-bold text-sm text-white">
-            {hideBalances ? '••••••' : formatCurrency(trend[trend.length - 1] || 0, baseCurrency)}
-          </span>
-        </p>
-        <div className="mt-1 flex items-stretch gap-2 h-32 py-2">
-          <div key={dias} className="relative w-14 flex-shrink-0 text-[10px] font-mono font-semibold text-white/85 animate-fadeIn">
-            {grafica.regla.map((v, i) => (
-              <span key={i} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${i * 50}%` }}>
-                {hideBalances ? '••••' : valorCorto(v)}
-              </span>
-            ))}
+      {/* Gráfica del dinero en las cuentas, con su regla y las fechas; los períodos van debajo, fuera del recuadro */}
+      <div className="space-y-2">
+        <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-4 pt-3 pb-2">
+          <p className="text-[11px] font-semibold text-white/80">
+            Saldo total{' '}
+            <span className="font-mono font-bold text-sm text-white">
+              {hideBalances ? '••••••' : formatCurrency(trend[trend.length - 1] || 0, baseCurrency)}
+            </span>
+          </p>
+          <div className="mt-1 flex items-stretch gap-2 h-32 py-2">
+            <div key={dias} className="relative w-10 flex-shrink-0 text-[9px] leading-none font-semibold text-white/80 animate-fadeIn">
+              {grafica.regla.map((v, i) => (
+                <span key={i} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${i * 50}%` }}>
+                  {hideBalances ? '••••' : valorCorto(v)}
+                </span>
+              ))}
+            </div>
+            <div className="relative flex-1 min-w-0">
+              {/* Líneas de la regla */}
+              {[0, 50, 100].map(top => (
+                <span key={top} className="absolute inset-x-0 border-t border-white/20" style={{ top: `${top}%` }} />
+              ))}
+              {/* Se vuelve a dibujar de izquierda a derecha al cambiar el período */}
+              <svg key={dias} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible pointer-events-none animate-dibujar">
+                <path d={grafica.area} fill="white" fillOpacity="0.14" />
+                <path d={grafica.linea} fill="none" stroke="white" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              </svg>
+            </div>
           </div>
-          <div className="relative flex-1 min-w-0">
-            {/* Líneas de la regla */}
-            {[0, 50, 100].map(top => (
-              <span key={top} className="absolute inset-x-0 border-t border-white/20" style={{ top: `${top}%` }} />
-            ))}
-            {/* Se vuelve a dibujar de izquierda a derecha al cambiar el período */}
-            <svg key={dias} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible pointer-events-none animate-dibujar">
-              <path d={grafica.area} fill="white" fillOpacity="0.14" />
-              <path d={grafica.linea} fill="none" stroke="white" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            </svg>
+          {/* Fechas aproximadas (eje x) */}
+          <div className="flex gap-2">
+            <div className="w-10 flex-shrink-0" />
+            <div key={dias} className="relative flex-1 min-w-0 h-4 text-[10px] font-semibold text-white/85 animate-fadeIn">
+              {grafica.fechas.map((f, i) => (
+                <span
+                  key={i}
+                  className="absolute top-0 whitespace-nowrap"
+                  style={{ left: `${f.pos}%`, transform: `translateX(${i === 0 ? '0' : i === grafica.fechas.length - 1 ? '-100%' : '-50%'})` }}
+                >
+                  {f.texto}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="mt-2 flex justify-center gap-2">
+        <div className="flex justify-center gap-2">
           {PERIODOS.map(p => (
             <button
               key={p.dias}
@@ -132,7 +183,9 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
               aria-label={p.nombre}
               title={p.nombre}
               className={`min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                dias === p.dias ? 'bg-white text-blue-700' : 'bg-white/15 text-white hover:bg-white/25'
+                dias === p.dias
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               {p.label}

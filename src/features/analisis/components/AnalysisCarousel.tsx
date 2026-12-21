@@ -7,7 +7,7 @@
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { analyzeFinances, AnalysisMonth, Status, Seccion, getAnalysisPeriod } from '../../../services/financialAdvisorService';
@@ -81,6 +81,19 @@ export const AnalysisCarousel: React.FC = () => {
       else if (p === N + 1) jumpTo(1);
     }, 120);
   };
+
+  // Alto del carrusel: el de la tarjeta visible (ni espacio vacío ni contenido cortado)
+  const sectionsRef = useRef<(HTMLElement | null)[]>([]);
+  const [alto, setAlto] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const el = sectionsRef.current[active + 1];
+    if (!el) return;
+    const medir = () => setAlto(el.offsetHeight);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
 
   // Salta a una tarjeta al tocar su punto
   const goTo = (i: number) => {
@@ -492,9 +505,9 @@ export const AnalysisCarousel: React.FC = () => {
   const slides = [slideFinanzas, slideCategorias, slidePortafolio];
   const track = [slides[N - 1], ...slides, slides[0]];
 
-  // Ocupa al menos el alto disponible; lo que no cabe se desliza con toda la pantalla
+  // Su alto se ajusta a la tarjeta visible; se desliza con toda la pantalla
   return (
-    <div className="flex-1 flex flex-col">
+    <div className="flex flex-col">
       {/* Título de la tarjeta visible */}
       <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
         <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">{active === 0 ? 'Análisis' : SLIDES[active]}</p>
@@ -504,11 +517,12 @@ export const AnalysisCarousel: React.FC = () => {
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex-1 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory transition-[height] duration-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ height: alto }}
       >
         {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
         {track.map((slide, i) => (
-          <section key={i} className="w-full flex-shrink-0 snap-center snap-always p-4 space-y-3">
+          <section key={i} ref={el => { sectionsRef.current[i] = el; }} className="w-full flex-shrink-0 snap-center snap-always p-4 space-y-3">
             {slide}
           </section>
         ))}
