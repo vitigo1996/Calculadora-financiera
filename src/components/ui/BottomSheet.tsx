@@ -107,7 +107,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, onExi
           ref={panelRef}
           role="dialog"
           aria-modal="true"
-          className={`absolute inset-x-0 bottom-0 max-w-md mx-auto flex flex-col bg-slate-50 dark:bg-slate-900 rounded-t-3xl shadow-2xl transition-transform ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}
+          className={`absolute inset-x-0 bottom-0 max-w-md mx-auto flex flex-col bg-slate-50 dark:bg-slate-900 rounded-t-3xl shadow-2xl ventana-hoja transition-transform ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}
           style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 2.5rem)', transitionDuration: `${DURACION}ms` }}
         >
           {/* Barra para deslizar y, debajo, el título de la sección (con la flecha para volver un paso) */}

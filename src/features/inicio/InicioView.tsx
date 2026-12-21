@@ -122,15 +122,34 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         )}
       </header>
 
-      {/* Gráfica del dinero en las cuentas, con su regla y las fechas; los períodos van debajo, fuera del recuadro */}
-      <div className="space-y-2">
+      {/* Gráfica del dinero en las cuentas, con su regla, las fechas y los períodos arriba a la derecha */}
+      <div>
         <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-4 pt-3 pb-2">
-          <p className="text-[11px] font-semibold text-white/80">
-            Saldo total{' '}
-            <span className="font-mono font-bold text-sm text-white">
-              {hideBalances ? '••••••' : formatCurrency(trend[trend.length - 1] || 0, baseCurrency)}
-            </span>
-          </p>
+          {/* Saldo a la izquierda y períodos en la esquina superior derecha */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-[11px] font-semibold text-white/80">
+              Saldo{' '}
+              <span className="font-mono font-bold text-sm text-white">
+                {hideBalances ? '••••••' : formatCurrency(trend[trend.length - 1] || 0, baseCurrency)}
+              </span>
+            </p>
+            <div className="flex-shrink-0 flex gap-1">
+              {PERIODOS.map(p => (
+                <button
+                  key={p.dias}
+                  type="button"
+                  onClick={() => setDias(p.dias)}
+                  aria-label={p.nombre}
+                  title={p.nombre}
+                  className={`min-w-[34px] px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                    dias === p.dias ? 'bg-white text-blue-700 shadow-sm' : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="mt-1 flex items-stretch gap-2 h-32 py-2">
             <div key={dias} className="relative w-10 flex-shrink-0 text-[9px] leading-none font-semibold text-white/80 animate-fadeIn">
               {grafica.regla.map((v, i) => (
@@ -166,24 +185,6 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
               ))}
             </div>
           </div>
-        </div>
-        <div className="flex justify-center gap-2">
-          {PERIODOS.map(p => (
-            <button
-              key={p.dias}
-              type="button"
-              onClick={() => setDias(p.dias)}
-              aria-label={p.nombre}
-              title={p.nombre}
-              className={`min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                dias === p.dias
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
         </div>
       </div>
 

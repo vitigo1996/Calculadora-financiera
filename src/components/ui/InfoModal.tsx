@@ -121,7 +121,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, title, onClose }) 
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl max-w-sm w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl animate-scaleUp modal-card-scroll"
+        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl max-w-sm w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl ventana animate-scaleUp modal-card-scroll"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Contenido desplazable: el botón "Entendido" queda siempre visible abajo */}

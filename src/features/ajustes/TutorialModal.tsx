@@ -46,7 +46,7 @@ export const TutorialModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
   return (
     <ModalPortal>
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center animate-fadeIn modal-backdrop-scroll">
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-4 max-w-sm w-full shadow-2xl animate-scaleUp space-y-3 my-auto modal-card-scroll">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-4 max-w-sm w-full shadow-2xl ventana animate-scaleUp space-y-3 my-auto modal-card-scroll">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">

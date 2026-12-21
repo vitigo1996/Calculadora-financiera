@@ -316,7 +316,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   return (
     <ModalPortal>
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto px-3 py-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-4 max-w-md w-full shadow-2xl animate-scaleUp my-auto modal-card-scroll">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-4 max-w-md w-full shadow-2xl ventana animate-scaleUp my-auto modal-card-scroll">
           {/* Header del Modal */}
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registrar Movimiento</h3>
@@ -370,7 +370,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   <ChevronDown className={`w-3.5 h-3.5 ml-auto flex-shrink-0 transition-transform ${tipoAbierto ? 'rotate-180' : ''}`} />
                 </button>
                 {tipoAbierto && (
-                  <div className="absolute right-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-1">
+                  <div className="absolute right-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl ventana p-1">
                     {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map(t => (
                       <button
                         key={t}

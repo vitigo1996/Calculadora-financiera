@@ -3,10 +3,9 @@
 // y los ajustes de la app (incluye ocultar saldos). Se cierra tocando el fondo.
 // =============================================================
 import React, { useEffect, useState } from 'react';
-import { User, Sun, Moon, Palette, Coins, GraduationCap, Database, RefreshCw, Info, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { User, Sun, Moon, Palette, Coins, GraduationCap, Database, Info, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { ModalPortal } from './ModalPortal';
 import { CustomSelect } from './CustomSelect';
-import { ConfirmModal } from './ConfirmModal';
 import { useFinance } from '../../context/FinanceContext';
 import { useTheme, ACCENTS } from '../../context/ThemeContext';
 import { TutorialModal } from '../../features/ajustes/TutorialModal';
@@ -30,10 +29,9 @@ const FILA_BOTON = `${FILA} hover:bg-slate-100 dark:hover:bg-slate-800 active:bg
 
 export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, onSelect }) => {
   const [shown, setShown] = useState(false);
-  const { baseCurrency, setBaseCurrency, resetToDefault, hideBalances, toggleHideBalances } = useFinance();
+  const { baseCurrency, setBaseCurrency, hideBalances, toggleHideBalances } = useFinance();
   const { theme, toggleTheme, accent } = useTheme();
   const [showTutorial, setShowTutorial] = useState(false);
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -68,7 +66,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, o
         />
         <nav
           aria-label="Menú principal"
-          className={`absolute inset-y-0 left-0 w-72 max-w-[85%] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 shadow-2xl border-r border-slate-200 dark:border-slate-800 rounded-r-3xl px-2 transition-transform ease-out ${shown ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`absolute inset-y-0 left-0 w-[19rem] max-w-[85%] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 shadow-2xl ventana-lateral border-r border-slate-200 dark:border-slate-800 rounded-r-3xl px-2 transition-transform ease-out ${shown ? 'translate-x-0' : '-translate-x-full'}`}
           style={{
             paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1.25rem)',
             paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)',
@@ -127,28 +125,12 @@ export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, o
 
             {fila(<GraduationCap className="w-5 h-5" />, 'Tutorial', () => setShowTutorial(true), chevron)}
             {fila(<Database className="w-5 h-5" />, 'Respaldo de datos', () => onSelect('respaldo'), chevron)}
-            {fila(<RefreshCw className="w-5 h-5" />, 'Restablecer', () => setShowResetConfirm(true), chevron, true)}
             {fila(<Info className="w-5 h-5" />, 'Acerca de', () => onSelect('acerca'), chevron)}
           </div>
         </nav>
       </div>
 
       <TutorialModal isOpen={showTutorial} onClose={() => setShowTutorial(false)} />
-
-      {/* Confirmación para restablecer datos */}
-      <ConfirmModal
-        isOpen={showResetConfirm}
-        title="Restablecer"
-        message="Se borrarán todos tus datos: cuentas, movimientos, deudas, presupuesto y portafolio. Esta acción no se puede deshacer."
-        confirmText="Restablecer"
-        cancelText="Cancelar"
-        variant="danger"
-        onConfirm={() => {
-          resetToDefault();
-          setShowResetConfirm(false);
-        }}
-        onCancel={() => setShowResetConfirm(false)}
-      />
     </ModalPortal>
   );
 };

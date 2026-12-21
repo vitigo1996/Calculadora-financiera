@@ -102,7 +102,7 @@ export const AmountCalculatorInput: React.FC<AmountCalculatorInputProps> = ({
               onClick={() => setShowPopup(false)}
             >
               <div
-                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-3xl p-5 shadow-2xl space-y-4 w-full max-w-xs animate-scaleUp my-auto modal-card-scroll"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-3xl p-5 shadow-2xl ventana space-y-4 w-full max-w-xs animate-scaleUp my-auto modal-card-scroll"
                 onClick={e => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between">

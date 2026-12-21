@@ -18,7 +18,8 @@ import {
   BellOff,
   Database,
   Palette,
-  PieChart
+  PieChart,
+  RefreshCw
 } from 'lucide-react';
 import { Encabezado } from '../../components/ui/Encabezado';
 import { useSubNav } from '../../context/NavContext';
@@ -35,7 +36,8 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
     data,
     updatePeople,
     updateExpenseSplitMethod,
-    importData
+    importData,
+    resetToDefault
   } = useFinance();
   const { accent, setAccent } = useTheme();
 
@@ -53,6 +55,7 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
   // --- Respaldo de datos ---
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [pendingImport, setPendingImport] = useState<AppFinanceData | null>(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [backupNotice, setBackupNotice] = useState<{ title: string; message: string; variant: 'success' | 'danger' } | null>(null);
 
   // Ejecuta una exportación y muestra el error si falla (o si el usuario cancela el menú compartir)
@@ -274,7 +277,7 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
       </>
     )),
     respaldo: () => subMenu('Respaldo de datos', <Database className="w-4 h-4" />, (
-      <div className="px-4 py-3 grid grid-cols-3 gap-2">
+      <div className="px-4 py-3 grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => runExport('json')}
@@ -299,6 +302,14 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
           <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           Exportar Excel
         </button>
+        <button
+          type="button"
+          onClick={() => setShowResetConfirm(true)}
+          className="flex flex-col items-center gap-1 p-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold text-rose-600 dark:text-rose-400"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Restablecer
+        </button>
       </div>
     )),
   };
@@ -314,6 +325,21 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
         accept="application/json,.json"
         className="hidden"
         onChange={handleImportFile}
+      />
+
+      {/* Confirmación para restablecer datos */}
+      <ConfirmModal
+        isOpen={showResetConfirm}
+        title="Restablecer"
+        message="Se borrarán todos tus datos: cuentas, movimientos, deudas, presupuesto y portafolio. Esta acción no se puede deshacer."
+        confirmText="Restablecer"
+        cancelText="Cancelar"
+        variant="danger"
+        onConfirm={() => {
+          resetToDefault();
+          setShowResetConfirm(false);
+        }}
+        onCancel={() => setShowResetConfirm(false)}
       />
 
       {/* Confirmación antes de reemplazar los datos con un respaldo */}

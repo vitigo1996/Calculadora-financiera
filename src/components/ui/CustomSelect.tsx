@@ -128,7 +128,7 @@ export const CustomSelect = <T extends string | number>({
           >
             {/* Ventana central con la lista de opciones */}
             <div
-              className={`w-full max-w-sm max-h-[70vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl overflow-hidden animate-scaleUp`}
+              className={`w-full max-w-sm max-h-[70vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl ventana overflow-hidden animate-scaleUp`}
               onClick={e => e.stopPropagation()}
             >
               {/* Encabezado con título y botón de cerrar */}
