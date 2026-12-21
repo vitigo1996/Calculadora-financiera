@@ -48,6 +48,8 @@ describe('registroVoz: concepto con la palabra clave', () => {
     expect(r('recibí 200 mil de una venta de ropa').concepto).toBe('Venta');
     expect(r('almorcé con mis compañeros y gasté 35 mil').concepto).toBe('Almuerzo');
     expect(r('me tomé unas cervezas con los amigos 60 mil').concepto).toBe('Cervezas');
+    // "unas" (artículo) no es "uñas"
+    expect(r('me tomé unas cervezas con los amigos 60 mil').categoria).toBe('licores');
   });
   it('los conceptos armados (transferencias, deudas) quedan completos', () => {
     expect(r('pasé 100 mil de Bancolombia a Nequi').concepto).toBe('Transferencia a Nequi');

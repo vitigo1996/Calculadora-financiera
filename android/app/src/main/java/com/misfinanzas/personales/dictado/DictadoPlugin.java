@@ -61,9 +61,6 @@ public class DictadoPlugin extends Plugin {
     private final ExecutorService hiloCarga = Executors.newSingleThreadExecutor();
     private final ExecutorService hiloDescarga = Executors.newSingleThreadExecutor();
 
-    // Último dictado, para transcribirlo otra vez si no se entendió bien
-    private volatile float[] ultimoAudio = null;
-    private volatile String ultimoPrompt = null;
     private volatile boolean enCurso = false;
     private volatile boolean detenerSolicitado = false;
     private volatile boolean cancelado = false;
@@ -108,31 +105,6 @@ public class DictadoPlugin extends Plugin {
         }
     }
 
-    /** Transcribe de nuevo el último dictado con el modelo completo (más lento y preciso): otra versión para comparar. */
-    @PluginMethod
-    public void otraVersion(PluginCall call) {
-        final float[] audio = ultimoAudio;
-        final String prompt = ultimoPrompt;
-        if (audio == null || enCurso) {
-            resolverTexto(call, "");
-            return;
-        }
-        enCurso = true;
-        hiloDictado.execute(() -> {
-            try {
-                notificarEstado("transcribiendo");
-                long ctx = contextoModelo();
-                byte[] bytes;
-                synchronized (CANDADO_MODELO) {
-                    bytes = ctx == 0 ? null : Whisper.transcribir(ctx, audio, hilos(), prompt, false);
-                }
-                resolverTexto(call, bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8).trim());
-            } finally {
-                enCurso = false;
-            }
-        });
-    }
-
     /** Termina la grabación y transcribe lo dicho hasta ahora. */
     @PluginMethod
     public void detener(PluginCall call) {
@@ -173,15 +145,12 @@ public class DictadoPlugin extends Plugin {
         hiloDictado.execute(() -> {
             try {
                 float[] audio = grabar();
-                ultimoAudio = null;
                 if (cancelado || audio.length == 0) {
                     resolverTexto(call, "");
                     return;
                 }
                 notificarEstado("transcribiendo");
                 audio = LimpiezaAudio.limpiar(audio);
-                ultimoAudio = audio;
-                ultimoPrompt = prompt;
                 long ctx = carga.get();
                 if (ctx == 0) {
                     call.reject("No se pudo cargar el modelo de voz.");
@@ -189,7 +158,7 @@ public class DictadoPlugin extends Plugin {
                 }
                 byte[] bytes;
                 synchronized (CANDADO_MODELO) {
-                    bytes = Whisper.transcribir(ctx, audio, hilos(), prompt, true);
+                    bytes = Whisper.transcribir(ctx, audio, hilos(), prompt);
                 }
                 if (bytes == null) {
                     call.reject("No se pudo transcribir el dictado.");

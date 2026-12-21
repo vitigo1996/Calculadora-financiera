@@ -183,8 +183,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
     try {
       const aprendido = cargarAprendizaje();
       // Bien entendido: monto, verbo y alguna cuenta o categoría
-      const bienEntendido = (frases: string[]) => (interpretarMejor(frases, data, categoryHistory, aprendido)?.registro.puntaje ?? 0) >= 5;
-      const frases = await dictar(vocabularioDictado(data), setAviso, bienEntendido);
+      const frases = await dictar(vocabularioDictado(data), setAviso);
       const mejor = interpretarMejor(frases, data, categoryHistory, aprendido);
       if (mejor) {
         setInterpretacion(mejor);

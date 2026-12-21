@@ -3,7 +3,6 @@
 // Carga el modelo y transcribe audio PCM mono 16 kHz en español.
 // =============================================================
 #include <jni.h>
-#include <cmath>
 #include <string>
 #include "whisper.h"
 
@@ -25,7 +24,7 @@ Java_com_misfinanzas_personales_dictado_Whisper_liberar(JNIEnv *, jclass, jlong 
 // Devuelve el texto en UTF-8 (bytes) o null si la transcripción falla.
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_misfinanzas_personales_dictado_Whisper_transcribir(
-        JNIEnv *env, jclass, jlong ptr, jfloatArray audio, jint hilos, jstring prompt, jboolean rapido) {
+        JNIEnv *env, jclass, jlong ptr, jfloatArray audio, jint hilos, jstring prompt) {
     auto *ctx = reinterpret_cast<whisper_context *>(ptr);
     if (ctx == nullptr) return nullptr;
 
@@ -53,11 +52,6 @@ Java_com_misfinanzas_personales_dictado_Whisper_transcribir(
     params.initial_prompt = textoPrompt.empty() ? nullptr : textoPrompt.c_str();
 
     const jsize n = env->GetArrayLength(audio);
-    // Rápido: el codificador procesa solo la duración del audio (más un margen) y no 30 s completos
-    if (rapido) {
-        const int contexto = static_cast<int>(std::ceil(n / 16000.0 * 50 * 1.2)) + 64;
-        params.audio_ctx = contexto < 1500 ? contexto : 1500;
-    }
     jfloat *muestras = env->GetFloatArrayElements(audio, nullptr);
     const int rc = whisper_full(ctx, params, muestras, n);
     env->ReleaseFloatArrayElements(audio, muestras, JNI_ABORT);

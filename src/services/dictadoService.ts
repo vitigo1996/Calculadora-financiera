@@ -18,7 +18,6 @@ interface DictadoNativo {
   estado(): Promise<{ compatible: boolean; modeloListo: boolean }>;
   descargarModelo(): Promise<void>;
   dictar(opciones: { prompt: string }): Promise<{ texto: string }>;
-  otraVersion(): Promise<{ texto: string }>;
   detener(): Promise<void>;
   cancelar(): Promise<void>;
   addListener(evento: 'estadoDictado', fn: (e: { estado: 'grabando' | 'transcribiendo' }) => void): Promise<PluginListenerHandle>;
@@ -60,7 +59,7 @@ export function sinRepeticiones(texto: string): string {
   return frases.filter((f, i) => i === 0 || norma(f) !== norma(frases[i - 1])).join(' ').trim();
 }
 
-async function dictarNativo(prompt: string, aviso: (a: AvisoDictado) => void, bienEntendido?: (frases: string[]) => boolean): Promise<string[]> {
+async function dictarNativo(prompt: string, aviso: (a: AvisoDictado) => void): Promise<string[]> {
   const { compatible, modeloListo } = await Dictado.estado();
   if (!compatible) throw new Error('Este teléfono no es compatible con el dictado sin conexión.');
 
@@ -80,12 +79,9 @@ async function dictarNativo(prompt: string, aviso: (a: AvisoDictado) => void, bi
 
   const estado = await Dictado.addListener('estadoDictado', e => aviso({ fase: e.estado }));
   try {
-    // Primero una transcripción rápida; si no se entiende bien, otra con el modelo completo
+    // Transcripción con el modelo completo
     const texto = sinRepeticiones((await Dictado.dictar({ prompt })).texto);
-    if (!texto) return [];
-    if (!bienEntendido || bienEntendido([texto])) return [texto];
-    const otra = sinRepeticiones((await Dictado.otraVersion()).texto);
-    return otra && otra !== texto ? [otra, texto] : [texto];
+    return texto ? [texto] : [];
   } catch (e) {
     throw new Error(mensaje(e, 'No se pudo usar el dictado.'));
   } finally {
@@ -125,11 +121,10 @@ function dictarWeb(aviso: (a: AvisoDictado) => void): Promise<string[]> {
 /**
  * Escucha un dictado y devuelve las transcripciones posibles (la más probable primero).
  * `prompt` orienta la transcripción con frases de ejemplo y los nombres registrados en la app.
- * Si `bienEntendido` dice que la primera no se entendió, se pide otra versión de la misma grabación.
  * Lanza un error con un mensaje para el usuario.
  */
-export function dictar(prompt: string, aviso: (a: AvisoDictado) => void, bienEntendido?: (frases: string[]) => boolean): Promise<string[]> {
-  return Capacitor.isNativePlatform() ? dictarNativo(prompt, aviso, bienEntendido) : dictarWeb(aviso);
+export function dictar(prompt: string, aviso: (a: AvisoDictado) => void): Promise<string[]> {
+  return Capacitor.isNativePlatform() ? dictarNativo(prompt, aviso) : dictarWeb(aviso);
 }
 
 /** Termina de escuchar y transcribe lo dicho hasta ahora. */

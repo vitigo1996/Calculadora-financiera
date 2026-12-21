@@ -671,7 +671,8 @@ export function predictCategory(
   options: { kind?: MovementKind; history?: CategoryHistoryItem[] } = {}
 ): string | null {
   if (!title || typeof title !== 'string') return null;
-  const normalized = normalizeText(title);
+  // "unas" (artículo) no es "uñas": sin la ñ escrita no cuenta para belleza
+  const normalized = normalizeText(/uñas/i.test(title) ? title : title.replace(/(^|\s)unas(?=\s|$)/gi, ' '));
   if (normalized.length < 2) return null;
 
   const { kind, history } = options;
