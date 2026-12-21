@@ -22,8 +22,8 @@ import {
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
-// Entrada de la lista de Registro: movimiento de billetera o compra con tarjeta
-type RegistroEntry =
+// Entrada de la lista de Movimientos: movimiento de una cuenta o compra con tarjeta
+export type RegistroEntry =
   | { kind: 'mov'; mov: ExpenseMovement }
   | { kind: 'card'; card: CreditCardItem; purchase: CreditCardPurchase };
 
@@ -38,6 +38,17 @@ function entryCategory(e: RegistroEntry): string {
 /** Filtros especiales: registros hechos con una tarjeta (prefijo + id de la tarjeta) e ingresos. */
 const CARD_FILTER_PREFIX = '__tarjeta:';
 const INCOME_FILTER = '__ingresos';
+
+/** Movimientos de las cuentas y compras con tarjeta, del más reciente al más antiguo. */
+export function ordenarEntradas(movements: ExpenseMovement[], cards: CreditCardItem[] | undefined): RegistroEntry[] {
+  const time = (d: Date | null) => (d && !isNaN(d.getTime()) ? d.getTime() : 0);
+  const items: { entry: RegistroEntry; t: number }[] = [
+    ...movements.map(mov => ({ entry: { kind: 'mov', mov } as RegistroEntry, t: time(new Date(mov.date)) })),
+    ...(cards || []).flatMap(card => (card.purchases || [])
+      .map(purchase => ({ entry: { kind: 'card', card, purchase } as RegistroEntry, t: time(parsePurchaseDate(purchase.date, purchase.id)) }))),
+  ];
+  return items.sort((a, b) => b.t - a.t).map(i => i.entry);
+}
 
 /** Fecha (texto) de una entrada del Registro. */
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
@@ -170,15 +181,7 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
 
   // Registro unificado: movimientos de billetera + compras con tarjeta,
   // ordenados por fecha (el más reciente primero)
-  const allEntries = React.useMemo<RegistroEntry[]>(() => {
-    const time = (d: Date | null) => (d && !isNaN(d.getTime()) ? d.getTime() : 0);
-    const items: { entry: RegistroEntry; t: number }[] = [
-      ...movements.map(mov => ({ entry: { kind: 'mov', mov } as RegistroEntry, t: time(new Date(mov.date)) })),
-      ...(data.creditCards || []).flatMap(card => (card.purchases || [])
-        .map(purchase => ({ entry: { kind: 'card', card, purchase } as RegistroEntry, t: time(parsePurchaseDate(purchase.date, purchase.id)) }))),
-    ];
-    return items.sort((a, b) => b.t - a.t).map(i => i.entry);
-  }, [movements, data.creditCards]);
+  const allEntries = React.useMemo(() => ordenarEntradas(movements, data.creditCards), [movements, data.creditCards]);
 
   // 1. Filtrar por tiempo (1 mes, 2 meses, 3 meses o todo)
   const timeFilteredMovements = React.useMemo(() => {

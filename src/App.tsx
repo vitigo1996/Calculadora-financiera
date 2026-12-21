@@ -13,7 +13,6 @@ import { RegistroView } from './features/billetera/RegistroView';
 import { DeudasSection } from './features/deudas/DeudasView';
 import { PresupuestoView } from './features/presupuesto/PresupuestoView';
 import { PortafolioView } from './features/portafolio/PortafolioView';
-import { AnalisisView } from './features/analisis/AnalisisView';
 import { AjustesView } from './features/ajustes/AjustesView';
 import { initReminder } from './services/reminderService';
 
@@ -142,7 +141,6 @@ const AppContent: React.FC = () => {
   }, []);
 
   const renderScreen = () => {
-    if (screen === 'analisis') return <AnalisisView />;
     if (screen) return <AjustesView seccion={screen} />;
     return <InicioView onOpen={openSection} onMenu={openMenu} />;
   };

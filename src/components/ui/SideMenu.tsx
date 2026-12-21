@@ -1,9 +1,9 @@
 // =============================================================
-// Menú principal: panel que entra desde la izquierda con Perfil,
-// Análisis y los ajustes de la app. Se cierra tocando el fondo.
+// Menú principal: panel que entra desde la izquierda con Perfil
+// y los ajustes de la app. Se cierra tocando el fondo.
 // =============================================================
 import React, { useEffect, useState } from 'react';
-import { User, PieChart, Sun, Moon, Palette, Coins, GraduationCap, Database, RefreshCw, Info, ChevronRight } from 'lucide-react';
+import { User, Sun, Moon, Palette, Coins, GraduationCap, Database, RefreshCw, Info, ChevronRight } from 'lucide-react';
 import { ModalPortal } from './ModalPortal';
 import { CustomSelect } from './CustomSelect';
 import { ConfirmModal } from './ConfirmModal';
@@ -12,7 +12,7 @@ import { useTheme, ACCENTS } from '../../context/ThemeContext';
 import { TutorialModal } from '../../features/ajustes/TutorialModal';
 
 /** Pantallas que se abren desde el menú. */
-export type MenuItem = 'perfil' | 'analisis' | 'tema' | 'respaldo' | 'acerca';
+export type MenuItem = 'perfil' | 'tema' | 'respaldo' | 'acerca';
 
 const DURACION = 240; // ms de la animación de entrar y salir
 
@@ -77,7 +77,6 @@ export const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose, onExited, o
         >
           <div className="space-y-0.5">
             {fila(<User className="w-5 h-5" />, 'Perfil', () => onSelect('perfil'))}
-            {fila(<PieChart className="w-5 h-5" />, 'Análisis', () => onSelect('analisis'))}
 
             {/* Modo visual: cambia entre claro y oscuro */}
             {fila(theme === 'dark' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />, 'Modo Visual', toggleTheme, (
