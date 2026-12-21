@@ -492,9 +492,9 @@ export const AnalysisCarousel: React.FC = () => {
   const slides = [slideFinanzas, slideCategorias, slidePortafolio];
   const track = [slides[N - 1], ...slides, slides[0]];
 
-  // Alto fijo: ocupa todo el espacio de la ventana; lo que no cabe se desliza hacia abajo
+  // Ocupa al menos el alto disponible; lo que no cabe se desliza con toda la pantalla
   return (
-    <div className="h-full flex flex-col">
+    <div className="flex-1 flex flex-col">
       {/* Título de la tarjeta visible */}
       <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
         <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">{active === 0 ? 'Análisis' : SLIDES[active]}</p>
@@ -504,11 +504,11 @@ export const AnalysisCarousel: React.FC = () => {
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex-1 min-h-0 flex overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex-1 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
         {track.map((slide, i) => (
-          <section key={i} className="w-full h-full flex-shrink-0 snap-center snap-always p-4 space-y-3 overflow-y-auto overscroll-y-contain [scrollbar-width:thin]">
+          <section key={i} className="w-full flex-shrink-0 snap-center snap-always p-4 space-y-3">
             {slide}
           </section>
         ))}

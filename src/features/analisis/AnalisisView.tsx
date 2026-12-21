@@ -14,8 +14,8 @@ export const AnalisisView: React.FC = () => {
   return (
     <div className="animate-fadeIn">
       <Encabezado icon={<PieChartIcon className="w-4 h-4" />} titulo="Análisis de finanzas" onInfo={() => setInfoModalTitle('Análisis de finanzas')} />
-      {/* Alto fijo: el carrusel llena la pantalla debajo de la barra de arriba */}
-      <div className="h-[calc(100dvh-5rem)]">
+      {/* Alto mínimo de la pantalla; el contenido se desliza con toda la pantalla */}
+      <div className="min-h-[calc(100dvh-5rem)] flex flex-col">
         <AnalysisCarousel />
       </div>
 

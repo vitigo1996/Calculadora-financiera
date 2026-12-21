@@ -1,9 +1,9 @@
 import React from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { formatCurrency, availableTrend, cardLabel, parsePurchaseDate } from '../../services/financeCalculations';
+import { formatCurrency, availableTrend } from '../../services/financeCalculations';
 import { RegistroView, RegistroEntry, ordenarEntradas } from '../billetera/RegistroView';
 import { AnalisisView } from '../analisis/AnalisisView';
-import { getIconComponent } from '../../components/ui/IconPicker';
+import { getIconLabel } from '../../components/ui/IconPicker';
 import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu, History, ChevronRight } from 'lucide-react';
 
 /** Secciones que se abren desde los botones del inicio. */
@@ -19,9 +19,9 @@ const MENU: { id: Seccion; label: string; icon: React.ComponentType<{ className?
 
 /** Períodos de la gráfica (días hacia atrás). */
 const PERIODOS = [
-  { dias: 7, label: '1 semana' },
-  { dias: 14, label: '2 semanas' },
-  { dias: 30, label: '1 mes' },
+  { dias: 7, label: '1S', nombre: '1 semana' },
+  { dias: 14, label: '2S', nombre: '2 semanas' },
+  { dias: 30, label: '1M', nombre: '1 mes' },
 ];
 
 /** Valor corto para la regla de la gráfica: $2,4 M, $850 mil, $900. */
@@ -35,7 +35,7 @@ function valorCorto(v: number): string {
 
 /** Pantalla de inicio: menú, cuentas, gráfica del dinero, secciones, últimos movimientos y análisis. */
 export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => void }> = ({ onOpen, onMenu }) => {
-  const { data, hideBalances } = useFinance();
+  const { data, hideBalances, baseCurrency } = useFinance();
 
   const cuentas = data.billeteraItems || [];
 
@@ -79,18 +79,15 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         </button>
       </header>
 
-      {/* Cuentas: una tarjetita por cuenta, en fila desplazable */}
+      {/* Cuentas: nombre y saldo como texto, en fila desplazable */}
       {cuentas.length === 0 ? (
         <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
       ) : (
-        <div className="-mx-1 px-1 flex gap-2.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-1 px-2 flex gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {cuentas.map(b => (
-            <div
-              key={b.id}
-              className="flex-shrink-0 min-w-[120px] max-w-[200px] px-4 py-3 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm"
-            >
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">{b.nombre}</p>
-              <p className="mt-0.5 text-sm font-mono font-bold text-slate-800 dark:text-white truncate">
+            <div key={b.id} className="flex-shrink-0 max-w-[160px]">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-tight truncate">{b.nombre}</p>
+              <p className="text-sm font-mono font-bold text-slate-800 dark:text-white leading-tight truncate">
                 {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
               </p>
             </div>
@@ -99,22 +96,32 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
       )}
 
       {/* Gráfica del dinero en las cuentas, con su regla y los períodos abajo */}
-      <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-4 pt-4 pb-3">
-        <div className="flex items-stretch gap-2 h-32 py-2">
-          <div className="relative w-14 flex-shrink-0 text-[10px] font-mono font-semibold text-white/85">
+      <div className="rounded-3xl bg-blue-600/75 dark:bg-blue-600/35 text-white shadow-md shadow-blue-600/15 dark:shadow-none px-4 pt-3 pb-3">
+        <p className="text-[11px] font-semibold text-white/80">
+          Saldo total{' '}
+          <span className="font-mono font-bold text-sm text-white">
+            {hideBalances ? '••••••' : formatCurrency(trend[trend.length - 1] || 0, baseCurrency)}
+          </span>
+        </p>
+        <div className="mt-1 flex items-stretch gap-2 h-32 py-2">
+          <div key={dias} className="relative w-14 flex-shrink-0 text-[10px] font-mono font-semibold text-white/85 animate-fadeIn">
             {grafica.regla.map((v, i) => (
               <span key={i} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${i * 50}%` }}>
                 {hideBalances ? '••••' : valorCorto(v)}
               </span>
             ))}
           </div>
-          <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="flex-1 min-w-0 h-full overflow-visible pointer-events-none">
-            {[0, 20, 40].map(y => (
-              <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="white" strokeOpacity="0.2" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <div className="relative flex-1 min-w-0">
+            {/* Líneas de la regla */}
+            {[0, 50, 100].map(top => (
+              <span key={top} className="absolute inset-x-0 border-t border-white/20" style={{ top: `${top}%` }} />
             ))}
-            <path d={grafica.area} fill="white" fillOpacity="0.14" />
-            <path d={grafica.linea} fill="none" stroke="white" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          </svg>
+            {/* Se vuelve a dibujar de izquierda a derecha al cambiar el período */}
+            <svg key={dias} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible pointer-events-none animate-dibujar">
+              <path d={grafica.area} fill="white" fillOpacity="0.14" />
+              <path d={grafica.linea} fill="none" stroke="white" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+          </div>
         </div>
         <div className="mt-2 flex justify-center gap-2">
           {PERIODOS.map(p => (
@@ -122,7 +129,9 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
               key={p.dias}
               type="button"
               onClick={() => setDias(p.dias)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+              aria-label={p.nombre}
+              title={p.nombre}
+              className={`min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
                 dias === p.dias ? 'bg-white text-blue-700' : 'bg-white/15 text-white hover:bg-white/25'
               }`}
             >
@@ -152,24 +161,27 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         })}
       </nav>
 
-      {/* Últimos 2 movimientos: al tocar se abre Movimientos */}
-      <button
-        type="button"
-        onClick={() => onOpen('movimientos')}
-        className="w-full text-left rounded-3xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden active:scale-[0.99] transition-transform"
-      >
-        <div className="px-4 pt-3 pb-2 flex items-center justify-between">
-          <span className="text-sm font-bold text-slate-800 dark:text-white">Últimos movimientos</span>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
-        </div>
-        {ultimos.length === 0 ? (
-          <p className="px-4 pb-4 text-xs text-slate-500 dark:text-slate-400">Aún no tienes movimientos.</p>
-        ) : (
-          <div className="divide-y divide-slate-200 dark:divide-slate-800">
-            {ultimos.map(e => <FilaMovimiento key={e.kind === 'card' ? e.purchase.id : e.mov.id} entrada={e} oculto={hideBalances} />)}
+      {/* Dos columnas: a la izquierda los últimos 2 movimientos (al tocar se abre Movimientos) */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => onOpen('movimientos')}
+          className="min-w-0 text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden active:scale-[0.98] transition-transform"
+        >
+          <div className="px-3 pt-2 pb-1 flex items-center justify-between gap-1">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">Últimos movimientos</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           </div>
-        )}
-      </button>
+          {ultimos.length === 0 ? (
+            <p className="px-3 pb-2.5 text-[11px] text-slate-500 dark:text-slate-400">Aún no tienes movimientos.</p>
+          ) : (
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {ultimos.map(e => <FilaMovimiento key={e.kind === 'card' ? e.purchase.id : e.mov.id} entrada={e} oculto={hideBalances} />)}
+            </div>
+          )}
+        </button>
+        <div />
+      </div>
 
       {/* Análisis de finanzas */}
       <AnalisisView />
@@ -180,7 +192,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
   );
 };
 
-/** Fila compacta de un movimiento: categoría, concepto, fecha y monto. */
+/** Fila compacta de un movimiento: nombre, categoría y valor. */
 const FilaMovimiento: React.FC<{ entrada: RegistroEntry; oculto: boolean }> = ({ entrada, oculto }) => {
   const esTarjeta = entrada.kind === 'card';
   const tipo = esTarjeta ? 'expense' : entrada.mov.type || 'expense';
@@ -188,33 +200,21 @@ const FilaMovimiento: React.FC<{ entrada: RegistroEntry; oculto: boolean }> = ({
   const icono = esTarjeta
     ? entrada.purchase.icon || 'compras'
     : entrada.mov.icon || (tipo === 'income' ? 'banknote' : tipo === 'transfer' ? 'layers' : 'shopping_bag');
-  const Icono = getIconComponent(icono);
   const monto = esTarjeta ? entrada.purchase.amount : entrada.mov.amount;
   const moneda = esTarjeta ? entrada.purchase.moneda || entrada.card.moneda || 'COP' : entrada.mov.moneda || 'COP';
-  const fecha = esTarjeta ? parsePurchaseDate(entrada.purchase.date, entrada.purchase.id) : new Date(entrada.mov.date);
   const signo = tipo === 'income' ? '+' : tipo === 'transfer' ? '' : '-';
-  const detalle = esTarjeta ? cardLabel(entrada.card.name) : entrada.mov.sourceAccountName;
 
   return (
-    <div className="px-4 py-3 flex items-center gap-3">
-      <span className={`w-9 h-9 rounded-xl border flex items-center justify-center flex-shrink-0 ${
-        esTarjeta
-          ? 'bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/50'
-          : 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50'
-      }`}>
-        <Icono className="w-4 h-4" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-slate-800 dark:text-white truncate">{nombre}</p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-          {fecha && !isNaN(fecha.getTime()) && `${fecha.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · `}{detalle}
-        </p>
+    <div className="px-3 py-1.5">
+      <p className="text-xs font-bold text-slate-800 dark:text-white leading-tight truncate">{nombre}</p>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{getIconLabel(icono)}</span>
+        <span className={`text-[11px] font-mono font-bold flex-shrink-0 ${
+          tipo === 'income' ? 'text-emerald-600 dark:text-emerald-400' : tipo === 'transfer' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'
+        }`}>
+          {oculto ? `${signo}••••` : `${signo}${formatCurrency(monto, moneda)}`}
+        </span>
       </div>
-      <span className={`font-mono font-bold text-sm flex-shrink-0 ${
-        tipo === 'income' ? 'text-emerald-600 dark:text-emerald-400' : tipo === 'transfer' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'
-      }`}>
-        {oculto ? `${signo}••••••` : `${signo}${formatCurrency(monto, moneda)}`}
-      </span>
     </div>
   );
 };

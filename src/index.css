@@ -136,6 +136,16 @@
   animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Gráfica que se dibuja de izquierda a derecha */
+@keyframes dibujarGrafica {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+.animate-dibujar {
+  animation: dibujarGrafica 0.9s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
 /* Custom Soft Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
