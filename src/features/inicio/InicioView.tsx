@@ -77,9 +77,9 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
     const y = (v: number) => ((alto - v) / (alto - bajo)) * 40;
     const pts = trend.map((v, i) => [(i / (trend.length - 1)) * 100, y(v)] as [number, number]);
     const linea = curvaSuave(pts);
-    // Fechas aproximadas del eje x: inicio, dos intermedias y hoy
+    // Fechas del eje x: solo en los extremos (inicio del período y hoy)
     const hoy = new Date();
-    const fechas = [0, 1 / 3, 2 / 3, 1].map(f => {
+    const fechas = [0, 1].map(f => {
       const i = Math.round(f * (trend.length - 1));
       const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - (trend.length - 1 - i));
       return { pos: (i / (trend.length - 1)) * 100, texto: fecha.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) };
@@ -100,34 +100,32 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Encabezado: botón del menú principal (Perfil y ajustes) */}
-      <header className="flex items-center px-1 -mb-1">
+      {/* Encabezado fijo arriba: botón del menú principal y, a su lado, el saldo de cada cuenta (fila desplazable) */}
+      <header className="sticky top-0 z-30 -mx-1 -mt-3 pl-1 pt-2 pb-2 flex items-center gap-1 bg-slate-50 dark:bg-slate-900">
         <button
           type="button"
           onClick={onMenu}
           aria-label="Menú"
           title="Menú"
-          className="w-10 h-10 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+          className="w-10 h-10 flex-shrink-0 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
         >
           <Menu className="w-7 h-7" />
         </button>
+        {cuentas.length === 0 ? (
+          <p className="px-1 text-xs text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
+        ) : (
+          <div className="flex-1 min-w-0 pl-1 pr-3 flex gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {cuentas.map(b => (
+              <div key={b.id} className="flex-shrink-0 max-w-[160px]">
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-tight truncate">{b.nombre}</p>
+                <p className="text-sm font-mono font-bold text-slate-800 dark:text-white leading-tight truncate">
+                  {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </header>
-
-      {/* Cuentas: nombre y saldo como texto, en fila desplazable */}
-      {cuentas.length === 0 ? (
-        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
-      ) : (
-        <div className="-mx-1 px-2 flex gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {cuentas.map(b => (
-            <div key={b.id} className="flex-shrink-0 max-w-[160px]">
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-tight truncate">{b.nombre}</p>
-              <p className="text-sm font-mono font-bold text-slate-800 dark:text-white leading-tight truncate">
-                {hideBalances ? '••••••' : formatCurrency(b.saldo || 0, b.moneda || 'COP')}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* Gráfica del dinero en las cuentas, con su regla y las fechas; los períodos van debajo, fuera del recuadro */}
       <div className="space-y-2">
