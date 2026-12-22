@@ -389,6 +389,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 {movementType === 'income' ? (
                   <CustomSelect
                     compacto
+                    titulo="Selecciona origen"
                     value={movementIncomeOriginId}
                     onChange={val => setMovementIncomeOriginId(val)}
                     options={[
@@ -407,6 +408,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 ) : (
                   <CustomSelect
                     compacto
+                    titulo="Selecciona origen"
                     value={movementSourceId}
                     onChange={val => {
                       setMovementSourceId(val);
@@ -478,6 +480,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 {movementType === 'expense' ? (
                   <CustomSelect
                     compacto
+                    titulo="Selecciona destino"
                     value={movementExpenseDestId}
                     onChange={val => setMovementExpenseDestId(val)}
                     options={[
@@ -504,6 +507,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 ) : movementType === 'income' ? (
                   <CustomSelect
                     compacto
+                    titulo="Selecciona destino"
                     value={movementIncomeDestId}
                     onChange={val => setMovementIncomeDestId(val)}
                     options={[
@@ -523,6 +527,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 ) : (
                   <CustomSelect
                     compacto
+                    titulo="Selecciona destino"
                     value={movementDestTransferId}
                     onChange={val => setMovementDestTransferId(val)}
                     options={[

@@ -18,6 +18,7 @@ interface CustomSelectProps<T extends string | number> {
   fullWidth?: boolean;
   size?: 'sm' | 'md';
   compacto?: boolean; // Menos relleno a los lados (para columnas angostas)
+  titulo?: string;    // Título de la lista de opciones
 }
 
 export const CustomSelect = <T extends string | number>({
@@ -28,7 +29,8 @@ export const CustomSelect = <T extends string | number>({
   align = 'left',
   fullWidth = true,
   size = 'md',
-  compacto = false
+  compacto = false,
+  titulo = 'Selecciona una opción',
 }: CustomSelectProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export const CustomSelect = <T extends string | number>({
             >
               {/* Encabezado con título y botón de cerrar */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-base font-bold text-slate-800 dark:text-white truncate">Selecciona una opción</span>
+                <span className="text-base font-bold text-slate-800 dark:text-white truncate">{titulo}</span>
                 <button
                   type="button"
                   aria-label="Cerrar"
