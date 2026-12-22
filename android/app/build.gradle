@@ -7,8 +7,8 @@ android {
         applicationId "com.misfinanzas.personales"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 29
-        versionName "2.1.1"
+        versionCode 30
+        versionName "2.1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Dictado sin conexión (whisper.cpp): solo ARM de 64 bits.
         ndk {

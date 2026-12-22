@@ -125,9 +125,9 @@ export function textoPresupuesto(a: Analisis, money: Money): Frase[] {
         const suma = proximos.reduce((s, p) => s + p.monto, 0);
         out.push(f('info', `Faltan por pagar ${A(money(suma))} en gastos fijos: ${lista(proximos.slice(0, 3).map(p => `${p.name}${p.dia ? ` (día ${p.dia})` : ''}`))}${proximos.length > 3 ? ' y otros' : ''}.`));
       }
-      if (vencidos.length > 0) out.push(f('alerta', `${lista(vencidos.slice(0, 3).map(p => p.name))} ya ${vencidos.length === 1 ? 'pasó su' : 'pasaron su'} día de pago y no ${vencidos.length === 1 ? 'aparece registrado' : 'aparecen registrados'}: si ya pagaste, regístralo con el mismo nombre (o abona a una deuda que se llame igual).`));
+      if (vencidos.length > 0) out.push(f('alerta', `${lista(vencidos.slice(0, 3).map(p => p.name))} ya ${vencidos.length === 1 ? 'pasó su' : 'pasaron su'} día de pago y no ${vencidos.length === 1 ? 'aparece registrado' : 'aparecen registrados'}: si ya pagaste, regístralo en Movimientos con el mismo nombre${vencidos.some(p => p.tipo === 'obligacion') ? ' (una obligación también se asocia con el abono a una deuda del mismo nombre)' : ''}.`));
     } else {
-      out.push(f('alerta', `No aparece registrado el pago de ${lista(pendientes.slice(0, 3).map(p => p.name))}${pendientes.length > 3 ? ' y otros' : ''} en ${a.periodLabel.toLowerCase()}: si lo pagaste, regístralo con el mismo nombre (o abona a una deuda que se llame igual) para que el análisis sea exacto.`));
+      out.push(f('alerta', `No aparece registrado el pago de ${lista(pendientes.slice(0, 3).map(p => p.name))}${pendientes.length > 3 ? ' y otros' : ''} en ${a.periodLabel.toLowerCase()}: si lo pagaste, regístralo en Movimientos con el mismo nombre${pendientes.some(p => p.tipo === 'obligacion') ? ' (una obligación también se asocia con el abono a una deuda del mismo nombre)' : ''} para que el análisis sea exacto.`));
     }
   } else if (a.partial && a.presupuesto.fijosConfigurados > 0) {
     out.push(f('bien', 'Todos tus pagos fijos del mes aparecen registrados.'));
