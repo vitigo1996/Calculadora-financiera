@@ -149,6 +149,11 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
     </button>
   );
 
+  // Texto al pie de un menú: qué es, para qué sirve y cómo se usa
+  const nota = (texto: string) => (
+    <p className="px-4 py-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{texto}</p>
+  );
+
   // Menú: título en la barra de arriba y sus filas separadas por líneas finas
   const subMenu = (titulo: string, icon: React.ReactNode, contenido: React.ReactNode) => (
     <>
@@ -169,7 +174,7 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{SPLIT_OPTIONS.find(o => o.value === splitMethod)?.label}</span>
         ))}
         {filaMenu(<PieChart className="w-4 h-4" />, 'Método de análisis', () => setMenu('analisis'), (
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Análisis básico</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Método 50/30/20</span>
         ))}
         {filaMenu(<Bell className="w-4 h-4" />, 'Recordatorio', () => setMenu('recordatorio'))}
       </>
@@ -195,6 +200,7 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
             </div>
           );
         })}
+        {nota('Escribe cuánto gana al mes cada persona que aporta a los gastos de la casa. Con estos valores se reparten los gastos compartidos de Vivienda y Obligaciones según el método de reparto. El análisis no usa estos valores: usa los ingresos que registras en Movimientos.')}
       </>
     )),
     reparto: () => subMenu('Método de reparto', <Sliders className="w-4 h-4" />, (
@@ -210,6 +216,7 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
             {splitMethod === o.value && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />}
           </button>
         ))}
+        {nota('Define cómo se dividen los gastos compartidos de Vivienda y Obligaciones cuando hay más de una persona con ingreso. Proporcional: cada persona paga según lo que gana (quien gana más, aporta más). Partes iguales: todos pagan lo mismo. En cada gasto ves cuánto le toca a cada persona.')}
       </>
     )),
     tema: () => subMenu('Tema de colores', <Palette className="w-4 h-4" />, (
@@ -230,12 +237,15 @@ export const AjustesView: React.FC<{ seccion: 'perfil' | 'tema' | 'respaldo' | '
         ))}
       </>
     )),
-    // Método de análisis: por ahora solo existe el básico, siempre seleccionado
+    // Método de análisis: por ahora solo existe el 50/30/20, siempre seleccionado
     analisis: () => subMenu('Método de análisis', <PieChart className="w-4 h-4" />, (
-      <div className="w-full p-4 flex items-center justify-between gap-3">
-        <span className="text-sm font-bold text-blue-600 dark:text-blue-400">Análisis básico</span>
-        <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-      </div>
+      <>
+        <div className="w-full p-4 flex items-center justify-between gap-3">
+          <span className="text-sm font-bold text-blue-600 dark:text-blue-400">Método 50/30/20</span>
+          <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+        </div>
+        {nota('Es la regla con la que se analizan tus finanzas en el inicio. De lo que te entra en el mes, hasta el 50% para necesidades y gastos fijos (Vivienda, Obligaciones y abonos a deudas), hasta el 30% para gastos variables (todo lo demás) y al menos el 20% para ahorro e inversión (lo que llevas al portafolio). Se calcula con los ingresos y gastos que registras en Movimientos durante el mes.')}
+      </>
     )),
     acerca: () => subMenu('Acerca de', <Info className="w-4 h-4" />, <AcercaDe />),
     recordatorio: () => subMenu('Recordatorio', <Bell className="w-4 h-4" />, (

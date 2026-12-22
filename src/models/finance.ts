@@ -25,11 +25,15 @@ export interface DeudaItem {
   tipo: 'por_cobrar' | 'por_pagar'; // por_cobrar = me deben, por_pagar = debo
 }
 
+/** Tipo de un activo del portafolio (sin tipo = ahorro). */
+export type TipoActivo = 'ahorro' | 'inversion' | 'emergencia';
+
 export interface PortfolioAccountItem {
   id: string;
   nombre: string;
   moneda: 'COP' | 'USD';
   saldo: number;
+  tipo?: TipoActivo;
 }
 
 export interface HousingExpense {

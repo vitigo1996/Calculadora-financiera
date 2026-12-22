@@ -236,3 +236,37 @@ describe('analyzeFinances: proyección de deudas', () => {
     expect(fin('anterior')).toBeNull();     // febrero sin abono: sin proyección
   });
 });
+
+describe('analyzeFinances: movimiento del ahorro y portafolio por tipo', () => {
+  it('separa entradas, salidas, rendimientos y gastos del portafolio', () => {
+    const d = (dia: number) => new Date(2026, 2, dia).toISOString();
+    const data = make({
+      billeteraItems: [{ id: 'b1', nombre: 'Banco', saldo: 0, moneda: 'COP' }],
+      portfolioItems: [{ id: 'p1', nombre: 'CDT', saldo: 0, moneda: 'COP' }],
+      expenseMovements: [
+        mov({ type: 'transfer', amount: 500, sourceAccountId: 'b1', destinationType: 'portfolio', destinationId: 'p1', date: d(2) }),
+        mov({ type: 'transfer', amount: 100, sourceAccountId: 'p1', destinationType: 'account', destinationId: 'b1', date: d(3) }),
+        mov({ type: 'income', amount: 20, sourceAccountId: 'p1', date: d(4) }),
+        mov({ type: 'expense', amount: 5, sourceAccountId: 'p1', date: d(5) }),
+      ],
+    } as unknown as Partial<AppFinanceData>);
+    const h = analyzeFinances(data, now).ahorro;
+    expect([h.entradas, h.salidas, h.rendimientos, h.gastos, h.neto]).toEqual([500, 100, 20, 5, 415]);
+  });
+
+  it('suma el portafolio por tipo (sin tipo = ahorro) y mide el fondo de emergencia contra el presupuesto', () => {
+    const data = make({
+      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 1000, paymentDay: 5 }],
+      portfolioItems: [
+        { id: 'p1', nombre: 'Cuenta', saldo: 300, moneda: 'COP' },
+        { id: 'p2', nombre: 'Fondo', saldo: 3000, moneda: 'COP', tipo: 'emergencia' },
+        { id: 'p3', nombre: 'Acciones', saldo: 700, moneda: 'COP', tipo: 'inversion' },
+      ],
+    } as unknown as Partial<AppFinanceData>);
+    const p = analyzeFinances(data, now).portafolio;
+    expect(p.porTipo).toEqual({ ahorro: 300, inversion: 700, emergencia: 3000 });
+    expect(p.total).toBe(4000);
+    expect(p.presupuestoMensual).toBe(1000);
+    expect(p.mesesCubiertos).toBe(3);
+  });
+});

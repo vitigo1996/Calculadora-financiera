@@ -14,6 +14,7 @@ import { analyzeFinances, AnalysisMonth, Status, Seccion, getAnalysisPeriod } fr
 import { Pie3D } from './Pie3D';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { getIconComponent } from '../../../components/ui/IconPicker';
+import { textoPresupuesto, textoRitmo, textoAhorro, textoDeudas, textoCategorias, textoPortafolio } from './textosAnalisis';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -104,6 +105,15 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
     const el = scrollRef.current;
     if (el) el.scrollTo({ left: (i + 1) * el.clientWidth, behavior: 'smooth' });
   };
+
+  // Texto de análisis al pie de cada gráfico
+  const nota = (frases: string[]) => frases.length === 0 ? null : (
+    <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700/60 space-y-1.5">
+      {frases.map((f, i) => (
+        <p key={i} className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">{f}</p>
+      ))}
+    </div>
+  );
 
   const empty = (text: string) => (
     <div className="h-48 flex items-center justify-center text-center text-xs text-slate-400 dark:text-slate-500 px-6">{text}</div>
@@ -280,6 +290,7 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
               ))}
             </div>
           </div>
+          {nota(textoPresupuesto(a, money))}
         </div>
       ),
     },
@@ -310,11 +321,8 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
           <div className="grid grid-cols-2 gap-1.5">
             {kpi('Ingresado', money(r.ingresos), 'text-emerald-600 dark:text-emerald-400')}
             {kpi('Gastado', money(r.gastos), 'text-rose-600 dark:text-rose-400')}
-            {kpi('Promedio por día', money(r.promedioDiario))}
-            {r.proyeccion != null
-              ? kpi('Proyección al cierre', money(r.proyeccion), STATUS_TEXT[r.ingresos > 0 && r.proyeccion > r.ingresos ? 'bad' : 'info'])
-              : kpi('Balance', money(r.ingresos - r.gastos), STATUS_TEXT[r.ingresos - r.gastos >= 0 ? 'good' : 'bad'])}
           </div>
+          {nota(textoRitmo(a, money))}
         </div>
       ),
     },
@@ -336,6 +344,7 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
               <span className={`font-mono font-semibold flex-shrink-0 ${STATUS_TEXT[c.neto >= 0 ? 'good' : 'bad']}`}>{c.neto > 0 ? '+' : ''}{money(c.neto)}</span>
             </div>
           ))}
+          {nota(textoAhorro(a, money))}
         </div>
       ),
     },
@@ -371,6 +380,7 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
               </div>
             </div>
           ))}
+          {nota(textoDeudas(a, money))}
         </div>
       ),
     },
@@ -467,6 +477,7 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
               </div>
             </div>
           ))}
+          {nota(textoCategorias(a, money))}
         </div>
       )}
     </>
@@ -505,6 +516,7 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
               </button>
             ))}
           </div>
+          {nota(textoPortafolio(a, money))}
         </>
       )}
     </>

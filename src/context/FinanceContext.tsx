@@ -8,6 +8,7 @@ import {
   BilleteraAccountItem,
   DeudaItem,
   PortfolioAccountItem,
+  TipoActivo,
   ExpenseSplitMethod,
   PaymentPeriod,
   ExpenseMovement
@@ -41,7 +42,7 @@ interface FinanceContextType {
   updateDeudaItem: (id: string, updated: Partial<DeudaItem>) => void;
   deleteDeudaItem: (id: string) => void;
   reorderDeudaItems: (fromIndex: number, toIndex: number) => void;
-  addPortfolioItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number }) => void;
+  addPortfolioItem: (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; tipo?: TipoActivo }) => void;
   updatePortfolioItem: (id: string, updated: Partial<PortfolioAccountItem>) => void;
   deletePortfolioItem: (id: string) => void;
   reorderPortfolioItems: (fromIndex: number, toIndex: number) => void;
@@ -262,7 +263,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const addPortfolioItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number }) => {
+  const addPortfolioItem = (item: { nombre: string; moneda: 'COP' | 'USD'; saldo: number; tipo?: TipoActivo }) => {
     const newItem: PortfolioAccountItem = {
       id: generateId('port'),
       ...item

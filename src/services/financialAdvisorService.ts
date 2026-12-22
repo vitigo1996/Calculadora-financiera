@@ -17,10 +17,12 @@
 //    ingresos) menos lo que sale de él. Meta: 20% de los ingresos del mes.
 //  - Deudas: cuántas deudas por pagar (sección Deudas) tienen algún pago
 //    registrado en el mes, con la proyección de su saldo al ritmo del abono del mes.
+//  - Portafolio: saldo por tipo de activo (ahorro, inversión, fondo de emergencia)
+//    y cuántos meses del presupuesto mensual cubre el fondo de emergencia (meta: 6).
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate } from './financeCalculations';
+import { toBaseCurrency, parsePurchaseDate, calculateAllFinances } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
 
 export type AnalysisMonth = 'actual' | 'anterior';
@@ -36,6 +38,9 @@ export type Seccion = 'fijos' | 'variables' | 'ahorro';
 /** Método 50/30/20: parte de los ingresos del mes para cada grupo */
 const METAS: Record<Seccion, number> = { fijos: 50, variables: 30, ahorro: 20 };
 const META_AHORRO = METAS.ahorro;
+
+/** Meses del presupuesto mensual que debe cubrir el fondo de emergencia */
+const META_EMERGENCIA = 6;
 
 // ---------------- Resultado ----------------
 
@@ -68,6 +73,17 @@ interface FinancialAnalysis {
     meta: number;                // Meta fija de referencia (% del ingreso)
     status: Status;
     cuentas: { name: string; neto: number }[];
+    entradas: number;            // Transferido desde las cuentas al portafolio
+    salidas: number;             // Transferido del portafolio a las cuentas
+    rendimientos: number;        // Ingresos con destino a un activo
+    gastos: number;              // Gastos pagados desde un activo
+  };
+  portafolio: {
+    total: number;
+    porTipo: Record<'ahorro' | 'inversion' | 'emergencia', number>;
+    presupuestoMensual: number;  // Total mensual de Presupuesto (Vivienda + Obligaciones + tarjetas)
+    metaEmergencia: number;      // Meses que debe cubrir el fondo de emergencia
+    mesesCubiertos: number | null; // Meses que cubre el fondo (null sin presupuesto)
   };
   deudas: {
     pagadas: number;             // Deudas con algún pago registrado en el mes
@@ -138,28 +154,29 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const porCuenta = new Map<string, number>();
   const deudasPagadas = new Set<string>();
   const addCuenta = (id: string, v: number) => { neto += v; porCuenta.set(id, (porCuenta.get(id) || 0) + v); };
+  const mov = { entradas: 0, salidas: 0, rendimientos: 0, gastos: 0 };
 
-  for (const mov of data.expenseMovements || []) {
-    const d = new Date(mov.date);
+  for (const m of data.expenseMovements || []) {
+    const d = new Date(m.date);
     if (!inRange(d)) continue;
-    const amount = toBase(mov.amount, mov.moneda);
+    const amount = toBase(m.amount, m.moneda);
     if (!(amount > 0)) continue;
-    const type = mov.type || 'expense';
-    const { src, dst } = kinds(data, mov);
+    const type = m.type || 'expense';
+    const { src, dst } = kinds(data, m);
 
     if (type === 'income') {
       ingresosDia[dayIdx(d)] += amount;
-      if (src === 'portfolio') addCuenta(mov.sourceAccountId, amount);
+      if (src === 'portfolio') { addCuenta(m.sourceAccountId, amount); mov.rendimientos += amount; }
     } else if (type === 'transfer') {
       // Solo cuenta lo que entra o sale del portafolio
-      if (src === 'billetera' && dst === 'portfolio') addCuenta(mov.destinationId || '', amount);
-      else if (src === 'portfolio' && dst === 'billetera') addCuenta(mov.sourceAccountId, -amount);
+      if (src === 'billetera' && dst === 'portfolio') { addCuenta(m.destinationId || '', amount); mov.entradas += amount; }
+      else if (src === 'portfolio' && dst === 'billetera') { addCuenta(m.sourceAccountId, -amount); mov.salidas += amount; }
     } else {
-      if (src === 'portfolio') addCuenta(mov.sourceAccountId, -amount);
-      if (mov.destinationType === 'card') continue; // la compra ya está contada
+      if (src === 'portfolio') { addCuenta(m.sourceAccountId, -amount); mov.gastos += amount; }
+      if (m.destinationType === 'card') continue; // la compra ya está contada
       gastosDia[dayIdx(d)] += amount;
-      if (mov.destinationType === 'deuda') deudasPagadas.add(rawId(mov.destinationId));
-      const fijo = esFijo(mov.name) || mov.destinationType === 'deuda' || mov.destinationType === 'obligation';
+      if (m.destinationType === 'deuda') deudasPagadas.add(rawId(m.destinationId));
+      const fijo = esFijo(m.name) || m.destinationType === 'deuda' || m.destinationType === 'obligation';
       montos[fijo ? 'fijos' : 'variables'] += amount;
     }
   }
@@ -227,6 +244,11 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
 
   const pctRitmo = ingresos > 0 ? (gastos / ingresos) * 100 : 0;
   const pctAhorro = pctOf(neto);
+  // ---------- Portafolio por tipo de activo (sin tipo = ahorro) ----------
+  const porTipo = { ahorro: 0, inversion: 0, emergencia: 0 };
+  for (const it of data.portfolioItems || []) porTipo[it.tipo && it.tipo in porTipo ? it.tipo : 'ahorro'] += toBase(it.saldo, it.moneda);
+  const presupuestoMensual = calculateAllFinances(data).presupuesto.m7_totalGastos;
+
   const nombreCuenta = (id: string) => (data.portfolioItems || []).find(p => p.id === id)?.nombre || 'Portafolio';
 
   return {
@@ -253,6 +275,14 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       meta: META_AHORRO,
       status: base > 0 ? statusMin(pctAhorro, META_AHORRO) : 'info',
       cuentas: Array.from(porCuenta.entries()).map(([id, v]) => ({ name: nombreCuenta(id), neto: v })).sort((a, b) => b.neto - a.neto),
+      ...mov,
+    },
+    portafolio: {
+      total: porTipo.ahorro + porTipo.inversion + porTipo.emergencia,
+      porTipo,
+      presupuestoMensual,
+      metaEmergencia: META_EMERGENCIA,
+      mesesCubiertos: presupuestoMensual > 0 ? porTipo.emergencia / presupuestoMensual : null,
     },
     deudas: {
       pagadas,

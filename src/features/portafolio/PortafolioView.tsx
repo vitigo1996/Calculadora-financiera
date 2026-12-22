@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, convertToBase } from '../../services/financeCalculations';
-import { PortfolioAccountItem } from '../../models/finance';
+import { PortfolioAccountItem, TipoActivo } from '../../models/finance';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { AmountCalculatorInput } from '../../components/ui/AmountCalculatorInput';
 import { InfoModal } from '../../components/ui/InfoModal';
@@ -15,8 +15,34 @@ import {
   Globe,
   RefreshCw,
   GripVertical,
+  PiggyBank,
+  TrendingUp,
+  ShieldCheck,
 } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
+
+/** Tipos de activo: etiqueta, ícono y colores (sin tipo = ahorro). */
+const TIPOS_ACTIVO: { value: TipoActivo; label: string; icono: React.ElementType; etiqueta: string; icon: string; activo: string }[] = [
+  {
+    value: 'ahorro', label: 'Ahorro', icono: PiggyBank,
+    etiqueta: 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/50',
+    icon: 'text-sky-600 dark:text-sky-400',
+    activo: 'bg-sky-100 dark:bg-sky-950/60 border-sky-500 text-sky-800 dark:text-sky-300 ring-1 ring-sky-400',
+  },
+  {
+    value: 'inversion', label: 'Inversión', icono: TrendingUp,
+    etiqueta: 'bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-800/50',
+    icon: 'text-violet-600 dark:text-violet-400',
+    activo: 'bg-violet-100 dark:bg-violet-950/60 border-violet-500 text-violet-800 dark:text-violet-300 ring-1 ring-violet-400',
+  },
+  {
+    value: 'emergencia', label: 'Fondo de emergencia', icono: ShieldCheck,
+    etiqueta: 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/50',
+    icon: 'text-amber-600 dark:text-amber-400',
+    activo: 'bg-amber-100 dark:bg-amber-950/60 border-amber-500 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400',
+  },
+];
+const tipoDe = (p: PortfolioAccountItem) => TIPOS_ACTIVO.find(t => t.value === p.tipo) || TIPOS_ACTIVO[0];
 
 /** Sección Portafolio (ahorros e inversiones). */
 export const PortafolioView: React.FC = () => {
@@ -59,12 +85,14 @@ export const PortafolioView: React.FC = () => {
   const [itemName, setItemName] = useState('');
   const [itemCurrency, setItemCurrency] = useState<'COP' | 'USD'>('COP');
   const [itemBalance, setItemBalance] = useState('');
+  const [itemTipo, setItemTipo] = useState<TipoActivo>('ahorro');
 
   // Abrir ventana para crear
   const openCreateModal = () => {
     setItemName('');
     setItemCurrency('COP');
     setItemBalance('');
+    setItemTipo('ahorro');
     setEditingItemObj(null);
     setShowAddModal(true);
   };
@@ -75,6 +103,7 @@ export const PortafolioView: React.FC = () => {
     setItemName(p.nombre);
     setItemCurrency(p.moneda || 'COP');
     setItemBalance(p.saldo.toString());
+    setItemTipo(tipoDe(p).value);
     setShowAddModal(true);
   };
 
@@ -88,13 +117,15 @@ export const PortafolioView: React.FC = () => {
       updatePortfolioItem(editingItemObj.id, {
         nombre: itemName.trim(),
         moneda: itemCurrency,
-        saldo
+        saldo,
+        tipo: itemTipo
       });
     } else {
       addPortfolioItem({
         nombre: itemName.trim(),
         moneda: itemCurrency,
-        saldo
+        saldo,
+        tipo: itemTipo
       });
     }
 
@@ -154,10 +185,17 @@ export const PortafolioView: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                  {/* Nombre y, debajo, su tipo (ahorro, inversión o fondo de emergencia) */}
+                  <div className="min-w-0 flex-1">
                     <h4 className="font-bold text-slate-800 dark:text-white text-sm truncate">
                       {item.nombre}
                     </h4>
+                    <div className="mt-0.5">
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${tipoDe(item).etiqueta}`}>
+                        {React.createElement(tipoDe(item).icono, { className: `w-2.5 h-2.5 ${tipoDe(item).icon}` })}
+                        {tipoDe(item).label}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -246,6 +284,27 @@ export const PortafolioView: React.FC = () => {
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
                     required
                   />
+                </div>
+
+                {/* Tipo de activo: se usa en el análisis del portafolio */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">Tipo</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {TIPOS_ACTIVO.map(t => (
+                      <button
+                        key={t.value}
+                        type="button"
+                        onClick={() => setItemTipo(t.value)}
+                        aria-pressed={itemTipo === t.value}
+                        className={`py-2 px-1 rounded-2xl text-xs font-bold leading-tight text-center border flex items-center justify-center gap-1 transition-all ${
+                          itemTipo === t.value ? `${t.activo} shadow-sm` : 'bg-slate-50 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <t.icono className={`w-4 h-4 flex-shrink-0 ${t.icon}`} />
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Selector de Moneda en Menú Desplegable */}
