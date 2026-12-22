@@ -2,24 +2,25 @@
 // Análisis de finanzas de un mes calendario (el actual, del día 1 a hoy,
 // o el anterior completo), solo con lo registrado en la app.
 //
-// Base: el ingreso mensual del aportante principal configurado en Ajustes.
+// Base de los porcentajes: los ingresos registrados en el mes.
 //
-//  - Presupuesto: los gastos registrados del mes en tres grupos y su parte del
-//    total gastado. Necesidades: lo que coincide por nombre con un gasto de
-//    Vivienda. Gastos fijos: pagos a deudas y obligaciones. Gastos
-//    variables: el resto (billeteras y compras con tarjeta). No cuentan los
-//    pagos a tarjetas (la compra ya está contada) ni las transferencias.
+//  - Presupuesto (método 50/30/20) frente a los ingresos del mes:
+//    · Necesidades y gastos fijos (50%): lo que coincide por nombre con un gasto
+//      de Vivienda o de Obligaciones, y los pagos a deudas y obligaciones.
+//    · Gastos variables (30%): el resto de gastos (cuentas y compras con tarjeta).
+//    · Ahorro e inversión (20%): lo que quedó en el portafolio en el mes.
+//    No cuentan los pagos a tarjetas (la compra ya está contada) ni las transferencias.
 //  - Ritmo de gasto: ingresos registrados en el mes frente a todos los gastos
 //    registrados (compras con tarjeta por su valor total). No cuentan los
 //    pagos a tarjetas ni las transferencias.
 //  - Ahorro e inversión: todo lo que entra al portafolio (transferencias e
-//    ingresos) menos lo que sale de él. Meta fija de referencia: 20% del ingreso.
+//    ingresos) menos lo que sale de él. Meta: 20% de los ingresos del mes.
 //  - Deudas: cuántas deudas por pagar (sección Deudas) tienen algún pago
 //    registrado en el mes, con la proyección de su saldo al ritmo del abono del mes.
 // Montos en la moneda base de la app.
 // =============================================================
 import { AppFinanceData, ExpenseMovement } from '../models/finance';
-import { toBaseCurrency, parsePurchaseDate, calculateAllFinances } from './financeCalculations';
+import { toBaseCurrency, parsePurchaseDate } from './financeCalculations';
 import { getCategorySpendingBetween, CategorySpend } from './analyticsService';
 
 export type AnalysisMonth = 'actual' | 'anterior';
@@ -29,11 +30,12 @@ const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
 
 // ---------------- Grupos de gasto ----------------
 
-/** vivienda = necesidades, obligaciones = gastos fijos, tarjetas = gastos variables */
-export type Seccion = 'vivienda' | 'obligaciones' | 'tarjetas';
+/** fijos = necesidades y gastos fijos, variables = gastos variables, ahorro = ahorro e inversión */
+export type Seccion = 'fijos' | 'variables' | 'ahorro';
 
-/** Meta fija de ahorro (% del ingreso) */
-const META_AHORRO = 20;
+/** Método 50/30/20: parte de los ingresos del mes para cada grupo */
+const METAS: Record<Seccion, number> = { fijos: 50, variables: 30, ahorro: 20 };
+const META_AHORRO = METAS.ahorro;
 
 // ---------------- Resultado ----------------
 
@@ -44,11 +46,11 @@ interface FinancialAnalysis {
   partial: boolean;              // true si es el mes actual (aún no termina)
   diasMes: number;
   diasTranscurridos: number;
-  ingresoBase: number;           // Ingreso mensual del principal (Ajustes)
+  ingresoBase: number;           // Ingresos registrados en el mes (base de los porcentajes)
   categorias: CategorySpend[];   // Gasto por categoría (diapositiva "Gastos del mes")
   presupuesto: {
-    secciones: Record<Seccion, { monto: number; pct: number }>; // pct: parte del total gastado
-    total: number;               // Total gastado en el mes
+    secciones: Record<Seccion, { monto: number; pct: number; meta: number; status: Status }>; // pct: parte de los ingresos del mes
+    total: number;               // Suma de los tres grupos
   };
   ritmo: {
     ingresos: number;            // Ingresos registrados en el mes
@@ -116,9 +118,6 @@ const statusMin = (pct: number, meta: number): Status => (pct >= meta ? 'good' :
 /** Analiza el mes indicado (actual o anterior) con lo registrado. */
 export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), month: AnalysisMonth = 'actual'): FinancialAnalysis {
   const { from, to, label, partial } = getAnalysisPeriod(now, month);
-  const summary = calculateAllFinances(data);
-  const base = summary.ingresos.principal;
-  const pctOf = (v: number) => (base > 0 ? (v / base) * 100 : 0);
   const toBase = (v: number, m?: 'COP' | 'USD') => toBaseCurrency(v, m, data);
 
   const diasMes = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
@@ -127,12 +126,12 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const dayIdx = (d: Date) => Math.min(dias, Math.max(1, d.getDate())) - 1;
 
   // ---------- Registro del mes ----------
-  // Presupuesto real: vivienda si coincide por nombre con un gasto de Vivienda,
-  // obligaciones si es un pago a deudas/obligaciones y el resto va a gastos variables.
+  // Necesidades y gastos fijos: coincide por nombre con un gasto de Vivienda u Obligaciones,
+  // o es un pago a deudas/obligaciones; el resto va a gastos variables.
   const norm = (t?: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-  const viviendaNombres = new Set((data.housingExpenses || []).map(h => norm(h.name)).filter(Boolean));
-  const esVivienda = (nombre?: string) => viviendaNombres.has(norm(nombre));
-  const montos: Record<Seccion, number> = { vivienda: 0, obligaciones: 0, tarjetas: 0 };
+  const fijosNombres = new Set([...(data.housingExpenses || []), ...(data.obligations || [])].map(h => norm(h.name)).filter(Boolean));
+  const esFijo = (nombre?: string) => fijosNombres.has(norm(nombre));
+  const montos: Record<Seccion, number> = { fijos: 0, variables: 0, ahorro: 0 };
   const ingresosDia = new Array<number>(dias).fill(0);
   const gastosDia = new Array<number>(dias).fill(0);
   let neto = 0;
@@ -160,9 +159,8 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       if (mov.destinationType === 'card') continue; // la compra ya está contada
       gastosDia[dayIdx(d)] += amount;
       if (mov.destinationType === 'deuda') deudasPagadas.add(rawId(mov.destinationId));
-      const seccion: Seccion = esVivienda(mov.name) ? 'vivienda'
-        : mov.destinationType === 'deuda' || mov.destinationType === 'obligation' ? 'obligaciones' : 'tarjetas';
-      montos[seccion] += amount;
+      const fijo = esFijo(mov.name) || mov.destinationType === 'deuda' || mov.destinationType === 'obligation';
+      montos[fijo ? 'fijos' : 'variables'] += amount;
     }
   }
 
@@ -174,7 +172,7 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
       const amount = toBase(p.amount, p.moneda || card.moneda);
       if (!(amount > 0)) continue;
       gastosDia[dayIdx(d)] += amount;
-      montos[esVivienda(p.concept) ? 'vivienda' : 'tarjetas'] += amount;
+      montos[esFijo(p.concept) ? 'fijos' : 'variables'] += amount;
     }
   }
 
@@ -184,13 +182,20 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const ingresos = ingresosAcum[dias - 1] || 0;
   const gastos = gastosAcum[dias - 1] || 0;
   const promedioDiario = dias > 0 ? gastos / dias : 0;
+  const base = ingresos;
+  const pctOf = (v: number) => (base > 0 ? (v / base) * 100 : 0);
 
-  // ---------- Presupuesto: parte de cada grupo en el total gastado ----------
-  const totalPres = montos.vivienda + montos.obligaciones + montos.tarjetas;
-  const secciones = (Object.keys(montos) as Seccion[]).reduce(
-    (out, k) => ({ ...out, [k]: { monto: montos[k], pct: totalPres > 0 ? (montos[k] / totalPres) * 100 : 0 } }),
-    {} as Record<Seccion, { monto: number; pct: number }>
-  );
+  // ---------- Presupuesto 50/30/20: parte de los ingresos del mes en cada grupo ----------
+  montos.ahorro = Math.max(0, neto);
+  const totalPres = montos.fijos + montos.variables + montos.ahorro;
+  const secciones = (Object.keys(montos) as Seccion[]).reduce((out, k) => {
+    const pct = pctOf(montos[k]);
+    // Gastos: bien si no pasan su parte; ahorro: bien si llega a su parte
+    const status: Status = base <= 0 ? (k === 'ahorro' || montos[k] <= 0 ? 'info' : 'bad')
+      : k === 'ahorro' ? statusMin(pct, METAS[k])
+      : pct <= METAS[k] ? 'good' : pct <= METAS[k] * 1.2 ? 'warn' : 'bad';
+    return { ...out, [k]: { monto: montos[k], pct, meta: METAS[k], status } };
+  }, {} as Record<Seccion, { monto: number; pct: number; meta: number; status: Status }>);
 
   // ---------- Deudas por pagar: pagadas si tienen algún abono registrado en el mes ----------
   const mesActual = now.getFullYear() * 12 + now.getMonth();

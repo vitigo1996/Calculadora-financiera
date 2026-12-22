@@ -84,6 +84,7 @@ export interface CreditCardItem {
   billingCutoffAmount?: number; // Saldo congelado al hacer corte
   billingCutoffDate?: string;
   cutoffBasePayments?: number; // Total acumulado de pagos al momento del corte
+  billingCutoffDue?: number;   // Pago mínimo facturado en el corte (cuotas del mes + contado)
   purchases: CreditCardPurchase[];
   payments?: CreditCardPayment[];
 }
@@ -117,6 +118,7 @@ export interface ExpenseMovement {
     amount: number;
     date?: string;
     basePayments?: number;
+    due?: number;
   };
 }
 

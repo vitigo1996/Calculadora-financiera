@@ -16,7 +16,7 @@ import { StorageService } from '../services/storageService';
 import { generateId } from '../services/idService';
 import { validateFinanceData } from '../services/dataValidation';
 import { CurrencyService } from '../services/currencyService';
-import { calculateAllFinances, CalculatedSummary, calculateCardPurchasesTotal } from '../services/financeCalculations';
+import { calculateAllFinances, CalculatedSummary, calculateCardPurchasesTotal, calculateCardPaymentDue } from '../services/financeCalculations';
 import { markActivity } from '../services/reminderService';
 import { applyNewMovement, revertMovement, editMovement, NewMovementInput, MovementEdit } from '../services/movementService';
 
@@ -339,6 +339,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             billingCutoffAmount: currentTotal,
             billingCutoffDate: nowIso,
             cutoffBasePayments: currentPaymentsTotal,
+            billingCutoffDue: calculateCardPaymentDue(c),
             purchases: (c.purchases || []).map(p => ({ ...p, isAfterCutoff: false }))
           };
         }
@@ -358,6 +359,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             billingCutoffAmount: undefined,
             billingCutoffDate: undefined,
             cutoffBasePayments: undefined,
+            billingCutoffDue: undefined,
             purchases: (c.purchases || []).map(p => ({ ...p, isAfterCutoff: false }))
           };
         }

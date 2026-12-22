@@ -3,7 +3,7 @@ import {
   CreditCardPayment,
   ExpenseMovement
 } from '../models/finance';
-import { convertToBase, formatCurrency, getPurchaseInstallmentInfo, isInstallmentPurchase, parsePurchaseDate } from './financeCalculations';
+import { calculateCardPaymentDue, convertToBase, formatCurrency, getPurchaseInstallmentInfo, isInstallmentPurchase, parsePurchaseDate } from './financeCalculations';
 import { generateId } from './idService';
 
 type Moneda = 'COP' | 'USD';
@@ -228,22 +228,28 @@ export function applyNewMovement(
         concept: input.name.trim() || 'Abono / Pago',
         sourceAccountName
       };
+      // Pago mínimo pendiente antes de este pago (para saber si este pago lo completa)
+      const dueBefore = calculateCardPaymentDue(card);
       // Abonar la cuota del mes a cada compra en cuotas (antes de agregar el pago al historial)
       const allocation = allocateCardPayment(card, payAmount);
       if (allocation.allocations.length > 0) movement.installmentAllocations = allocation.allocations;
       const payments = [payment, ...(card.payments || [])];
       const totalPayments = payments.reduce((s, p) => s + (p.amount || 0), 0);
       let updatedCard = { ...card, payments, purchases: allocation.purchases };
-      // Si el pago cubre el corte facturado, se cierra el corte (y se guarda para poder restaurarlo)
+      // Si el pago cubre el corte facturado o el pago mínimo del corte (cuotas del mes + contado),
+      // se cierra el corte: empieza un nuevo período y las compras siguientes suman al próximo pago.
+      // Se guarda el corte para poder restaurarlo.
       if (card.billingCutoffAmount !== undefined) {
         const paidSinceCutoff = Math.max(0, totalPayments - (card.cutoffBasePayments || 0));
-        if (paidSinceCutoff >= card.billingCutoffAmount) {
+        const minimo = card.billingCutoffDue ?? (paidSinceCutoff - payAmount + dueBefore);
+        if (paidSinceCutoff >= card.billingCutoffAmount || paidSinceCutoff + 1 >= minimo) {
           movement.clearedCutoff = {
             amount: card.billingCutoffAmount,
             date: card.billingCutoffDate,
-            basePayments: card.cutoffBasePayments
+            basePayments: card.cutoffBasePayments,
+            due: card.billingCutoffDue
           };
-          updatedCard = { ...updatedCard, billingCutoffAmount: undefined, billingCutoffDate: undefined, cutoffBasePayments: undefined };
+          updatedCard = { ...updatedCard, billingCutoffAmount: undefined, billingCutoffDate: undefined, cutoffBasePayments: undefined, billingCutoffDue: undefined };
         }
       }
       movement.cardPaymentId = payment.id;
@@ -367,7 +373,8 @@ export function revertMovement(prev: AppFinanceData, id: string): AppFinanceData
             purchases,
             billingCutoffAmount: movement.clearedCutoff.amount,
             billingCutoffDate: movement.clearedCutoff.date,
-            cutoffBasePayments: movement.clearedCutoff.basePayments
+            cutoffBasePayments: movement.clearedCutoff.basePayments,
+            billingCutoffDue: movement.clearedCutoff.due
           };
         }
         return { ...c, payments, purchases };

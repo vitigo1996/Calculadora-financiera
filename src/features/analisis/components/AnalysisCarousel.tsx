@@ -1,7 +1,7 @@
 // =============================================================
 // Carrusel de Análisis: tres tarjetas que se deslizan a los lados
-//  1. Análisis de finanzas: fila de gráficos (presupuesto, ritmo, ahorro
-//     y deudas) con lo registrado; al tocar uno se abre su análisis
+//  1. Análisis de finanzas: fila de gráficos (presupuesto 50/30/20, ritmo,
+//     ahorro y deudas) con lo registrado; al tocar uno se abre su análisis
 //  2. Gastos del mes: las 5 categorías con más gasto (barras horizontales)
 //  3. Proporción del portafolio (torta isométrica)
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
@@ -140,26 +140,27 @@ export const AnalysisCarousel: React.FC = () => {
     bad: 'text-rose-600 dark:text-rose-400',
     info: 'text-blue-600 dark:text-blue-400',
   };
-  // Grupos de gasto: el mismo color en el anillo y en el punto de su título
+  // Grupos del método 50/30/20: el mismo color en el anillo y en el punto de su título
   const GRUPOS: { k: Seccion; label: string; color: string }[] = [
-    { k: 'vivienda', label: 'Necesidades', color: '#8b5cf6' },
-    { k: 'obligaciones', label: 'Gastos fijos', color: '#3b82f6' },
-    { k: 'tarjetas', label: 'Gastos variables', color: '#f59e0b' },
+    { k: 'fijos', label: 'Necesidades y gastos fijos', color: '#8b5cf6' },
+    { k: 'variables', label: 'Gastos variables', color: '#f59e0b' },
+    { k: 'ahorro', label: 'Ahorro e inversión', color: '#10b981' },
   ];
   const R = 30;
   const CIRC = 2 * Math.PI * R;
 
-  // ----- Presupuesto: anillo con la parte de cada grupo en el total gastado -----
+  // ----- Presupuesto: anillo con la parte de los ingresos del mes en cada grupo -----
   const p = a.presupuesto;
+  const escalaAnillo = Math.max(a.ingresoBase, p.total); // El anillo completo son los ingresos (o lo usado, si lo pasa)
   const ringPresupuesto = (size: number) => {
     const grande = size > 60;
-    const centro = hideBalances ? '•••' : grande ? money(p.total) : compacto(p.total);
+    const centro = hideBalances ? '•••' : grande ? money(a.ingresoBase) : compacto(a.ingresoBase);
     let offset = 0;
     return (
       <svg width={size} height={size} viewBox="0 0 74 74" className="text-slate-900 dark:text-white flex-shrink-0">
         <circle cx="37" cy="37" r={R} fill="none" strokeWidth="9" className="stroke-slate-200 dark:stroke-slate-700" />
         {GRUPOS.map(g => {
-          const len = p.total > 0 ? (p.secciones[g.k].monto / p.total) * CIRC : 0;
+          const len = escalaAnillo > 0 ? (p.secciones[g.k].monto / escalaAnillo) * CIRC : 0;
           const el = len > 0 ? (
             <circle key={g.k} cx="37" cy="37" r={R} fill="none" stroke={g.color} strokeWidth="9"
               strokeDasharray={`${len} ${CIRC}`} strokeDashoffset={-offset} transform="rotate(-90 37 37)" />
@@ -168,7 +169,7 @@ export const AnalysisCarousel: React.FC = () => {
           return el;
         })}
         <text x="37" y={grande ? 38 : 41} textAnchor="middle" fontSize={grande ? (centro.length > 10 ? 7.5 : 8.5) : 13} fontWeight="800" fill="currentColor">{centro}</text>
-        {grande && <text x="37" y="47" textAnchor="middle" fontSize="6.5" className="fill-slate-500 dark:fill-slate-400">gastado</text>}
+        {grande && <text x="37" y="47" textAnchor="middle" fontSize="6.5" className="fill-slate-500 dark:fill-slate-400">ingresos</text>}
       </svg>
     );
   };
@@ -209,7 +210,7 @@ export const AnalysisCarousel: React.FC = () => {
   const EJE = 38;
   const mes = MESES_CORTOS[new Date(now.getFullYear(), now.getMonth() - (month === 'actual' ? 0 : 1), 1).getMonth()];
 
-  // ----- Ahorro: batería vertical que se llena al llegar a la meta fija (20% del ingreso) -----
+  // ----- Ahorro: batería vertical que se llena al llegar a la meta (20% de los ingresos del mes) -----
   const h = a.ahorro;
   const carga = h.meta > 0 ? Math.min(100, Math.max(0, (h.pct / h.meta) * 100)) : 0;
   const bateria = (
@@ -266,7 +267,10 @@ export const AnalysisCarousel: React.FC = () => {
                   </span>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xs font-mono font-bold text-slate-800 dark:text-white">{money(p.secciones[g.k].monto)}</span>
-                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 flex-shrink-0">{pctLabel(p.secciones[g.k].pct)}</span>
+                    <span className="text-xs font-mono font-bold flex-shrink-0">
+                      <span className={STATUS_TEXT[p.secciones[g.k].status]}>{sinBase ? '—' : pctLabel(p.secciones[g.k].pct)}</span>
+                      <span className="text-slate-400 dark:text-slate-500"> / {p.secciones[g.k].meta}%</span>
+                    </span>
                   </div>
                 </div>
               ))}
@@ -318,7 +322,7 @@ export const AnalysisCarousel: React.FC = () => {
             <div className="min-w-0">
               <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Ahorrado</p>
               <p className={`text-xs font-bold font-mono truncate ${STATUS_TEXT[h.status]}`}>{money(h.neto)}</p>
-              {!sinBase && <p className="text-[10px] text-slate-500 dark:text-slate-400">{pctLabel(h.pct)} de tu ingreso</p>}
+              {!sinBase && <p className="text-[10px] text-slate-500 dark:text-slate-400">{pctLabel(h.pct)} de tus ingresos del mes · meta {h.meta}%</p>}
             </div>
             {bateriaHorizontal}
           </div>

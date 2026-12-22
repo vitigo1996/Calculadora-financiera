@@ -91,21 +91,34 @@ describe('analyzeFinances', () => {
     ],
   } as unknown as Partial<AppFinanceData>);
 
-  it('presupuesto: monto de cada grupo y su parte del total gastado', () => {
-    const p = analyzeFinances(data, day20, 'actual').presupuesto;
-    expect(p.secciones.vivienda.monto).toBe(300);       // necesidades
-    expect(p.secciones.obligaciones.monto).toBe(100);   // gastos fijos
-    expect(p.secciones.tarjetas.monto).toBe(380);       // gastos variables: 80 + 300 de la compra con tarjeta
-    expect(p.total).toBe(780);                          // sin el pago de tarjeta ni transferencias
-    expect(p.secciones.vivienda.pct).toBeCloseTo((300 / 780) * 100);
-    const suma = p.secciones.vivienda.pct + p.secciones.obligaciones.pct + p.secciones.tarjetas.pct;
-    expect(suma).toBeCloseTo(100);
+  it('presupuesto 50/30/20: cada grupo frente a los ingresos registrados del mes', () => {
+    const a = analyzeFinances(data, day20, 'actual');
+    const p = a.presupuesto;
+    expect(a.ingresoBase).toBe(2100);                   // ingresos registrados, no el configurado
+    expect(p.secciones.fijos.monto).toBe(400);          // arriendo (vivienda) + pago a la obligación
+    expect(p.secciones.variables.monto).toBe(380);      // 80 + 300 de la compra con tarjeta
+    expect(p.secciones.ahorro.monto).toBe(250);         // lo que quedó en el portafolio
+    expect(p.total).toBe(1030);                         // sin el pago de tarjeta ni transferencias
+    expect(p.secciones.fijos.pct).toBeCloseTo((400 / 2100) * 100);
+    expect([p.secciones.fijos.meta, p.secciones.variables.meta, p.secciones.ahorro.meta]).toEqual([50, 30, 20]);
+    expect(p.secciones.fijos.status).toBe('good');      // 19 % ≤ 50 %
+    expect(p.secciones.variables.status).toBe('good');  // 18 % ≤ 30 %
+    expect(p.secciones.ahorro.status).toBe('warn');     // 11,9 %: más de la mitad de la meta del 20 %
+  });
+
+  it('presupuesto: un grupo que pasa su parte queda en rojo', () => {
+    const p = analyzeFinances({ ...data, expenseMovements: [
+      mov({ type: 'income', amount: 1000, icon: 'pago', sourceAccountId: 'b1', date: new Date(2026, 2, 1).toISOString() }),
+      mov({ type: 'expense', name: 'Mercado', amount: 400, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 2, 2).toISOString() }),
+    ], creditCards: [] } as unknown as AppFinanceData, day20, 'actual').presupuesto;
+    expect(p.secciones.variables.pct).toBe(40);
+    expect(p.secciones.variables.status).toBe('bad');
   });
 
   it('presupuesto sin gastos: porcentajes en cero', () => {
     const p = analyzeFinances({ ...data, expenseMovements: [], creditCards: [] } as AppFinanceData, day20, 'actual').presupuesto;
     expect(p.total).toBe(0);
-    expect(p.secciones.tarjetas.pct).toBe(0);
+    expect(p.secciones.variables.pct).toBe(0);
   });
 
   it('ritmo: ingresos del mes contra gastos, con compras por su valor total y sin pagos a tarjeta ni transferencias', () => {
@@ -121,8 +134,8 @@ describe('analyzeFinances', () => {
   it('ahorro: todo lo que entra y sale del portafolio, incluidos los ingresos directos', () => {
     const h = analyzeFinances(data, day20, 'actual').ahorro;
     expect(h.neto).toBe(250);                // 100 de ingreso + 200 de transferencia − 50 de retiro
-    expect(h.pct).toBe(25);
-    expect(h.status).toBe('good');
+    expect(h.pct).toBeCloseTo((250 / 2100) * 100); // frente a los ingresos registrados del mes
+    expect(h.status).toBe('warn');
     expect(h.cuentas).toEqual([{ name: 'CDT', neto: 250 }]);
   });
 
@@ -159,11 +172,11 @@ describe('analyzeFinances', () => {
     expect(ant[1]).toMatchObject({ pagadoMes: 50, cuotasRestantes: 2, fin: 'abr 2026' });
   });
 
-  it('ahorro: meta fija del 20 % del ingreso', () => {
+  it('ahorro: meta del 20 % de los ingresos del mes', () => {
     expect(analyzeFinances(data, day20, 'actual').ahorro.meta).toBe(20);
   });
 
-  it('gastos compartidos: el presupuesto cuenta el valor registrado y la base es el ingreso del principal', () => {
+  it('gastos compartidos: el presupuesto cuenta el valor registrado y la base son los ingresos registrados', () => {
     const shared = {
       ...data,
       mode: 'shared',
@@ -171,12 +184,11 @@ describe('analyzeFinances', () => {
       people: [...data.people, { id: 'p2', name: 'Otro', monthlyIncome: 1000, healthPensionRate: 0.08, enabled: true }],
     } as AppFinanceData;
     const a = analyzeFinances(shared, day20, 'actual');
-    expect(a.ingresoBase).toBe(1000);
-    expect(a.presupuesto.secciones.vivienda.monto).toBe(300);
-    expect(a.presupuesto.secciones.obligaciones.monto).toBe(100);
+    expect(a.ingresoBase).toBe(2100);
+    expect(a.presupuesto.secciones.fijos.monto).toBe(400);
   });
 
-  it('presupuesto real: vivienda por nombre, deudas a obligaciones y el resto a gastos variables', () => {
+  it('presupuesto real: vivienda y obligaciones por nombre y deudas a gastos fijos; el resto a gastos variables', () => {
     const real = {
       ...data,
       housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 300 }, { id: 'h2', name: 'Luz', totalAmount: 90 }],
@@ -191,13 +203,13 @@ describe('analyzeFinances', () => {
         mov({ type: 'expense', name: 'Pago Visa', amount: 250, icon: 'otros', destinationType: 'card', sourceAccountId: 'b1', date: new Date(2026, 2, 3).toISOString() }),
         mov({ type: 'expense', name: 'Mercado', amount: 80, icon: 'mercado', sourceAccountId: 'b1', date: new Date(2026, 2, 5).toISOString() }),
         mov({ type: 'expense', name: 'Otros', amount: 15, icon: 'otros', sourceAccountId: 'b1', date: new Date(2026, 2, 5).toISOString() }),
+        mov({ type: 'expense', name: 'Carro', amount: 100, icon: 'otros', sourceAccountId: 'b1', date: new Date(2026, 2, 6).toISOString() }), // coincide con Obligaciones
       ],
     } as unknown as AppFinanceData;
     const p = analyzeFinances(real, day20, 'actual').presupuesto;
-    expect(p.secciones.vivienda.monto).toBe(300);
-    expect(p.secciones.obligaciones.monto).toBe(120);
-    expect(p.secciones.tarjetas.monto).toBe(300 + 60 + 40 + 80 + 15);  // sin el pago de tarjeta
-    expect(p.total).toBe(300 + 120 + 495);
+    expect(p.secciones.fijos.monto).toBe(300 + 120 + 100);
+    expect(p.secciones.variables.monto).toBe(300 + 60 + 40 + 80 + 15);  // sin el pago de tarjeta
+    expect(p.total).toBe(520 + 495);
   });
 
   it('mes anterior: el mes calendario completo y sin proyección', () => {

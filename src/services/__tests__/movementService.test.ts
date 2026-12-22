@@ -161,6 +161,38 @@ describe('movementService: pagos a compras en cuotas', () => {
     expect(reverted.creditCards[0].purchases.every(p => (p.paidAmount || 0) === 0)).toBe(true);
     expect(reverted.creditCards[0].payments).toEqual([]);
   });
+  // Corte hecho con la tarjeta en cuotas: saldo facturado 3.600.000, pago mínimo 300.000
+  const conCorte = (): AppFinanceData => {
+    const d = withInstallments();
+    const c = d.creditCards[0];
+    return { ...d, creditCards: [{ ...c, billingCutoffAmount: 3_600_000, billingCutoffDate: '2026-11-15T00:00:00.000Z', cutoffBasePayments: 0, billingCutoffDue: calculateCardPaymentDue(c) }] };
+  };
+  const pagar = (d: AppFinanceData, amount: number) => applyNewMovement(d, {
+    type: 'expense', name: 'Pago Visa', amount,
+    sourceAccountId: 'billetera:acc-cop', destinationType: 'card', destinationId: 'cc-1'
+  }, t0);
+
+  it('pagar el mínimo cierra el corte y eliminar el pago lo restaura', () => {
+    const after = pagar(conCorte(), 300_000);
+    expect(after.creditCards[0].billingCutoffAmount).toBeUndefined();
+    expect(after.creditCards[0].billingCutoffDue).toBeUndefined();
+    const reverted = revertMovement(after, lastId(after));
+    expect(reverted.creditCards[0]).toMatchObject({ billingCutoffAmount: 3_600_000, billingCutoffDue: 300_000 });
+  });
+
+  it('el mínimo pagado en dos partes también cierra el corte', () => {
+    const uno = pagar(conCorte(), 150_000);
+    expect(uno.creditCards[0].billingCutoffAmount).toBe(3_600_000);
+    const dos = pagar(uno, 150_000);
+    expect(dos.creditCards[0].billingCutoffAmount).toBeUndefined();
+  });
+
+  it('corte hecho antes de guardar el mínimo: se cierra al cubrir el pago del mes', () => {
+    const d = conCorte();
+    d.creditCards[0] = { ...d.creditCards[0], billingCutoffDue: undefined };
+    expect(pagar(d, 300_000).creditCards[0].billingCutoffAmount).toBeUndefined();
+    expect(pagar(d, 200_000).creditCards[0].billingCutoffAmount).toBe(3_600_000);
+  });
 });
 
 describe('calculateAllFinances: conversión a moneda base (punto 5)', () => {
