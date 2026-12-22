@@ -17,95 +17,90 @@ interface InfoContent {
 
 /** Textos de ayuda por sección (clave = título que se pasa al modal). */
 const INFO_CONTENT: Record<string, InfoContent> = {
-  'Billetera': {
-    resumen: 'Tus cuentas: el dinero que tienes disponible.',
+  'Cuentas': {
+    resumen: 'Los lugares donde tienes tu dinero disponible.',
     puntos: [
-      'Crea una cuenta por cada lugar donde guardas dinero: efectivo, banco o app.',
-      'El saldo cambia solo con lo que anotas en Registro.',
+      'Crea una cuenta por cada lugar donde guardas dinero: efectivo, banco o billetera digital.',
+      'El saldo cambia solo con los movimientos que registras.',
+      'Con el lápiz cambias el nombre, corriges el saldo o eliminas una cuenta.',
     ],
   },
-  'Registro': {
-    resumen: 'Aquí anotas todo el dinero que entra y sale.',
+  'Movimientos': {
+    resumen: 'Todo el dinero que entra y sale, del más reciente al más antiguo.',
     puntos: [
-      'Gasto: dinero que sale de una cuenta, o una compra con tarjeta.',
-      'Ingreso: dinero que entra a una cuenta.',
-      'Transferencia: dinero que pasas de una cuenta a otra.',
-      'Para pagar una tarjeta o una deuda, registra un gasto y elígela como destino.',
+      'Toca + y elige Gasto, Ingreso o Transferencia.',
+      'Gasto: sale de una cuenta o es una compra con tarjeta. Para pagar una tarjeta o abonar a una deuda, elígela como destino.',
+      'Ingreso: entra a una cuenta o al portafolio. Puede venir del cobro de una deuda a favor.',
+      'Transferencia: pasa dinero entre tus cuentas o al portafolio.',
+      'Filtra la lista por tiempo, categoría, tarjeta o ingresos.',
     ],
-    consejo: 'Si editas o eliminas un registro, el saldo de la cuenta se ajusta solo.',
+    consejo: 'Con "Dictar movimiento" lo dices en voz alta y se llena solo. Si editas o eliminas uno, el saldo se ajusta solo.',
   },
   'Deudas': {
     resumen: 'Lo que debes y lo que te deben.',
     puntos: [
-      'Debo: dinero que tienes que pagar.',
-      'Me deben: dinero que te tienen que pagar.',
-      'El monto baja cuando anotas un pago o un cobro en Registro.',
+      'Debo: dinero que tienes que pagar. Me deben: dinero que te tienen que pagar.',
+      'Para abonar, registra un gasto con la deuda como destino.',
+      'Para cobrar, registra un ingreso con la deuda como origen.',
+      'El monto baja solo con cada abono o cobro.',
     ],
-    consejo: 'La cuota que pagas cada mes va en Presupuesto → Obligaciones.',
+    consejo: 'La cuota fija de una deuda va en Presupuesto → Obligaciones.',
   },
   'Presupuesto': {
-    resumen: 'Lo que tienes que pagar cada mes.',
+    resumen: 'Lo que tienes que pagar cada mes, para conocerlo y controlarlo.',
     puntos: [
+      'El total suma Vivienda, Obligaciones y el pago del mes de tus tarjetas.',
       'Toca Vivienda, Obligaciones o Tarjetas para ver o cambiar sus pagos.',
-      'Mitad de Mes y Fin de Mes te dicen cuánto separar de cada quincena.',
-      'Las suscripciones están aparte (botón de abajo) y no suman al total.',
+      'Mitad de Mes y Fin de Mes te dicen cuánto separar de cada quincena, según el día de pago.',
     ],
+    consejo: 'Aquí no se registran movimientos: cuando pagues, regístralo en Movimientos.',
   },
   'Vivienda': {
     resumen: 'Los gastos fijos de tu casa: arriendo, administración y servicios.',
     puntos: [
-      'Cada gasto suma a tu presupuesto del mes.',
-      'Si compartes gastos con otras personas, ves cuánto le toca a cada una.',
+      'Agrega cada gasto con su valor y su día de pago.',
+      'Suma al presupuesto del mes y a "Necesidades y gastos fijos" (50%) del análisis.',
+      'Si compartes gastos, marca cuáles son compartidos y ves cuánto le toca a cada persona.',
     ],
+    consejo: 'Registra el pago con el mismo nombre para que el análisis lo reconozca.',
   },
   'Obligaciones': {
-    resumen: 'Las cuotas fijas que pagas cada mes: créditos, préstamos, seguros o colegio.',
+    resumen: 'Las cuotas fijas de cada mes: créditos, préstamos, seguros o colegio.',
     puntos: [
-      'Cada cuota suma a tu presupuesto del mes.',
-      'Si compartes gastos con otras personas, ves cuánto le toca a cada una.',
+      'Agrega cada cuota con su valor y su día de pago.',
+      'Suma al presupuesto del mes y a "Necesidades y gastos fijos" (50%) del análisis.',
+      'Si compartes gastos, marca cuáles son compartidos y ves cuánto le toca a cada persona.',
     ],
-    consejo: 'El total que aún debes se lleva en Movimientos → Deudas.',
+    consejo: 'El saldo total de un crédito se lleva en Deudas. Registra el pago con el mismo nombre.',
   },
   'Tarjetas': {
     resumen: 'El estado de tus tarjetas de crédito.',
     puntos: [
-      'Pago del Mes: lo que pagas este mes. Deuda Total: todo lo que debes.',
-      'Las compras y los pagos de la tarjeta se anotan en Registro.',
-      'Con la tijera haces el corte cuando llega tu fecha de corte.',
-    ],
-  },
-  'Suscripciones': {
-    resumen: 'Tus pagos que se repiten: plataformas, apps o membresías.',
-    puntos: [
-      'Sirve para ver cuánto pagas por ellas al mes.',
-      'No suman al presupuesto porque normalmente se pagan con tarjeta.',
+      'Pago del Mes: las cuotas del mes más las compras de contado. Deuda Total: todo lo que debes.',
+      'Una compra se registra como gasto con la tarjeta como origen, y puedes elegir las cuotas.',
+      'Un pago se registra como gasto con la tarjeta como destino.',
+      'Con la tijera haces el corte: las compras siguientes pasan al próximo pago. Al pagar el mínimo, el corte se cierra solo.',
     ],
   },
   'Portafolio': {
     resumen: 'Tus ahorros e inversiones.',
     puntos: [
-      'Crea uno por cada ahorro o inversión.',
-      'Para llevar dinero aquí, haz una transferencia en Registro.',
+      'Crea un activo por cada ahorro o inversión, en pesos o en dólares.',
+      'Para llevar dinero aquí, haz una transferencia desde una cuenta. Para sacarlo, una transferencia hacia una cuenta.',
+      'Los rendimientos se registran como ingreso con destino al activo.',
+      'En los activos en dólares, "Actualizar" trae la tasa de cambio (TRM) del día.',
     ],
   },
-  'Análisis de finanzas': {
-    resumen: 'Cómo te fue en el mes, según lo que registraste.',
+  'Análisis': {
+    resumen: 'Cómo te fue en el mes actual o en el anterior, según lo que registraste.',
     puntos: [
-      'Presupuesto: en qué se fue tu dinero.',
-      'Ritmo: si gastas más de lo que te entra.',
-      'Ahorro: cuánto guardaste. La meta es el 20% de tu ingreso.',
-      'Deudas: cuánto abonaste y cuándo terminarías de pagar.',
-      'Suscripciones: qué parte de tu ingreso se va en ellas. Verde es sano.',
+      'Presupuesto (50/30/20): de tus ingresos del mes, necesidades y gastos fijos hasta el 50%, gastos variables hasta el 30% y ahorro al menos el 20%.',
+      'Ritmo: tus ingresos frente a tus gastos, día a día.',
+      'Ahorro: lo que quedó en el portafolio. La batería se llena al llegar al 20% de tus ingresos.',
+      'Deudas: qué deudas abonaste en el mes y cuándo terminarías de pagarlas a ese ritmo.',
+      'Desliza a los lados para ver los gastos del mes por categoría y la proporción del portafolio.',
     ],
-    consejo: 'Toca un cuadro para ver su detalle. Desliza para ver tus gastos por categoría y tu portafolio.',
-  },
-  'Ajustes': {
-    resumen: 'Aquí configuras la app a tu gusto.',
-    puntos: [
-      'Perfil: tu ingreso, cómo repartir gastos compartidos y el recordatorio diario.',
-      'Modo visual, tema de colores y moneda.',
-      'Respaldo: guarda una copia de tus datos para no perderlos.',
-    ],
+    consejo: 'Los pagos a tarjetas y las transferencias no cuentan como gasto, porque la compra ya se contó.',
   },
 };
 

@@ -87,7 +87,7 @@ export const BilleteraView: React.FC = () => {
   return (
     <div className="animate-fadeIn">
       {/* Cuentas */}
-      <Encabezado icon={<Wallet className="w-4 h-4" />} titulo="Cuentas" onInfo={() => setInfoModalTitle('Billetera')}>
+      <Encabezado icon={<Wallet className="w-4 h-4" />} titulo="Cuentas" onInfo={() => setInfoModalTitle('Cuentas')}>
         {(data.billeteraItems || []).length > 0 && (
           <BotonEditar activo={isEditingBilletera} onClick={() => setIsEditingBilletera(!isEditingBilletera)} title="Editar cuentas" />
         )}
