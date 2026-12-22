@@ -7,7 +7,6 @@ import {
   Mic,
   Square,
   Loader2,
-  ChevronDown,
   Check
 } from 'lucide-react';
 import { AppFinanceData, DeudaItem } from '../../../models/finance';
@@ -50,6 +49,7 @@ interface MovementModalProps {
   }) => void;
   // Registra una compra con tarjeta de crédito (origen = tarjeta)
   onSaveCardPurchase: (cardId: string, purchase: { concept: string; amount: number; moneda?: 'COP' | 'USD'; icon?: string; installments?: number }) => void;
+  tipo: 'expense' | 'income' | 'transfer'; // Tipo elegido en el botón + antes de abrir la ventana
 }
 
 // Tipos de registro: etiqueta, ícono y colores
@@ -73,13 +73,14 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   deudasPorPagar,
   onSave,
   setConfirmConfig,
-  onSaveCardPurchase
+  onSaveCardPurchase,
+  tipo
 }) => {
   const { hideBalances } = useFinance();
-  const [movementType, setMovementType] = useState<'expense' | 'income' | 'transfer'>('expense');
+  const movementType = tipo; // Fijo: se elige en el botón + antes de abrir la ventana
   const [movementName, setMovementName] = useState('');
   const [movementAmount, setMovementAmount] = useState('');
-  const [movementIcon, setMovementIcon] = useState('otros');
+  const [movementIcon, setMovementIcon] = useState(tipo === 'income' ? 'pago' : tipo === 'transfer' ? 'transferencia' : 'otros');
   const [iconLocked, setIconLocked] = useState(false); // true si el usuario eligió la categoría a mano
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
 
@@ -117,14 +118,6 @@ export const MovementModal: React.FC<MovementModalProps> = ({
   // Origen tarjeta: solo aplica a gastos
   const isCardSource = movementType === 'expense' && movementSourceId.startsWith('tarjeta:');
 
-  // Cambia el tipo de registro y ajusta las opciones para que sigan siendo válidas
-  const cambiarTipo = (tipo: 'expense' | 'income' | 'transfer', nombre = movementName) => {
-    setMovementType(tipo);
-    if (tipo === 'expense' && movementSourceId.startsWith('portfolio:')) setMovementSourceId(defaultWalletSource);
-    if (tipo !== 'expense' && movementSourceId.startsWith('tarjeta:')) setMovementSourceId(defaultWalletSource);
-    autoIcon(nombre, tipo);
-  };
-  const [tipoAbierto, setTipoAbierto] = useState(false);
 
   // --- Dictado por voz ---
   const [aviso, setAviso] = useState<AvisoDictado | null>(null);
@@ -147,7 +140,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
 
   // Compara lo dictado con lo que se guarda y recuerda las correcciones
   const aprenderCorrecciones = () => {
-    if (!interpretacion) return;
+    // Si el dictado entendió otro tipo, no se aprende (el tipo lo fija el botón +)
+    if (!interpretacion || interpretacion.registro.tipo !== movementType) return;
     guardarAprendizaje(aprenderDeCorreccion(interpretacion.frase, data, interpretacion.registro, {
       tipo: movementType,
       origen: movementSourceId,
@@ -158,21 +152,26 @@ export const MovementModal: React.FC<MovementModalProps> = ({
     }, cargarAprendizaje()));
   };
 
-  // Llena el formulario con lo que se entendió del dictado
+  // Llena el formulario con lo que se entendió del dictado; el tipo es el elegido en el botón +
   const aplicarRegistro = (r: RegistroInterpretado) => {
-    setMovementType(r.tipo);
+    const mismoTipo = r.tipo === movementType;
     setMovementAmount(r.monto !== null ? String(r.monto) : '');
-    setMovementSourceId(r.origen || defaultWalletSource);
+    // Origen válido para el tipo elegido (portafolio no en gastos; tarjeta solo en gastos)
+    const origenValido = r.origen
+      && !(movementType === 'expense' && r.origen.startsWith('portfolio:'))
+      && !(movementType !== 'expense' && r.origen.startsWith('tarjeta:'));
+    setMovementSourceId(origenValido ? r.origen : defaultWalletSource);
     setMovementExpenseDestId(r.destinoGasto);
     setMovementIncomeOriginId(r.origenIngreso);
     if (r.destinoIngreso) setMovementIncomeDestId(r.destinoIngreso);
-    if (r.tipo === 'transfer' && r.destinoTransferencia) setMovementDestTransferId(r.destinoTransferencia);
+    if (movementType === 'transfer' && r.destinoTransferencia) setMovementDestTransferId(r.destinoTransferencia);
     setMovementInstallments(String(r.cuotas || 1));
-    const icono = r.categoria || fallbackIcon(r.tipo);
-    setMovementIcon(icono);
+    // Si se entendió otro tipo, la categoría se calcula de nuevo para el tipo elegido
+    const categoria = mismoTipo ? r.categoria : predictCategory(r.concepto, { kind: movementType, history: categoryHistory });
+    setMovementIcon(categoria || fallbackIcon(movementType));
     setIconLocked(false);
     // Sin concepto dicho: el nombre de la categoría
-    setMovementName(r.concepto || (r.categoria ? getIconLabel(r.categoria) : ''));
+    setMovementName(r.concepto || (categoria ? getIconLabel(categoria) : ''));
   };
 
   const iniciarDictado = async () => {
@@ -317,8 +316,20 @@ export const MovementModal: React.FC<MovementModalProps> = ({
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto px-3 py-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-4 max-w-md w-full shadow-2xl ventana animate-scaleUp my-auto modal-card-scroll">
           {/* Header del Modal */}
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-slate-800 dark:text-white">Registrar Movimiento</h3>
+          {/* Título con el tipo elegido y, al frente, la categoría (solo el ícono; se toca para cambiarla) */}
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
+                title={getIconLabel(movementIcon)}
+                onClick={() => setIconPickerOpen(true)}
+                className="w-10 h-10 flex-shrink-0 rounded-2xl bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 flex items-center justify-center"
+              >
+                {React.createElement(getIconComponent(movementIcon), { className: 'w-5 h-5' })}
+              </button>
+              <h3 className="text-lg font-bold text-slate-800 dark:text-white truncate">Registrar {TIPOS[movementType].label}</h3>
+            </div>
             <button
               onClick={onClose}
               className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white"
@@ -328,59 +339,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
           </div>
 
           <form onSubmit={handleSaveMovement} className="space-y-3">
-            {/* Izquierda: tipo, origen y destino. Derecha: categoría, concepto y monto */}
+            {/* Izquierda: origen y destino. Derecha: concepto y monto */}
             <div className="grid grid-cols-2 gap-x-2 gap-y-3 items-start">
-              {/* Tipo detectado: se toca para cambiarlo */}
-              <div className="relative">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Tipo
-                  </label>
-                <button
-                  type="button"
-                  aria-label="Tipo de movimiento"
-                  onClick={() => setTipoAbierto(v => !v)}
-                  className={`w-full flex items-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs font-bold border ${TIPOS[movementType].clase}`}
-                >
-                  {React.createElement(TIPOS[movementType].icono, { className: 'w-3.5 h-3.5' })}
-                  {TIPOS[movementType].label}
-                  <ChevronDown className={`w-3.5 h-3.5 ml-auto flex-shrink-0 transition-transform ${tipoAbierto ? 'rotate-180' : ''}`} />
-                </button>
-                {tipoAbierto && (
-                  <div className="absolute left-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl ventana p-1">
-                    {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map(t => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => { cambiarTipo(t); setTipoAbierto(false); }}
-                        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
-                      >
-                        <span className="flex items-center gap-2">
-                          {React.createElement(TIPOS[t].icono, { className: `w-4 h-4 ${TIPOS[t].color}` })}
-                          {TIPOS[t].label}
-                        </span>
-                        {movementType === t && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Categoría: se detecta sola; tocarla permite cambiarla */}
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Categoría
-                </label>
-                <button
-                  type="button"
-                  aria-label={`Categoría: ${getIconLabel(movementIcon)}`}
-                  onClick={() => setIconPickerOpen(true)}
-                  className="w-full flex items-center gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-slate-800 dark:text-white text-left"
-                >
-                  {React.createElement(getIconComponent(movementIcon), { className: 'w-4 h-4 flex-shrink-0 text-blue-600 dark:text-blue-400' })}
-                  <span className="truncate">{getIconLabel(movementIcon)}</span>
-                </button>
-              </div>
-
               {/* Origen */}
               <div>
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">

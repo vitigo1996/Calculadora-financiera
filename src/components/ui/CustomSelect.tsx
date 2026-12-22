@@ -152,7 +152,7 @@ export const CustomSelect = <T extends string | number>({
                 className={
                   // Los grupos se separan solo con una línea (sin título)
                   gIdx > 0 && g.group
-                    ? 'pt-2 mt-1 border-t border-slate-200 dark:border-slate-700/80 space-y-1'
+                    ? 'pt-2 mt-1.5 border-t-2 border-slate-400 dark:border-slate-500 space-y-1'
                     : 'space-y-1'
                 }
               >

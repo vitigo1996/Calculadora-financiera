@@ -15,6 +15,8 @@ import {
   Trash2,
   X,
   ArrowDownLeft,
+  ArrowUpRight,
+  ArrowLeftRight,
   History,
   Calendar,
   Filter,
@@ -54,6 +56,13 @@ export function ordenarEntradas(movements: ExpenseMovement[], cards: CreditCardI
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 /** Movimientos: lista con el botón flotante para registrar.
  *  Con soloBoton muestra únicamente el botón flotante (pantalla de inicio). */
+// Botones flotantes de tipo (colores fijos, no dependen del tema)
+const TIPOS_FLOTANTES = [
+  { tipo: 'transfer' as const, label: 'Transferencia', icono: ArrowLeftRight, color: '#2563eb' },
+  { tipo: 'income' as const, label: 'Ingreso', icono: ArrowDownLeft, color: '#059669' },
+  { tipo: 'expense' as const, label: 'Gasto', icono: ArrowUpRight, color: '#e11d48' },
+];
+
 export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = false }) => {
   const {
     data,
@@ -100,8 +109,10 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [timeFilter, setTimeFilter] = useState<string>('all');
 
-  // Ventana para registrar movimientos
+  // Ventana para registrar movimientos: primero se elige el tipo en los botones flotantes
   const [showAddMovementModal, setShowAddMovementModal] = useState(false);
+  const [tiposAbiertos, setTiposAbiertos] = useState(false);
+  const [tipoRegistro, setTipoRegistro] = useState<'expense' | 'income' | 'transfer'>('expense');
 
   // Editar un registro: solo concepto, categoría y monto
   const [editEntry, setEditEntry] = useState<RegistroEntry | null>(null);
@@ -137,7 +148,9 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
   const deudasPorCobrar = (data.deudaItems || []).filter(d => d.tipo === 'por_cobrar');
 
   // Abrir ventana para registrar movimiento
-  const openCreateMovement = () => {
+  const openCreateMovement = (tipo: 'expense' | 'income' | 'transfer') => {
+    setTipoRegistro(tipo);
+    setTiposAbiertos(false);
     setShowAddMovementModal(true);
   };
 
@@ -542,19 +555,39 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
       </>
       )}
 
-      {/* Botón flotante para registrar un movimiento (abajo a la derecha).
+      {/* Botón flotante para registrar un movimiento (abajo a la derecha): al tocarlo aparecen
+          los tipos (gasto, ingreso y transferencia) y al elegir uno se abre la ventana de registro.
           Va en <body> para que la animación al cambiar de pantalla no lo mueva. */}
       <ModalPortal>
-        <div className={`fixed inset-x-0 pointer-events-none ${soloBoton ? 'z-30' : 'z-[45]'}`} style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
-          <div className="max-w-md mx-auto px-4 flex justify-end">
+        {tiposAbiertos && (
+          <div onClick={() => setTiposAbiertos(false)} className="fixed inset-0 z-[46] bg-black/40 animate-fadeIn" />
+        )}
+        <div className={`fixed inset-x-0 pointer-events-none ${tiposAbiertos ? 'z-[47]' : soloBoton ? 'z-30' : 'z-[45]'}`} style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
+          <div className="max-w-md mx-auto px-4 flex flex-col items-end gap-3">
+            {tiposAbiertos && TIPOS_FLOTANTES.map((t, i) => (
+              <button
+                key={t.tipo}
+                type="button"
+                onClick={() => openCreateMovement(t.tipo)}
+                aria-label={t.label}
+                className="pointer-events-auto flex items-center gap-3 pr-1 animate-scaleUp"
+                style={{ animationDelay: `${(TIPOS_FLOTANTES.length - 1 - i) * 40}ms`, animationFillMode: 'backwards' }}
+              >
+                <span className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-white shadow-md">{t.label}</span>
+                <span className="w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center" style={{ backgroundColor: t.color }}>
+                  <t.icono className="w-5 h-5 stroke-[2.5]" />
+                </span>
+              </button>
+            ))}
             <button
               type="button"
-              onClick={openCreateMovement}
+              onClick={() => setTiposAbiertos(v => !v)}
               aria-label="Registrar Movimiento"
               title="Registrar Movimiento"
+              aria-expanded={tiposAbiertos}
               className="pointer-events-auto w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center transition-colors"
             >
-              <Plus className="w-6 h-6 stroke-[2.5]" />
+              <Plus className={`w-6 h-6 stroke-[2.5] transition-transform duration-200 ${tiposAbiertos ? 'rotate-45' : ''}`} />
             </button>
           </div>
         </div>
@@ -567,6 +600,7 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
         <MovementModal
           isOpen={true}
           onClose={() => setShowAddMovementModal(false)}
+          tipo={tipoRegistro}
           data={data}
           deudasPorCobrar={deudasPorCobrar}
           deudasPorPagar={deudasPorPagar}
