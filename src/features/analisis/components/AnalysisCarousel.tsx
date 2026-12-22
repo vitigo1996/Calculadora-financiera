@@ -36,6 +36,11 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
     () => analyzeFinances(data, now, month),
     [data, month, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // El portafolio se analiza siempre con el mes en curso (no tiene selector de mes)
+  const analisisActual = useMemo(
+    () => (month === 'actual' ? analysis : analyzeFinances(data, now, 'actual')),
+    [analysis, data, month, now.toDateString()] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const categories = analysis.categorias;
   const port = summary.portafolio;
 
@@ -516,7 +521,7 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
               </button>
             ))}
           </div>
-          {nota(textoPortafolio(a, money))}
+          {nota(textoPortafolio(analisisActual, money))}
         </>
       )}
     </>

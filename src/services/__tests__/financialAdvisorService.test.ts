@@ -238,7 +238,7 @@ describe('analyzeFinances: proyección de deudas', () => {
 });
 
 describe('analyzeFinances: movimiento del ahorro y portafolio por tipo', () => {
-  it('separa entradas, salidas, rendimientos y gastos del portafolio', () => {
+  it('separa aportes, rendimientos y pérdidas (todo lo que sale de un activo)', () => {
     const d = (dia: number) => new Date(2026, 2, dia).toISOString();
     const data = make({
       billeteraItems: [{ id: 'b1', nombre: 'Banco', saldo: 0, moneda: 'COP' }],
@@ -251,7 +251,7 @@ describe('analyzeFinances: movimiento del ahorro y portafolio por tipo', () => {
       ],
     } as unknown as Partial<AppFinanceData>);
     const h = analyzeFinances(data, now).ahorro;
-    expect([h.entradas, h.salidas, h.rendimientos, h.gastos, h.neto]).toEqual([500, 100, 20, 5, 415]);
+    expect([h.entradas, h.rendimientos, h.perdidas, h.neto]).toEqual([500, 20, 105, 415]);
   });
 
   it('suma el portafolio por tipo (sin tipo = ahorro) y mide el fondo de emergencia contra el presupuesto', () => {
@@ -268,5 +268,69 @@ describe('analyzeFinances: movimiento del ahorro y portafolio por tipo', () => {
     expect(p.total).toBe(4000);
     expect(p.presupuestoMensual).toBe(1000);
     expect(p.mesesCubiertos).toBe(3);
+  });
+});
+
+describe('analyzeFinances: factores adicionales', () => {
+  const d = (mes: number, dia: number) => new Date(2026, mes, dia, 10).toISOString();
+  const base = () => make({
+    billeteraItems: [{ id: 'b1', nombre: 'Banco', saldo: 1000, moneda: 'COP' }],
+    portfolioItems: [
+      { id: 'f1', nombre: 'Fondo', saldo: 0, moneda: 'COP', tipo: 'emergencia' },
+      { id: 'i1', nombre: 'Acciones', saldo: 0, moneda: 'COP', tipo: 'inversion' },
+    ],
+    housingExpenses: [
+      { id: 'h1', name: 'Arriendo', totalAmount: 500, paymentDay: 5 },
+      { id: 'h2', name: 'Agua', totalAmount: 50, paymentDay: 8 },
+      { id: 'h3', name: 'Internet', totalAmount: 80, paymentDay: 25 },
+    ],
+    deudaItems: [
+      { id: 'd1', nombre: 'Banco', monto: 1000, moneda: 'COP', tipo: 'por_pagar' },
+      { id: 'd2', nombre: 'Tío', monto: 100, moneda: 'COP', tipo: 'por_pagar' },
+      { id: 'd3', nombre: 'Ana', monto: 70, moneda: 'COP', tipo: 'por_cobrar' },
+    ],
+    expenseMovements: [
+      mov({ type: 'income', amount: 2000, sourceAccountId: 'b1', date: d(2, 1) }),
+      mov({ type: 'expense', name: 'Arriendo', amount: 500, sourceAccountId: 'b1', date: d(2, 5) }),
+      mov({ type: 'transfer', amount: 30, sourceAccountId: 'f1', destinationType: 'account', destinationId: 'b1', date: d(2, 6) }),
+      mov({ type: 'expense', amount: 10, sourceAccountId: 'i1', date: d(2, 6) }),
+      ...[2, 3, 4, 6, 7].map(dia => mov({ type: 'expense', name: 'Café', icon: 'bebidas', amount: 8, sourceAccountId: 'b1', date: d(2, dia) })),
+      mov({ type: 'expense', amount: 40, destinationType: 'deuda', destinationId: 'd-d1', sourceAccountId: 'b1', date: d(0, 10) }),
+      mov({ type: 'transfer', amount: 100, sourceAccountId: 'b1', destinationType: 'portfolio', destinationId: 'f1', date: d(1, 3) }),
+      mov({ type: 'expense', amount: 200, icon: 'mercado', sourceAccountId: 'b1', date: d(1, 3) }),
+    ],
+  } as unknown as Partial<AppFinanceData>);
+
+  it('pagos fijos sin registrar: vencidos y próximos', () => {
+    const p = analyzeFinances(base(), now).presupuesto.pendientes;
+    expect(p.map(x => [x.name, x.vencido])).toEqual([['Agua', true], ['Internet', false]]);
+  });
+
+  it('pérdidas por tipo de activo y comparación con el mes anterior', () => {
+    const a = analyzeFinances(base(), now);
+    expect(a.ahorro.perdidasPorTipo).toEqual({ ahorro: 0, inversion: 10, emergencia: 30 });
+    expect(a.anterior.label).toBe('Febrero');
+    expect(a.anterior.ahorroNeto).toBe(100);
+    expect(a.anterior.categorias.mercado).toBe(200);
+    expect(a.cuentas).toBe(1000);
+  });
+
+  it('gastos hormiga y meses sin abono', () => {
+    const a = analyzeFinances(base(), now);
+    expect(a.gastosDetalle.hormiga).toMatchObject({ id: 'bebidas', cantidad: 5, total: 40 });
+    const banco = a.deudas.items.find(i => i.name === 'Banco')!;
+    expect(banco.mesesSinAbono).toBe(2); // último abono en enero
+    expect(a.deudas.items.find(i => i.name === 'Tío')!.mesesSinAbono).toBeNull();
+    expect(a.deudas.porCobrar).toEqual({ total: 70, cantidad: 1 });
+  });
+
+  it('racha de ahorro: meses seguidos con ahorro positivo', () => {
+    const data = base();
+    data.expenseMovements = [
+      mov({ type: 'transfer', amount: 50, sourceAccountId: 'b1', destinationType: 'portfolio', destinationId: 'f1', date: d(2, 2) }),
+      mov({ type: 'transfer', amount: 50, sourceAccountId: 'b1', destinationType: 'portfolio', destinationId: 'f1', date: d(1, 2) }),
+      mov({ type: 'transfer', amount: 50, sourceAccountId: 'b1', destinationType: 'portfolio', destinationId: 'f1', date: d(0, 2) }),
+    ] as AppFinanceData['expenseMovements'];
+    expect(analyzeFinances(data, now).ahorro.racha).toBe(3);
   });
 });
