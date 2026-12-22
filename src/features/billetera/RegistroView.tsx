@@ -245,7 +245,7 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
   }, [timeFilteredMovements, categoryFilter]);
 
   return (
-    <div className="space-y-6 pb-2 animate-fadeIn">
+    <div className={soloBoton ? 'contents' : 'space-y-6 pb-2 animate-fadeIn'}>
       {!soloBoton && (
       <>
       <Encabezado icon={<History className="w-4 h-4" />} titulo="Movimientos" onInfo={() => setInfoModalTitle('Movimientos')}>

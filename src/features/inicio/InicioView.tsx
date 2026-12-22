@@ -103,7 +103,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
   );
 
   return (
-    <div className="space-y-5 pb-2">
+    <div className="space-y-5">
       {/* Encabezado fijo arriba, con su propio tono: botón del menú y, a la derecha, el saldo de cada cuenta.
           Al tocar los saldos se abre Cuentas, que crece desde esta barra */}
       <header data-barra-saldos className="sticky top-0 z-30 -mx-1 -mt-3 pl-1 pr-3 pt-2 pb-2 flex items-center gap-2 bg-blue-50 dark:bg-slate-800 border-b border-blue-100 dark:border-slate-700/70 rounded-b-3xl shadow-sm">

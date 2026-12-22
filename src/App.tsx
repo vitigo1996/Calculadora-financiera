@@ -173,7 +173,7 @@ const AppContent: React.FC = () => {
           </div>
         )}
         <main
-          className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-24'}`}
+          className={`flex-1 w-full px-1 pt-3 overflow-x-clip ${screen ? 'pb-6' : 'pb-2'}`}
         >
           {/* Volver un paso (a Perfil o al inicio) y, al lado, el título de la pantalla */}
           {screen && (

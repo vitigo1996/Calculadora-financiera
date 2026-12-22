@@ -92,6 +92,27 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
     }, 120);
   };
 
+  // Alto fijo: el que deja la pantalla debajo de la barra de saldos y del título de la sección,
+  // para que al bajar hasta el final el análisis ocupe todo el espacio visible
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [alto, setAlto] = useState(480);
+  useLayoutEffect(() => {
+    const medir = () => {
+      const root = rootRef.current;
+      const pista = scrollRef.current;
+      const titulo = root?.parentElement?.previousElementSibling as HTMLElement | null;
+      if (!root || !pista || !titulo) return;
+      const barra = document.querySelector<HTMLElement>('[data-barra-saldos]')?.offsetHeight || 0;
+      // Lo que ocupa la página desde el título de la sección hasta el final
+      const desdeTitulo = document.documentElement.scrollHeight - (titulo.getBoundingClientRect().top + window.scrollY);
+      // Se ajusta para que eso sea justo lo visible debajo de la barra de saldos
+      setAlto(Math.max(360, Math.floor(pista.offsetHeight + (window.innerHeight - barra) - desdeTitulo)));
+    };
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, []);
+
   // Salta a una tarjeta al tocar su punto
   const goTo = (i: number) => {
     const el = scrollRef.current;
@@ -533,16 +554,17 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
 
   // Alto fijo: si una tarjeta tiene más contenido, se desliza dentro de ella
   return (
-    <div className="flex flex-col">
+    <div ref={rootRef} className="flex flex-col">
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex h-[480px] overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ height: alto }}
       >
         {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
         {track.map((slide, i) => (
-          <section key={i} className="w-full h-full flex-shrink-0 snap-center snap-always overflow-y-auto overscroll-contain p-4 space-y-3">
+          <section key={i} className="w-full h-full flex-shrink-0 snap-center snap-always overflow-x-hidden overflow-y-auto overscroll-y-contain p-4 pb-20 space-y-3">
             {slide}
           </section>
         ))}
