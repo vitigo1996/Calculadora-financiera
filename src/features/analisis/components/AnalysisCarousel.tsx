@@ -7,7 +7,7 @@
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { analyzeFinances, AnalysisMonth, Status, Seccion, getAnalysisPeriod } from '../../../services/financialAdvisorService';
@@ -92,10 +92,13 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
     }, 120);
   };
 
-  // Alto fijo: el que deja la pantalla debajo de la barra de saldos y del título de la sección,
-  // para que al bajar hasta el final el análisis ocupe todo el espacio visible
+  // Alto: el de la tarjeta visible, que crece con su contenido (solo se desplaza la pantalla
+  // principal). Como mínimo llena lo que deja la pantalla debajo de la barra de saldos y del
+  // título, para que al bajar hasta el final no quede espacio vacío.
   const rootRef = useRef<HTMLDivElement>(null);
-  const [alto, setAlto] = useState(480);
+  const sectionsRef = useRef<(HTMLElement | null)[]>([]);
+  const [minAlto, setMinAlto] = useState(360);
+  const [alto, setAlto] = useState<number | undefined>(undefined);
   useLayoutEffect(() => {
     const medir = () => {
       const root = rootRef.current;
@@ -103,15 +106,23 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
       const titulo = root?.parentElement?.previousElementSibling as HTMLElement | null;
       if (!root || !pista || !titulo) return;
       const barra = document.querySelector<HTMLElement>('[data-barra-saldos]')?.offsetHeight || 0;
-      // Lo que ocupa la página desde el título de la sección hasta el final
-      const desdeTitulo = document.documentElement.scrollHeight - (titulo.getBoundingClientRect().top + window.scrollY);
-      // Se ajusta para que eso sea justo lo visible debajo de la barra de saldos
-      setAlto(Math.max(360, Math.floor(pista.offsetHeight + (window.innerHeight - barra) - desdeTitulo)));
+      // Lo que ocupa la página desde el título de la sección hasta el final, sin las tarjetas
+      const resto = document.documentElement.scrollHeight - (titulo.getBoundingClientRect().top + window.scrollY) - pista.offsetHeight;
+      setMinAlto(Math.max(360, Math.floor(window.innerHeight - barra - resto)));
     };
     medir();
     window.addEventListener('resize', medir);
     return () => window.removeEventListener('resize', medir);
   }, []);
+  useEffect(() => {
+    const el = sectionsRef.current[active + 1];
+    if (!el) return;
+    const medir = () => setAlto(el.offsetHeight);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
 
   // Salta a una tarjeta al tocar su punto
   const goTo = (i: number) => {
@@ -552,19 +563,19 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
   const slides = [slideFinanzas, slideCategorias, slidePortafolio];
   const track = [slides[N - 1], ...slides, slides[0]];
 
-  // Alto fijo: si una tarjeta tiene más contenido, se desliza dentro de ella
+  // Las tarjetas crecen con su contenido: todo se desplaza con la pantalla principal
   return (
     <div ref={rootRef} className="flex flex-col">
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ height: alto }}
       >
         {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
         {track.map((slide, i) => (
-          <section key={i} className="w-full h-full flex-shrink-0 snap-center snap-always overflow-x-hidden overflow-y-auto overscroll-y-contain p-4 pb-20 space-y-3">
+          <section key={i} ref={el => { sectionsRef.current[i] = el; }} style={{ minHeight: minAlto }} className="w-full flex-shrink-0 snap-center snap-always p-4 pb-12 space-y-3">
             {slide}
           </section>
         ))}

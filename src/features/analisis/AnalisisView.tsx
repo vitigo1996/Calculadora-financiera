@@ -16,7 +16,7 @@ export const AnalisisView: React.FC = () => {
   return (
     <div className="animate-fadeIn">
       <Encabezado icon={<PieChartIcon className="w-4 h-4" />} titulo={tituloTarjeta(activa)} onInfo={() => setInfoModalTitle('Análisis')} />
-      {/* Alto fijo que llena la pantalla; el contenido se desliza dentro */}
+      {/* Crece con su contenido y como mínimo llena la pantalla; se desliza con toda la pantalla */}
       <div>
         <AnalysisCarousel onActiva={setActiva} />
       </div>
