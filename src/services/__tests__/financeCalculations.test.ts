@@ -27,6 +27,10 @@ describe('financeCalculations Service', () => {
   });
 
   describe('parsePurchaseDate', () => {
+    it('conserva la hora de una fecha ISO (orden del registro)', () => {
+      const iso = '2026-12-22T15:42:10.000Z';
+      expect(parsePurchaseDate(iso)?.getTime()).toBe(new Date(iso).getTime());
+    });
     it('parses standard ISO date string', () => {
       const date = parsePurchaseDate('2026-09-28T14:30:00.000Z');
       expect(date).not.toBeNull();

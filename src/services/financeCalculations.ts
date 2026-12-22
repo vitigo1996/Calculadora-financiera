@@ -291,8 +291,9 @@ export function parsePurchaseDate(dateStr?: string | number, id?: string): Date 
       return new Date(year, month, day);
     }
 
-    // Formato YYYY/MM/DD o YYYY-MM-DD
-    const ymd = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+    // Formato YYYY/MM/DD o YYYY-MM-DD (solo la fecha; con hora, como en ISO, se usa la lectura nativa
+    // para no perder la hora: así el orden del registro respeta cuándo se agregó cada compra)
+    const ymd = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
     if (ymd) {
       const year = parseInt(ymd[1], 10);
       const month = parseInt(ymd[2], 10) - 1;
