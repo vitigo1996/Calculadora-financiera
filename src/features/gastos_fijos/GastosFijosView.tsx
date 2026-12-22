@@ -85,7 +85,6 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
   const [obligationMonthlyPayment, setObligationMonthlyPayment] = useState('');
   const [obligationTotalDebt, setObligationTotalDebt] = useState('');
   const [obligationPaymentDay, setObligationPaymentDay] = useState('');
-  const [obligationDeudaId, setObligationDeudaId] = useState('');
 
   // Proporción que aporta una persona
   const getPersonRatio = (personMonthlyIncome: number) => {
@@ -147,7 +146,6 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
     setObligationMonthlyPayment('');
     setObligationTotalDebt('');
     setObligationPaymentDay('');
-    setObligationDeudaId('');
     setShowObligationModal(true);
   };
 
@@ -158,7 +156,6 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
     setObligationMonthlyPayment(ob.totalAmount.toString());
     setObligationTotalDebt(ob.totalDebtBalance !== undefined ? ob.totalDebtBalance.toString() : '');
     setObligationPaymentDay(ob.paymentDay !== undefined ? ob.paymentDay.toString() : '');
-    setObligationDeudaId(ob.deudaId || '');
     setShowObligationModal(true);
   };
 
@@ -176,8 +173,7 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
         totalAmount: monthlyVal,
         totalDebtBalance: debtVal,
         paymentDay: dayVal,
-        moneda: 'COP',
-        deudaId: obligationDeudaId || undefined
+        moneda: 'COP'
       });
     } else {
       addObligation({
@@ -185,8 +181,7 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
         totalAmount: monthlyVal,
         totalDebtBalance: debtVal,
         paymentDay: dayVal,
-        moneda: 'COP',
-        deudaId: obligationDeudaId || undefined
+        moneda: 'COP'
       });
     }
     setShowObligationModal(false);
@@ -601,25 +596,6 @@ export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = 
                     options={DAY_OPTIONS}
                   />
                 </div>
-
-                {/* Deuda asociada: un abono a ella en el mes cuenta como el pago de esta cuota */}
-                {(data.deudaItems || []).some(d => d.tipo === 'por_pagar') && (
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Deuda asociada
-                    </label>
-                    <CustomSelect
-                      value={obligationDeudaId}
-                      onChange={val => setObligationDeudaId(val)}
-                      titulo="Selecciona la deuda"
-                      options={[
-                        { value: '', label: 'Ninguna' },
-                        ...(data.deudaItems || []).filter(d => d.tipo === 'por_pagar').map(d => ({ value: d.id, label: d.nombre })),
-                      ]}
-                    />
-                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Si pagas esta cuota abonando a una deuda, elígela: el análisis la dará por pagada.</p>
-                  </div>
-                )}
 
                 <div className="flex items-center gap-2 pt-3">
                   <button

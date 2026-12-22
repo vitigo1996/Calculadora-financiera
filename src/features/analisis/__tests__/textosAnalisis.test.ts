@@ -66,15 +66,19 @@ describe('textos de análisis', () => {
     expect(t).toContain('Faltan por pagar $300 en gastos fijos: Internet (día 25)');
   });
 
-  it('presupuesto: una obligación vinculada a su deuda y un gasto que contiene el nombre cuentan como pagados', () => {
+  it('presupuesto: un abono a la deuda con el mismo nombre y un gasto que contiene el nombre cuentan como pagados', () => {
     const data = make({
-      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 500, paymentDay: 5 }],
-      obligations: [{ id: 'o1', name: 'Cuota carro', totalAmount: 200, paymentDay: 8, deudaId: 'd1' }],
-      deudaItems: [{ id: 'd1', nombre: 'Crédito carro', monto: 3000, moneda: 'COP', tipo: 'por_pagar' }],
+      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 500, paymentDay: 5 }, { id: 'h2', name: 'Hipoteca', totalAmount: 900, paymentDay: 6 }],
+      obligations: [{ id: 'o1', name: 'Crédito carro', totalAmount: 200, paymentDay: 8 }],
+      deudaItems: [
+        { id: 'd1', nombre: 'Credito  carro', monto: 3000, moneda: 'COP', tipo: 'por_pagar' },
+        { id: 'd2', nombre: 'Hipoteca', monto: 90000, moneda: 'COP', tipo: 'por_pagar' },
+      ],
       expenseMovements: [
         mov({ type: 'income', amount: 2000, sourceAccountId: 'b1', date: d(1) }),
         mov({ type: 'expense', name: 'Pago arriendo marzo', amount: 500, sourceAccountId: 'b1', date: d(2) }),
         mov({ type: 'expense', name: 'Abono', amount: 200, destinationType: 'deuda', destinationId: 'd-d1', sourceAccountId: 'b1', date: d(3) }),
+        mov({ type: 'expense', name: 'Abono', amount: 900, destinationType: 'deuda', destinationId: 'd-d2', sourceAccountId: 'b1', date: d(4) }),
       ],
     } as unknown as Partial<AppFinanceData>);
     const a = analyzeFinances(data, now);

@@ -254,7 +254,7 @@ function registroDelRango(data: AppFinanceData, from: Date, to: Date, dias: numb
       gastos.push({ monto: amount, categoria: categoria(m.icon) });
       pagados.add(norm(m.name));
       if (m.destinationType === 'obligation') pagados.add(`o:${rawId(m.destinationId)}`);
-      if (m.destinationType === 'deuda') { deudasPagadas.add(rawId(m.destinationId)); pagados.add(`d:${rawId(m.destinationId)}`); abonado += amount; }
+      if (m.destinationType === 'deuda') { deudasPagadas.add(rawId(m.destinationId)); abonado += amount; }
       const fijo = esFijo(m.name) || m.destinationType === 'deuda' || m.destinationType === 'obligation';
       montos[fijo ? 'fijos' : 'variables'] += amount;
     }
@@ -317,18 +317,22 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
 
   // Pagos fijos de Vivienda y Obligaciones que no aparecen registrados en el mes (parte del principal)
   const parte = (shared?: boolean) => (shared !== false && resumen.ingresos.isShared ? resumen.ingresos.ratioPrincipal : 1);
+  // Nombres de las deudas que recibieron abono en el mes
+  const deudasAbonadas = new Set((data.deudaItems || []).filter(d => reg.deudasPagadas.has(d.id)).map(d => norm(d.nombre)));
   const pendientes = [
     ...(data.housingExpenses || []).map(h => ({ ids: [] as string[], tipo: 'vivienda' as const, name: h.name, monto: toBase(h.totalAmount || 0, h.moneda) * parte(h.isShared), dia: h.paymentDay || null })),
     ...(data.obligations || []).map(o => ({
-      ids: [`o:${o.id}`, ...(o.deudaId ? [`d:${o.deudaId}`] : [])], tipo: 'obligacion' as const,
+      ids: [`o:${o.id}`], tipo: 'obligacion' as const,
       name: o.name, monto: toBase(o.totalAmount || 0, o.moneda) * parte(o.isShared), dia: o.paymentDay || null,
     })),
   ]
     .filter(p => {
       if (!(p.monto > 0)) return false;
       const n = norm(p.name);
-      // Pagado si un gasto del mes lleva su nombre (o lo contiene) o si se abonó a su deuda asociada
-      const pagado = p.ids.some(id => reg.pagados.has(id)) || Array.from(reg.pagados).some(x => !x.includes(':') && contieneNombre(x, n));
+      // Pagado si un gasto del mes lleva su nombre (o lo contiene) o si se abonó a una deuda con el mismo nombre
+      const pagado = p.ids.some(id => reg.pagados.has(id))
+        || Array.from(reg.pagados).some(x => !x.includes(':') && contieneNombre(x, n))
+        || deudasAbonadas.has(n);
       return !pagado;
     })
     .map(p => ({ name: p.name, tipo: p.tipo, monto: p.monto, dia: p.dia, vencido: !partial || (p.dia != null && p.dia < now.getDate()) }))

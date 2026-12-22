@@ -59,7 +59,7 @@ interface FinanceContextType {
   deleteHousingExpense: (id: string) => void;
   reorderHousingExpenses: (fromIndex: number, toIndex: number) => void;
   toggleHousingShared: (id: string) => void;
-  addObligation: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean; deudaId?: string }) => void;
+  addObligation: (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean }) => void;
   updateObligation: (id: string, updated: Partial<ObligationItem>) => void;
   deleteObligation: (id: string) => void;
   reorderObligations: (fromIndex: number, toIndex: number) => void;
@@ -521,7 +521,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Obligaciones: crear, editar, eliminar y ordenar
-  const addObligation = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean; deudaId?: string }) => {
+  const addObligation = (item: { name: string; period?: PaymentPeriod; paymentDay?: number; totalAmount: number; totalDebtBalance?: number; moneda?: 'COP' | 'USD'; isShared?: boolean }) => {
     const newOb: ObligationItem = {
       id: generateId('ob'),
       isShared: item.isShared !== undefined ? item.isShared : true,

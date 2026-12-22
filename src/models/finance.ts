@@ -55,7 +55,6 @@ export interface ObligationItem {
   totalDebtBalance?: number;
   moneda?: 'COP' | 'USD';
   isShared?: boolean;
-  deudaId?: string; // Deuda asociada: un abono a ella en el mes marca la cuota como pagada
 }
 
 export interface CreditCardPurchase {
