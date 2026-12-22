@@ -207,9 +207,9 @@ describe('analyzeFinances', () => {
       ],
     } as unknown as AppFinanceData;
     const p = analyzeFinances(real, day20, 'actual').presupuesto;
-    expect(p.secciones.fijos.monto).toBe(300 + 120 + 100);
-    expect(p.secciones.variables.monto).toBe(300 + 60 + 40 + 80 + 15);  // sin el pago de tarjeta
-    expect(p.total).toBe(520 + 495);
+    expect(p.secciones.fijos.monto).toBe(300 + 120 + 100 + 60);        // 'Pago luz' contiene el nombre 'Luz'
+    expect(p.secciones.variables.monto).toBe(300 + 40 + 80 + 15);      // sin el pago de tarjeta
+    expect(p.total).toBe(580 + 435);
   });
 
   it('mes anterior: el mes calendario completo y sin proyección', () => {

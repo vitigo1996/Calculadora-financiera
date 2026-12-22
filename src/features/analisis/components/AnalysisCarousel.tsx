@@ -7,14 +7,14 @@
 // Las dos primeras permiten cambiar entre el mes actual y el mes anterior.
 // El carrusel es infinito: se puede deslizar sin fin hacia ambos lados.
 // =============================================================
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../../../context/FinanceContext';
 import { formatCurrency } from '../../../services/financeCalculations';
 import { analyzeFinances, AnalysisMonth, Status, Seccion, getAnalysisPeriod } from '../../../services/financialAdvisorService';
 import { Pie3D } from './Pie3D';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { getIconComponent } from '../../../components/ui/IconPicker';
-import { textoPresupuesto, textoRitmo, textoAhorro, textoDeudas, textoCategorias, textoPortafolio } from './textosAnalisis';
+import { textoPresupuesto, textoRitmo, textoAhorro, textoDeudas, textoCategorias, textoPortafolio, Frase, Tono } from './textosAnalisis';
 
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -92,30 +92,31 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
     }, 120);
   };
 
-  // Alto del carrusel: el de la tarjeta visible (ni espacio vacío ni contenido cortado)
-  const sectionsRef = useRef<(HTMLElement | null)[]>([]);
-  const [alto, setAlto] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    const el = sectionsRef.current[active + 1];
-    if (!el) return;
-    const medir = () => setAlto(el.offsetHeight);
-    medir();
-    const ro = new ResizeObserver(medir);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [active]);
-
   // Salta a una tarjeta al tocar su punto
   const goTo = (i: number) => {
     const el = scrollRef.current;
     if (el) el.scrollTo({ left: (i + 1) * el.clientWidth, behavior: 'smooth' });
   };
 
-  // Texto de análisis al pie de cada gráfico
-  const nota = (frases: string[]) => frases.length === 0 ? null : (
-    <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700/60 space-y-1.5">
-      {frases.map((f, i) => (
-        <p key={i} className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">{f}</p>
+  // Texto de análisis al pie de cada gráfico: un emoji por el tono de cada frase y las cifras coloreadas
+  const EMOJI: Record<Tono, string> = { bien: '✅', alerta: '⚠️', mal: '🔴', info: '📊', consejo: '💡' };
+  const COLOR_CIFRA: Record<string, string> = {
+    '+': 'text-emerald-600 dark:text-emerald-400',
+    '-': 'text-rose-600 dark:text-rose-400',
+    '!': 'text-amber-600 dark:text-amber-400',
+    '=': 'text-slate-900 dark:text-white',
+  };
+  const pintar = (texto: string) => texto.split(/(⟦[+\-!=][^⟧]*⟧)/).map((parte, i) => {
+    const m = parte.match(/^⟦([+\-!=])([^⟧]*)⟧$/);
+    return m ? <span key={i} className={`font-bold ${COLOR_CIFRA[m[1]]}`}>{m[2]}</span> : parte;
+  });
+  const nota = (frases: Frase[]) => frases.length === 0 ? null : (
+    <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700/60 space-y-2">
+      {frases.map((fr, i) => (
+        <p key={i} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+          <span aria-hidden className="flex-shrink-0">{EMOJI[fr.tono]}</span>
+          <span>{pintar(fr.texto)}</span>
+        </p>
       ))}
     </div>
   );
@@ -530,19 +531,18 @@ export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({
   const slides = [slideFinanzas, slideCategorias, slidePortafolio];
   const track = [slides[N - 1], ...slides, slides[0]];
 
-  // Su alto se ajusta a la tarjeta visible; se desliza con toda la pantalla
+  // Alto fijo: si una tarjeta tiene más contenido, se desliza dentro de ella
   return (
     <div className="flex flex-col">
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory transition-[height] duration-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ height: alto }}
+        className="flex h-[480px] overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Pista: [clon de la última, ...tarjetas, clon de la primera] para deslizar sin fin */}
         {track.map((slide, i) => (
-          <section key={i} ref={el => { sectionsRef.current[i] = el; }} className="w-full flex-shrink-0 snap-center snap-always p-4 space-y-3">
+          <section key={i} className="w-full h-full flex-shrink-0 snap-center snap-always overflow-y-auto overscroll-contain p-4 space-y-3">
             {slide}
           </section>
         ))}

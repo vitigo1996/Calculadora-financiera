@@ -1,7 +1,7 @@
 // Pruebas de los textos de análisis (reglas que cruzan varios datos)
 import { describe, it, expect } from 'vitest';
 import { analyzeFinances } from '../../../services/financialAdvisorService';
-import { textoDeudas, textoPortafolio, textoAhorro, textoPresupuesto } from '../components/textosAnalisis';
+import { textoDeudas, textoPortafolio, textoAhorro, textoPresupuesto, Frase } from '../components/textosAnalisis';
 import { initialFinanceData } from '../../../services/defaultData';
 import { AppFinanceData } from '../../../models/finance';
 
@@ -9,6 +9,8 @@ const now = new Date(2026, 2, 10, 12);
 const money = (v: number) => `$${Math.round(v)}`;
 const d = (dia: number) => new Date(2026, 2, dia, 10).toISOString();
 const mov = (o: Record<string, unknown>) => ({ id: Math.random().toString(), name: 'x', moneda: 'COP', sourceAccountName: 'A', ...o });
+/** Texto plano de las frases, sin las marcas de color */
+const plano = (fs: Frase[]) => fs.map(f => f.texto.replace(/⟦[+\-!=]([^⟧]*)⟧/g, '$1')).join(' ');
 const make = (extra: Partial<AppFinanceData>): AppFinanceData => ({
   ...initialFinanceData, people: [], housingExpenses: [], obligations: [], creditCards: [],
   portfolioItems: [], deudaItems: [], expenseMovements: [], billeteraItems: [], ...extra,
@@ -24,7 +26,7 @@ describe('textos de análisis', () => {
       ],
       expenseMovements: [mov({ type: 'expense', amount: 100, destinationType: 'deuda', destinationId: 'd-d1', sourceAccountId: 'b', date: d(2) })],
     } as unknown as Partial<AppFinanceData>);
-    const t = textoDeudas(analyzeFinances(data, now), money).join(' ');
+    const t = plano(textoDeudas(analyzeFinances(data, now), money));
     expect(t).toContain('bola de nieve');
     expect(t).toContain('Tío, la más pequeña');
     expect(t).toContain('Te deben $70');
@@ -38,22 +40,45 @@ describe('textos de análisis', () => {
       expenseMovements: [mov({ type: 'transfer', amount: 100, sourceAccountId: 'i1', destinationType: 'account', destinationId: 'b1', date: d(3) })],
     } as unknown as Partial<AppFinanceData>);
     const a = analyzeFinances(data, now);
-    const t = textoPortafolio(a, money).join(' ');
+    const t = plano(textoPortafolio(a, money));
     expect(t).toContain('Tu dinero disponible es el de tus cuentas: $500');
     expect(t).toContain('Es poco margen');
     expect(t).toContain('fondo de emergencia está incompleto');
     expect(t).toContain('sacaste $100 de inversiones');
-    expect(textoAhorro(a, money).join(' ')).toContain('Pérdidas: sacaste $100');
+    expect(plano(textoAhorro(a, money))).toContain('Pérdidas: sacaste $100');
   });
 
-  it('presupuesto: avisa pagos fijos pendientes y si las cuentas alcanzan', () => {
+  it('presupuesto: separa lo que traías del dinero del mes y reserva los pagos fijos pendientes', () => {
     const data = make({
-      billeteraItems: [{ id: 'b1', nombre: 'Banco', saldo: 100, moneda: 'COP' }],
+      billeteraItems: [{ id: 'b1', nombre: 'Banco', saldo: 1000, moneda: 'COP' }],
       housingExpenses: [{ id: 'h1', name: 'Internet', totalAmount: 300, paymentDay: 25 }],
-      expenseMovements: [mov({ type: 'income', amount: 1000, sourceAccountId: 'b1', date: d(1) })],
+      expenseMovements: [
+        mov({ type: 'income', amount: 800, sourceAccountId: 'b1', sourceKind: 'billetera', date: d(1) }),
+        mov({ type: 'expense', name: 'Mercado', amount: 100, icon: 'mercado', sourceAccountId: 'b1', sourceKind: 'billetera', date: d(2) }),
+      ],
     } as unknown as Partial<AppFinanceData>);
-    const t = textoPresupuesto(analyzeFinances(data, now), money).join(' ');
+    const a = analyzeFinances(data, now);
+    expect(a.dinero).toMatchObject({ traias: 300, entro: 800, salio: 100, quedaMes: 700 });
+    const t = plano(textoPresupuesto(a, money));
+    expect(t).toContain('traías $300 en tus cuentas de meses anteriores');
+    expect(t).toContain('quedan $700');
+    expect(t).toContain('reserva $300 para los pagos fijos que faltan; te quedarían $400');
     expect(t).toContain('Faltan por pagar $300 en gastos fijos: Internet (día 25)');
-    expect(t).toContain('te faltarían $200');
+  });
+
+  it('presupuesto: una obligación vinculada a su deuda y un gasto que contiene el nombre cuentan como pagados', () => {
+    const data = make({
+      housingExpenses: [{ id: 'h1', name: 'Arriendo', totalAmount: 500, paymentDay: 5 }],
+      obligations: [{ id: 'o1', name: 'Cuota carro', totalAmount: 200, paymentDay: 8, deudaId: 'd1' }],
+      deudaItems: [{ id: 'd1', nombre: 'Crédito carro', monto: 3000, moneda: 'COP', tipo: 'por_pagar' }],
+      expenseMovements: [
+        mov({ type: 'income', amount: 2000, sourceAccountId: 'b1', date: d(1) }),
+        mov({ type: 'expense', name: 'Pago arriendo marzo', amount: 500, sourceAccountId: 'b1', date: d(2) }),
+        mov({ type: 'expense', name: 'Abono', amount: 200, destinationType: 'deuda', destinationId: 'd-d1', sourceAccountId: 'b1', date: d(3) }),
+      ],
+    } as unknown as Partial<AppFinanceData>);
+    const a = analyzeFinances(data, now);
+    expect(a.presupuesto.pendientes).toEqual([]);
+    expect(plano(textoPresupuesto(a, money))).toContain('Todos tus pagos fijos del mes aparecen registrados');
   });
 });

@@ -19,6 +19,8 @@
 //    registrado en el mes, con la proyección de su saldo al ritmo del abono del mes.
 //  - Portafolio: saldo por tipo de activo (ahorro, inversión, fondo de emergencia),
 //    dinero disponible en las cuentas y meses del presupuesto que cubre cada uno.
+//  - Dinero del mes: lo que traías en las cuentas de meses anteriores y lo que
+//    entró y salió de ellas en el mes (incluidos pagos de tarjeta y abonos).
 //  - Mes anterior: los mismos totales del mes previo, para comparar.
 // Montos en la moneda base de la app.
 // =============================================================
@@ -58,6 +60,14 @@ interface FinancialAnalysis {
   ingresoBase: number;           // Ingresos registrados en el mes (base de los porcentajes)
   ingresoPerfil: number;         // Ingreso mensual configurado en Perfil (persona principal)
   cuentas: number;               // Saldo total de las cuentas hoy (dinero disponible)
+  dinero: {                      // Movimiento de las cuentas en el mes analizado
+    traias: number;              // Saldo aproximado de las cuentas al empezar el mes
+    entro: number;               // Ingresos a las cuentas y dinero sacado del portafolio
+    entroPortafolio: number;     // De lo anterior, lo sacado del portafolio
+    salio: number;               // Todo lo que salió de las cuentas: gastos, pagos de tarjeta, abonos y ahorro
+    pagosTarjeta: number;        // De lo anterior, pagos a tarjetas
+    quedaMes: number;            // entro − salio
+  };
   categorias: CategorySpend[];   // Gasto por categoría (diapositiva "Gastos del mes")
   gastosDetalle: {
     hormiga: { label: string; id: string; cantidad: number; total: number; promedio: number } | null;
@@ -67,7 +77,8 @@ interface FinancialAnalysis {
   presupuesto: {
     secciones: Record<Seccion, { monto: number; pct: number; meta: number; status: Status }>; // pct: parte de los ingresos del mes
     total: number;               // Suma de los tres grupos
-    pendientes: { name: string; monto: number; dia: number | null; vencido: boolean }[]; // Pagos fijos sin registrar en el mes
+    pendientes: { name: string; tipo: 'vivienda' | 'obligacion'; monto: number; dia: number | null; vencido: boolean }[]; // Pagos fijos sin registrar en el mes
+    fijosConfigurados: number;   // Cantidad de gastos de Vivienda y Obligaciones
   };
   ritmo: {
     ingresos: number;            // Ingresos registrados en el mes
@@ -164,7 +175,10 @@ function kinds(data: AppFinanceData, mov: ExpenseMovement): { src: 'billetera' |
 /** Id sin prefijo de deuda/obligación ('o-123' → '123'). */
 const rawId = (id?: string) => (id && /^[do]-/.test(id) ? id.slice(2) : id || '');
 
-const norm = (t?: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const norm = (t?: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** El texto contiene el nombre como palabras completas ('pago arriendo dic' contiene 'arriendo'). */
+const contieneNombre = (texto: string, nombre: string) => !!nombre && ` ${texto} `.includes(` ${nombre} `);
 
 /** Estado de un valor que debe alcanzar la meta. */
 const statusMin = (pct: number, meta: number): Status => (pct >= meta ? 'good' : pct >= meta / 2 ? 'warn' : 'bad');
@@ -177,8 +191,8 @@ function registroDelRango(data: AppFinanceData, from: Date, to: Date, dias: numb
 
   // Necesidades y gastos fijos: coincide por nombre con un gasto de Vivienda u Obligaciones,
   // o es un pago a deudas/obligaciones; el resto va a gastos variables.
-  const fijosNombres = new Set([...(data.housingExpenses || []), ...(data.obligations || [])].map(h => norm(h.name)).filter(Boolean));
-  const esFijo = (nombre?: string) => fijosNombres.has(norm(nombre));
+  const fijosNombres = [...(data.housingExpenses || []), ...(data.obligations || [])].map(h => norm(h.name)).filter(Boolean);
+  const esFijo = (nombre?: string) => { const n = norm(nombre); return fijosNombres.some(f => contieneNombre(n, f)); };
   const tipoActivo = new Map((data.portfolioItems || []).map(p => [p.id, p.tipo && ['ahorro', 'inversion', 'emergencia'].includes(p.tipo) ? p.tipo : 'ahorro'] as const));
 
   const montos: Record<Seccion, number> = { fijos: 0, variables: 0, ahorro: 0 };
@@ -190,6 +204,7 @@ function registroDelRango(data: AppFinanceData, from: Date, to: Date, dias: numb
   const deudasPagadas = new Set<string>();
   const port = { neto: 0, entradas: 0, rendimientos: 0, perdidas: 0, perdidasPorTipo: { ahorro: 0, inversion: 0, emergencia: 0 } as PorTipo };
   let abonado = 0;
+  const caja = { entro: 0, entroPortafolio: 0, salio: 0, pagosTarjeta: 0 }; // Entradas y salidas de las cuentas
   let primerAporteDia: number | null = null;
   let primerIngresoDia: number | null = null;
   let tarjeta = 0;
@@ -211,6 +226,16 @@ function registroDelRango(data: AppFinanceData, from: Date, to: Date, dias: numb
     const type = m.type || 'expense';
     const { src, dst } = kinds(data, m);
 
+    // Dinero que entra o sale de las cuentas
+    if (type === 'income') { if (src === 'billetera') caja.entro += amount; }
+    else if (type === 'transfer') {
+      if (src === 'portfolio' && dst === 'billetera') { caja.entro += amount; caja.entroPortafolio += amount; }
+      else if (src === 'billetera' && dst === 'portfolio') caja.salio += amount;
+    } else if (src === 'billetera') {
+      caja.salio += amount;
+      if (m.destinationType === 'card') caja.pagosTarjeta += amount;
+    }
+
     if (type === 'income') {
       ingresosDia[dayIdx(d)] += amount;
       if (primerIngresoDia == null || d.getDate() < primerIngresoDia) primerIngresoDia = d.getDate();
@@ -229,7 +254,7 @@ function registroDelRango(data: AppFinanceData, from: Date, to: Date, dias: numb
       gastos.push({ monto: amount, categoria: categoria(m.icon) });
       pagados.add(norm(m.name));
       if (m.destinationType === 'obligation') pagados.add(`o:${rawId(m.destinationId)}`);
-      if (m.destinationType === 'deuda') { deudasPagadas.add(rawId(m.destinationId)); abonado += amount; }
+      if (m.destinationType === 'deuda') { deudasPagadas.add(rawId(m.destinationId)); pagados.add(`d:${rawId(m.destinationId)}`); abonado += amount; }
       const fijo = esFijo(m.name) || m.destinationType === 'deuda' || m.destinationType === 'obligation';
       montos[fijo ? 'fijos' : 'variables'] += amount;
     }
@@ -254,7 +279,7 @@ function registroDelRango(data: AppFinanceData, from: Date, to: Date, dias: numb
   const acumular = (arr: number[]) => arr.reduce<number[]>((out, v, i) => { out.push((out[i - 1] || 0) + v); return out; }, []);
   montos.ahorro = Math.max(0, port.neto);
   return {
-    montos, ingresosDia, gastosDia, gastos, porCuenta, pagados, deudasPagadas, port, abonado,
+    montos, ingresosDia, gastosDia, gastos, porCuenta, pagados, deudasPagadas, port, abonado, caja,
     primerAporteDia, primerIngresoDia, tarjeta, enCuotas,
     ingresosAcum: acumular(ingresosDia),
     gastosAcum: acumular(gastosDia),
@@ -293,11 +318,20 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   // Pagos fijos de Vivienda y Obligaciones que no aparecen registrados en el mes (parte del principal)
   const parte = (shared?: boolean) => (shared !== false && resumen.ingresos.isShared ? resumen.ingresos.ratioPrincipal : 1);
   const pendientes = [
-    ...(data.housingExpenses || []).map(h => ({ id: '', name: h.name, monto: toBase(h.totalAmount || 0, h.moneda) * parte(h.isShared), dia: h.paymentDay || null })),
-    ...(data.obligations || []).map(o => ({ id: `o:${o.id}`, name: o.name, monto: toBase(o.totalAmount || 0, o.moneda) * parte(o.isShared), dia: o.paymentDay || null })),
+    ...(data.housingExpenses || []).map(h => ({ ids: [] as string[], tipo: 'vivienda' as const, name: h.name, monto: toBase(h.totalAmount || 0, h.moneda) * parte(h.isShared), dia: h.paymentDay || null })),
+    ...(data.obligations || []).map(o => ({
+      ids: [`o:${o.id}`, ...(o.deudaId ? [`d:${o.deudaId}`] : [])], tipo: 'obligacion' as const,
+      name: o.name, monto: toBase(o.totalAmount || 0, o.moneda) * parte(o.isShared), dia: o.paymentDay || null,
+    })),
   ]
-    .filter(p => p.monto > 0 && !reg.pagados.has(norm(p.name)) && !(p.id && reg.pagados.has(p.id)))
-    .map(p => ({ name: p.name, monto: p.monto, dia: p.dia, vencido: !partial || (p.dia != null && p.dia < now.getDate()) }))
+    .filter(p => {
+      if (!(p.monto > 0)) return false;
+      const n = norm(p.name);
+      // Pagado si un gasto del mes lleva su nombre (o lo contiene) o si se abonó a su deuda asociada
+      const pagado = p.ids.some(id => reg.pagados.has(id)) || Array.from(reg.pagados).some(x => !x.includes(':') && contieneNombre(x, n));
+      return !pagado;
+    })
+    .map(p => ({ name: p.name, tipo: p.tipo, monto: p.monto, dia: p.dia, vencido: !partial || (p.dia != null && p.dia < now.getDate()) }))
     .sort((a, b) => (a.dia ?? 99) - (b.dia ?? 99));
 
   // ---------- Ritmo: día de mayor gasto ----------
@@ -375,6 +409,15 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
   const categoriasAnt = getCategorySpendingBetween(data, pa.from, pa.to, true)
     .reduce<Record<string, number>>((o, c) => ({ ...o, [c.id]: c.total }), {});
 
+  // ---------- Dinero del mes: lo que traías y lo que entró y salió de las cuentas ----------
+  const cuentas = (data.billeteraItems || []).reduce((s, b) => s + toBase(b.saldo || 0, b.moneda), 0);
+  let flujoHastaHoy = reg.caja.entro - reg.caja.salio;
+  if (offset > 0) {
+    const pAct = periodo(now, 0);
+    const act = registroDelRango(data, pAct.from, pAct.to, now.getDate()).caja;
+    flujoHastaHoy += act.entro - act.salio;
+  }
+
   // ---------- Portafolio por tipo de activo (sin tipo = ahorro) ----------
   const porTipo: PorTipo = { ahorro: 0, inversion: 0, emergencia: 0 };
   for (const it of data.portfolioItems || []) porTipo[it.tipo && it.tipo in porTipo ? it.tipo : 'ahorro'] += toBase(it.saldo, it.moneda);
@@ -391,10 +434,18 @@ export function analyzeFinances(data: AppFinanceData, now: Date = new Date(), mo
     diasTranscurridos: dias,
     ingresoBase: base,
     ingresoPerfil: resumen.ingresos.principal,
-    cuentas: (data.billeteraItems || []).reduce((s, b) => s + toBase(b.saldo || 0, b.moneda), 0),
+    cuentas,
+    dinero: {
+      traias: cuentas - flujoHastaHoy,
+      entro: reg.caja.entro,
+      entroPortafolio: reg.caja.entroPortafolio,
+      salio: reg.caja.salio,
+      pagosTarjeta: reg.caja.pagosTarjeta,
+      quedaMes: reg.caja.entro - reg.caja.salio,
+    },
     categorias,
     gastosDetalle: { hormiga, tarjeta: reg.tarjeta, enCuotas: reg.enCuotas },
-    presupuesto: { secciones, total: totalPres, pendientes },
+    presupuesto: { secciones, total: totalPres, pendientes, fijosConfigurados: (data.housingExpenses || []).length + (data.obligations || []).length },
     ritmo: {
       ingresos,
       gastos,
