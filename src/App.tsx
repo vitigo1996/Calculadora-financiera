@@ -216,6 +216,7 @@ const AppContent: React.FC = () => {
             onClose={() => setSheetOpen(false)}
             onExited={() => setSheet(null)}
             onBack={subNav ? subNav.back : undefined}
+            desde={sheet === 'billetera' ? 'arriba' : 'abajo'}
           >
             <NavContext.Provider value={setSubNav}>
               {renderSheet()}

@@ -18,7 +18,10 @@ import { getIconComponent } from '../../../components/ui/IconPicker';
 const SLIDES = ['Análisis de finanzas', 'Gastos del mes', 'Portafolio'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-export const AnalysisCarousel: React.FC = () => {
+/** Título de la tarjeta visible (lo muestra el encabezado de la sección) */
+export const tituloTarjeta = (i: number) => (i === 0 ? 'Análisis' : SLIDES[i]);
+
+export const AnalysisCarousel: React.FC<{ onActiva?: (i: number) => void }> = ({ onActiva }) => {
   const { data, summary, baseCurrency, hideBalances } = useFinance();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -73,6 +76,7 @@ export const AnalysisCarousel: React.FC = () => {
     const real = (pos - 1 + N) % N;
     activeRef.current = real;
     setActive(real);
+    onActiva?.(real);
     // Cuando el deslizamiento termina sobre un clon, salta a la tarjeta real
     window.clearTimeout(settleTimer.current);
     settleTimer.current = window.setTimeout(() => {
@@ -512,11 +516,6 @@ export const AnalysisCarousel: React.FC = () => {
   // Su alto se ajusta a la tarjeta visible; se desliza con toda la pantalla
   return (
     <div className="flex flex-col">
-      {/* Título de la tarjeta visible */}
-      <div className="px-4 pt-3 flex items-center justify-between gap-2 min-h-[30px]">
-        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">{active === 0 ? 'Análisis' : SLIDES[active]}</p>
-      </div>
-
       {/* Contenedor deslizable con ajuste por tarjeta */}
       <div
         ref={scrollRef}

@@ -4,8 +4,6 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   ArrowLeftRight,
-  ShoppingBag,
-  CreditCard,
   Mic,
   Square,
   Loader2,
@@ -290,8 +288,10 @@ export const MovementModal: React.FC<MovementModalProps> = ({
         : movementSourceId ||
           (data.billeteraItems[0] ? `billetera:${data.billeteraItems[0].id}` : '');
 
-    const defaultName =
-      movementType === 'expense'
+    // Sin concepto: si va a una tarjeta, una deuda o es una transferencia, el concepto es ese destino
+    const defaultName = destName
+      ? destName
+      : movementType === 'expense'
         ? 'Gasto'
         : movementType === 'income'
         ? 'Ingreso'
@@ -328,31 +328,8 @@ export const MovementModal: React.FC<MovementModalProps> = ({
           </div>
 
           <form onSubmit={handleSaveMovement} className="space-y-3">
-            {/* Izquierda: concepto, categoría y monto. Derecha: tipo, origen y destino */}
+            {/* Izquierda: tipo, origen y destino. Derecha: categoría, concepto y monto */}
             <div className="grid grid-cols-2 gap-x-2 gap-y-3 items-start">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Concepto
-                </label>
-                <input
-                  type="text"
-                  value={movementName}
-                  onChange={e => {
-                    const val = e.target.value;
-                    setMovementName(val);
-                    autoIcon(val, movementType);
-                  }}
-                  placeholder={
-                    movementType === 'expense'
-                      ? 'Ej. Supermercado, Almuerzo, Transporte'
-                      : movementType === 'income'
-                      ? 'Ej. Salario, Rendimiento, Pago de amigo'
-                      : 'Ej. Retiro de cajero, Transferencia a bolsillo'
-                  }
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
               {/* Tipo detectado: se toca para cambiarlo */}
               <div className="relative">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
@@ -369,7 +346,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                   <ChevronDown className={`w-3.5 h-3.5 ml-auto flex-shrink-0 transition-transform ${tipoAbierto ? 'rotate-180' : ''}`} />
                 </button>
                 {tipoAbierto && (
-                  <div className="absolute right-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl ventana p-1">
+                  <div className="absolute left-0 top-full mt-1.5 z-10 w-48 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl ventana p-1">
                     {(Object.keys(TIPOS) as (keyof typeof TIPOS)[]).map(t => (
                       <button
                         key={t}
@@ -417,15 +394,13 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                     options={[
                       {
                         value: 'general',
-                        label: 'Ingreso General',
-                        group: 'General',
-                        icon: ShoppingBag
+                        label: 'General',
+                        group: 'General'
                       },
                       ...deudasPorCobrar.map(d => ({
                         value: `deuda:${d.id}`,
                         label: `${d.nombre}${d.monto !== undefined && d.monto > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(d.monto, d.moneda)})` : ''}`,
-                        group: 'Deudas a favor',
-                        icon: CreditCard
+                        group: 'Deudas a favor'
                       }))
                     ]}
                   />
@@ -463,8 +438,7 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                         ? data.creditCards.map(c => ({
                             value: `tarjeta:${c.id}`,
                             label: c.name,
-                            group: 'Tarjetas de Crédito',
-                            icon: CreditCard
+                            group: 'Tarjetas de Crédito'
                           }))
                         : [])
                     ]}
@@ -472,14 +446,28 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                 )}
               </div>
 
-              <AmountCalculatorInput
-                label="Monto"
-                value={movementAmount}
-                onChange={setMovementAmount}
-                placeholder="0"
-                required
-                calculadora={false}
-              />
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Concepto
+                </label>
+                <input
+                  type="text"
+                  value={movementName}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setMovementName(val);
+                    autoIcon(val, movementType);
+                  }}
+                  placeholder={
+                    movementType === 'expense'
+                      ? 'Ej. Supermercado, Almuerzo, Transporte'
+                      : movementType === 'income'
+                      ? 'Ej. Salario, Rendimiento, Pago de amigo'
+                      : 'Ej. Retiro de cajero, Transferencia a bolsillo'
+                  }
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-slate-800 dark:text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
 
               {/* Destino (no aplica a compras con tarjeta) */}
               {!isCardSource && (
@@ -495,24 +483,21 @@ export const MovementModal: React.FC<MovementModalProps> = ({
                     options={[
                       {
                         value: 'none',
-                        label: 'Gasto General',
-                        group: 'General',
-                        icon: ShoppingBag
+                        label: 'General',
+                        group: 'General'
                       },
                       ...data.creditCards.map(c => {
                         const deuda = calculateCardPurchasesTotal(c);
                         return {
                           value: `card:${c.id}`,
                           label: `${c.name}${deuda > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(deuda, c.moneda)})` : ''}`,
-                          group: 'Tarjetas de Crédito',
-                          icon: CreditCard
+                          group: 'Tarjetas de Crédito'
                         };
                       }),
                       ...deudasPorPagar.map(d => ({
                         value: `deuda:${d.id}`,
                         label: `${d.nombre}${d.monto !== undefined && d.monto > 0 ? ` (${hideBalances ? '••••••' : formatCurrency(d.monto, d.moneda)})` : ''}`,
-                        group: 'Deudas por pagar',
-                        icon: CreditCard
+                        group: 'Deudas por pagar'
                       }))
                     ]}
                   />
@@ -561,6 +546,17 @@ export const MovementModal: React.FC<MovementModalProps> = ({
               </div>
 
               )}
+              {/* Monto: siempre en la columna derecha (aunque no haya destino) */}
+              <div className="col-start-2">
+                <AmountCalculatorInput
+                  label="Monto"
+                  value={movementAmount}
+                  onChange={setMovementAmount}
+                  placeholder="0"
+                  required
+                  calculadora={false}
+                />
+              </div>
             </div>
 
             {/* Compra con tarjeta: número de cuotas en lugar de destino */}

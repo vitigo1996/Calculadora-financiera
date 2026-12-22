@@ -190,6 +190,20 @@
     0 -30px 70px -20px rgba(0, 0, 0, 0.85);
 }
 
+/* Ventana que baja desde la barra de saldos: canto grueso abajo y sombra hacia abajo */
+.ventana-arriba {
+  border-bottom: 5px solid rgb(148 163 184);
+  box-shadow:
+    0 10px 30px -4px rgba(15, 23, 42, 0.4),
+    0 30px 70px -20px rgba(15, 23, 42, 0.5);
+}
+.dark .ventana-arriba {
+  border-bottom-color: rgb(2 6 23);
+  box-shadow:
+    0 10px 30px -4px rgba(0, 0, 0, 0.7),
+    0 30px 70px -20px rgba(0, 0, 0, 0.85);
+}
+
 /* Gráfica que se dibuja de izquierda a derecha */
 @keyframes dibujarGrafica {
   from { clip-path: inset(0 100% 0 0); }

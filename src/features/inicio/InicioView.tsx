@@ -104,8 +104,9 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
 
   return (
     <div className="space-y-5 pb-2">
-      {/* Encabezado fijo arriba, con su propio tono: botón del menú y, a la derecha, el saldo de cada cuenta */}
-      <header className="sticky top-0 z-30 -mx-1 -mt-3 pl-1 pr-3 pt-2 pb-2 flex items-center gap-2 bg-blue-50 dark:bg-slate-800 border-b border-blue-100 dark:border-slate-700/70 rounded-b-3xl shadow-sm">
+      {/* Encabezado fijo arriba, con su propio tono: botón del menú y, a la derecha, el saldo de cada cuenta.
+          Al tocar los saldos se abre Cuentas, que crece desde esta barra */}
+      <header data-barra-saldos className="sticky top-0 z-30 -mx-1 -mt-3 pl-1 pr-3 pt-2 pb-2 flex items-center gap-2 bg-blue-50 dark:bg-slate-800 border-b border-blue-100 dark:border-slate-700/70 rounded-b-3xl shadow-sm">
         <button
           type="button"
           onClick={onMenu}
@@ -115,11 +116,18 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
         >
           <Menu className="w-7 h-7" />
         </button>
-        {cuentas.length === 0 ? (
-          <p className="flex-1 text-right text-xs text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
-        ) : (
-          <SaldosCuentas cuentas={cuentas} oculto={hideBalances} />
-        )}
+        <button
+          type="button"
+          onClick={() => onOpen('billetera')}
+          aria-label="Abrir cuentas"
+          className="flex-1 min-w-0 flex self-stretch items-center text-right"
+        >
+          {cuentas.length === 0 ? (
+            <p className="flex-1 text-right text-xs text-slate-500 dark:text-slate-400">Aún no tienes cuentas. Agrégalas en Cuentas.</p>
+          ) : (
+            <SaldosCuentas cuentas={cuentas} oculto={hideBalances} />
+          )}
+        </button>
       </header>
 
       {/* Gráfica del dinero en las cuentas, con su regla, las fechas y los períodos arriba a la derecha */}

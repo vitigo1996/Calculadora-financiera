@@ -148,21 +148,12 @@ export const CustomSelect = <T extends string | number>({
               <div
                 key={gIdx}
                 className={
+                  // Los grupos se separan solo con una línea (sin título)
                   gIdx > 0 && g.group
-                    ? 'pt-2 mt-1 border-t border-slate-100 dark:border-slate-800/80 space-y-1'
+                    ? 'pt-2 mt-1 border-t border-slate-200 dark:border-slate-700/80 space-y-1'
                     : 'space-y-1'
                 }
               >
-                {g.group && (
-                  <div className="px-1.5 pt-1 pb-0.5">
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/90 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/70 shadow-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 flex-shrink-0" />
-                      <span className="text-[11px] font-black uppercase tracking-wider text-blue-900 dark:text-blue-200">
-                        {g.group}
-                      </span>
-                    </div>
-                  </div>
-                )}
                 {g.items.map(opt => {
                   const isSelected = String(opt.value) === String(value);
                   const OptIcon = opt.icon;
