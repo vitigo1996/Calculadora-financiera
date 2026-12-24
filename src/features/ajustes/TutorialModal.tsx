@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { X, ChevronLeft, ChevronRight, GraduationCap } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
-type Seccion = 'Movimientos' | 'Presupuesto' | 'Análisis' | 'Ajustes';
+type Seccion = 'Inicio' | 'Movimientos' | 'Presupuesto' | 'Análisis' | 'Menú';
 
 interface Paso {
   img: string;
@@ -16,24 +16,24 @@ interface Paso {
 }
 
 const PASOS: Paso[] = [
-  { img: '01-inicio', seccion: 'Movimientos', titulo: 'Bienvenido a Mis Finanzas', texto: 'Te ayuda a saber cuánto dinero tienes, en qué lo gastas y cuánto debes pagar. Muévete con las cuatro pestañas de abajo.' },
-  { img: '02-cuentas', seccion: 'Movimientos', titulo: 'Tus cuentas', texto: 'Crea una cuenta por cada lugar donde tienes dinero: efectivo, banco o app. Toca + para agregar una.' },
-  { img: '03-registrar', seccion: 'Movimientos', titulo: 'Anota cada movimiento', texto: 'Toca + en Registro. Elige Gasto si sale dinero, Ingreso si entra o Transferencia si lo pasas entre cuentas. Escribe el concepto y el monto.' },
-  { img: '04-historial', seccion: 'Movimientos', titulo: 'Tu historial', texto: 'Aquí queda todo lo que anotas, y el saldo de tus cuentas se actualiza solo. Usa los filtros para buscar por categoría o fecha.' },
-  { img: '05-deudas', seccion: 'Movimientos', titulo: 'Deudas', texto: 'Anota lo que debes (Debo) y lo que te deben (Me deben). El monto baja cuando registras un pago.' },
-  { img: '06-presupuesto', seccion: 'Presupuesto', titulo: 'Presupuesto', texto: 'Lo que tienes que pagar cada mes: vivienda, cuotas y tarjetas. Toca cada uno para agregar o cambiar sus pagos.' },
-  { img: '07-quincenas', seccion: 'Presupuesto', titulo: 'Mitad y Fin de Mes', texto: 'Te dice cuánto separar de cada quincena según el día de pago de cada gasto. Toca el ojo para ver el detalle.' },
-  { img: '08-vivienda', seccion: 'Presupuesto', titulo: 'Vivienda y Obligaciones', texto: 'Agrega los gastos fijos de tu casa con su valor y su día de pago. Obligaciones funciona igual para créditos y cuotas.' },
-  { img: '09-tarjetas', seccion: 'Presupuesto', titulo: 'Tarjetas', texto: 'Ves cuánto pagar este mes, cuánto debes en total y tu cupo disponible. Las compras y los pagos se anotan en Registro.' },
-  { img: '10-suscripciones', seccion: 'Presupuesto', titulo: 'Suscripciones', texto: 'Con este botón ves tus pagos que se repiten, como plataformas o apps. No suman al presupuesto.' },
-  { img: '11-portafolio', seccion: 'Presupuesto', titulo: 'Portafolio', texto: 'Tus ahorros e inversiones. Para llevar dinero aquí, haz una transferencia en Registro.' },
-  { img: '12-analisis', seccion: 'Análisis', titulo: 'Análisis', texto: 'Un resumen del mes con lo que registraste. Toca un cuadro para ver su detalle.' },
-  { img: '13-gastos-mes', seccion: 'Análisis', titulo: 'Gastos del mes', texto: 'Desliza para ver en qué gastaste más y cómo se reparte tu portafolio.' },
-  { img: '14-ingresos', seccion: 'Ajustes', titulo: 'Tu ingreso', texto: 'En Ajustes → Perfil → Ingresos escribe cuánto ganas al mes. Es la base del análisis.' },
-  { img: '15-respaldo', seccion: 'Ajustes', titulo: 'Respaldo', texto: 'Tus datos solo están en este teléfono. Exporta un respaldo de vez en cuando para no perderlos.' },
+  { img: '01-inicio', seccion: 'Inicio', titulo: 'Bienvenido', texto: 'Arriba ves el saldo de cada cuenta. Debajo, la gráfica de tu saldo total, tus últimos movimientos, los accesos a Cuentas, Deudas, Presupuesto y Portafolio, y el análisis del mes.' },
+  { img: '02-cuentas', seccion: 'Inicio', titulo: 'Cuentas', texto: 'Crea una cuenta por cada lugar donde tienes dinero: efectivo, banco o app. El saldo cambia solo con lo que registras.' },
+  { img: '03-registrar', seccion: 'Movimientos', titulo: 'Registrar', texto: 'Toca + y elige Gasto, Ingreso o Transferencia. Escribe el concepto y el monto, y elige la cuenta. La categoría se sugiere sola.' },
+  { img: '04-dictar', seccion: 'Movimientos', titulo: 'Dictar', texto: 'Con Dictar movimiento lo dices en voz alta y los datos se llenan solos.' },
+  { img: '05-movimientos', seccion: 'Movimientos', titulo: 'Lista de movimientos', texto: 'Toca Movimientos en el inicio para verlos todos. Fíltralos por tiempo, categoría, tarjeta o ingresos. Si editas o eliminas uno, el saldo se ajusta solo.' },
+  { img: '06-deudas', seccion: 'Movimientos', titulo: 'Deudas', texto: 'Anota lo que debes (Debo) y lo que te deben (Me deben). Para abonar, registra un gasto con la deuda como destino.' },
+  { img: '07-presupuesto', seccion: 'Presupuesto', titulo: 'Presupuesto', texto: 'Lo que pagas cada mes: Vivienda, Obligaciones y Tarjetas. Mitad y Fin de Mes te dicen cuánto separar de cada quincena. Aquí no se registran pagos.' },
+  { img: '08-vivienda', seccion: 'Presupuesto', titulo: 'Vivienda y Obligaciones', texto: 'Agrega cada gasto con su valor y su día de pago. Cuando pagues, regístralo en Movimientos con el mismo nombre para que el análisis lo dé por pagado.' },
+  { img: '09-tarjetas', seccion: 'Presupuesto', titulo: 'Tarjetas', texto: 'Ves el pago del mes, la deuda total y el cupo. Una compra es un gasto con la tarjeta como origen; un pago, un gasto con la tarjeta como destino.' },
+  { img: '10-portafolio', seccion: 'Presupuesto', titulo: 'Portafolio', texto: 'Tus activos de tipo Ahorro, Inversión o Fondo de emergencia. Lleva o saca dinero con una transferencia.' },
+  { img: '11-analisis', seccion: 'Análisis', titulo: 'Análisis del mes', texto: 'Elige el mes actual o el anterior y toca Presupuesto, Ritmo, Ahorro o Deudas. Cada uno trae una explicación: ✅ bien, ⚠️ cuidado, 🔴 mal, 💡 consejo, y las cifras en verde, ámbar o rojo.' },
+  { img: '12-deslizar', seccion: 'Análisis', titulo: 'Desliza a los lados', texto: 'Verás tus gastos del mes por categoría con consejos, y tu portafolio: dinero disponible, fondo de emergencia e inversiones.' },
+  { img: '13-perfil', seccion: 'Menú', titulo: 'Perfil', texto: 'Abre ☰ → Perfil y escribe tu ingreso mensual: es la base del análisis. Si compartes gastos, elige el método de reparto.' },
+  { img: '14-apariencia', seccion: 'Menú', titulo: 'Apariencia', texto: 'En ☰ cambias el modo claro u oscuro, el tema de colores y la moneda, y puedes ocultar los saldos.' },
+  { img: '15-respaldo', seccion: 'Menú', titulo: 'Respaldo', texto: 'Tus datos solo están en este teléfono. Exporta un respaldo de vez en cuando para no perderlos.' },
 ];
 
-const SECCIONES: Seccion[] = ['Movimientos', 'Presupuesto', 'Análisis', 'Ajustes'];
+const SECCIONES: Seccion[] = ['Inicio', 'Movimientos', 'Presupuesto', 'Análisis', 'Menú'];
 
 export const TutorialModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
   const [i, setI] = useState(0);
@@ -64,13 +64,13 @@ export const TutorialModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
             </button>
           </div>
 
-          <div className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <div className="flex gap-0.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
             {SECCIONES.map(s => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setI(PASOS.findIndex(p => p.seccion === s))}
-                className={`flex-auto px-1.5 py-1.5 rounded-lg text-[11px] whitespace-nowrap font-semibold transition-colors ${
+                className={`flex-auto px-0.5 min-[360px]:px-1 py-1.5 rounded-lg text-[10px] min-[360px]:text-[11px] whitespace-nowrap font-semibold transition-colors ${
                   paso.seccion === s
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
