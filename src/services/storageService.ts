@@ -64,7 +64,7 @@ export const StorageService = {
     const { default: writeExcelFile } = await import('write-excel-file/browser');
     const sheets: { sheet: string; data: (string | number)[][] }[] = [];
 
-    // 1. Sheet: Billetera
+    // 1. Hoja: Cuentas
     const billeteraRows = (data.billeteraItems || []).map(b => ({
       Cuenta: b.nombre,
       Saldo: b.saldo
@@ -115,7 +115,7 @@ export const StorageService = {
     sheets.push({ sheet: 'Tarjetas', data: toRows(tarjetasRows.length > 0 ? tarjetasRows : [{ Tarjeta: 'Sin tarjetas', DiaCorte: '', DiaPago: '', CupoTotal: 0, CorteFijado: '' }]) });
 
     // 7. Sheet: Movimientos
-    // Origen y destino como se muestran en Registro (en un ingreso, la cuenta es el destino)
+    // Origen y destino como se muestran en Movimientos (en un ingreso, la cuenta es el destino)
     const nameById = (m: NonNullable<AppFinanceData['expenseMovements']>[number]): string | undefined => {
       const id = m.destinationId;
       if (!id) return undefined;

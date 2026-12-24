@@ -1,8 +1,6 @@
 # Mis Finanzas — Funcionamiento de la aplicación
 
-Auditoría funcional y técnica de la versión 1.22.0. Sirve como base para escribir los tutoriales y las ventanas de ayuda.
-
-> Estado de la ayuda: el **Tutorial** (Ajustes → Tutorial) y las **ventanas de ayuda** (botón `?` de cada sección) aún no se han actualizado. Todavía dicen "Yo" en lugar de "Principal" y sus capturas son de versiones anteriores. Se actualizarán cuando se indique.
+Descripción funcional y técnica de la versión 2.2.0.
 
 ---
 
@@ -10,234 +8,205 @@ Auditoría funcional y técnica de la versión 1.22.0. Sirve como base para escr
 
 - **Plataforma:** aplicación Android (Capacitor 6). También funciona en el navegador para pruebas.
 - **Interfaz:** React 18 + TypeScript + Tailwind CSS. Los íconos son de `lucide-react`.
-- **Datos:** todo se guarda en el dispositivo (`localStorage`). No hay cuentas de usuario ni servidor.
-  - La única consulta a internet es la tasa del dólar (open.er-api.com).
+- **Datos:** todo se guarda en el teléfono (`localStorage`). No hay cuentas de usuario ni servidor.
+  - Consultas a internet: la tasa del dólar (open.er-api.com) y, una sola vez, la descarga del modelo de voz para el dictado.
 - **Moneda:** COP o USD por registro. Todo se convierte a la **moneda base** con la tasa vigente.
-- **Navegación inferior** (4 pestañas, con animación de deslizamiento al cambiar):
 
-| Pestaña | Contenido |
-|---|---|
-| Movimientos | Submenú **Billetera \| Deudas**; Registro de movimientos |
-| Presupuesto | Submenú **Presupuesto \| Portafolio**; detalle de Vivienda, Obligaciones, Tarjetas y Suscripciones |
-| Análisis | Carrusel con Análisis de finanzas, Gastos del mes y Proporción del portafolio |
-| Ajustes | Perfil, Modo visual, Tema de colores, Moneda base, Tutorial, Respaldo, Restablecer, Acerca de |
+### 1.1 Pantalla de inicio
+De arriba hacia abajo:
+- **Barra de saldos** (fija arriba): botón ☰ del menú y el saldo de cada cuenta. Tocarla abre **Cuentas**.
+- **Gráfica del saldo total** de las cuentas, con rango de 1 semana, 2 semanas o 1 mes.
+- **Movimientos:** los 3 más recientes. Tocar la tarjeta abre la lista completa.
+- **Accesos:** Cuentas, Deudas, Presupuesto y Portafolio.
+- **Análisis:** carrusel con el análisis del mes (§5).
+- **Botón +** (flotante): registrar un movimiento.
 
-Hay dos comportamientos comunes a las secciones:
-- **Modo edición:** el botón lápiz de cada sección activa el modo edición. Solo en ese modo aparecen, en cada ítem, los botones **editar** y **eliminar** y el arrastre para reordenar. El botón cambia a ✓ para salir.
-- **Ocultar saldos:** cuando está activo, los montos se muestran como `••••••`.
+Cada sección se abre como una ventana desde abajo (Cuentas, desde arriba) y se cierra deslizándola o con el botón Atrás.
+
+### 1.2 Comportamientos comunes
+- **Modo edición:** el lápiz de cada sección muestra, en cada ítem, los botones **editar** y **eliminar** y el arrastre para reordenar. El botón cambia a ✓ para salir.
+- **Ocultar saldos:** los montos se muestran como `••••••`.
+- **Ayuda:** el botón `?` de cada sección abre una ventana con su explicación.
 
 ---
 
-## 2. Movimientos
+## 2. Cuentas, movimientos y deudas
 
-### 2.1 Billetera
-Cuentas de dinero disponible (efectivo, bancos, etc.). Cada cuenta tiene **nombre**, **moneda** y **saldo**.
+### 2.1 Cuentas
+Los lugares donde tienes dinero disponible (efectivo, bancos, apps). Cada cuenta tiene **nombre**, **moneda** y **saldo**.
 - **+** crea una cuenta.
-- En modo edición, cada cuenta se puede editar (nombre, moneda, saldo con calculadora), eliminar o reordenar.
+- Con el lápiz se edita el nombre, se corrige el saldo (con calculadora), se elimina o se reordena. Corregir el saldo así no crea un movimiento.
 
-### 2.2 Deudas
-Dos listas:
-- **Debo** (por pagar).
-- **Me deben** (por cobrar).
-
-Cada deuda tiene nombre, monto, moneda y tipo. Se crea, edita, elimina y reordena igual que la Billetera.
-
-### 2.3 Registrar un movimiento (botón **+** de Registro)
-La ventana tiene tres tipos: **Gasto**, **Ingreso** y **Transferencia**.
+### 2.2 Registrar un movimiento (botón **+**)
+Tres tipos: **Gasto**, **Ingreso** y **Transferencia**.
 
 | Tipo | Origen | Destino | Efecto |
 |---|---|---|---|
-| Gasto | Cuenta de Billetera | Gasto general, Tarjeta de crédito (pago) o Deuda por pagar (abono) | Resta del origen. Un pago a tarjeta crea un abono en la tarjeta. Un abono a deuda baja su monto. |
-| Gasto con tarjeta | Tarjeta de crédito | — (se eligen las **cuotas**: 1 = contado) | Crea una **compra** en la tarjeta. No mueve dinero de la Billetera. |
-| Ingreso | Ingreso general o Deuda a favor (cobro) | Cuenta de Billetera | Suma al destino. Un cobro baja el monto de la deuda a favor. |
-| Transferencia | Billetera o Portafolio | Billetera o Portafolio | Resta del origen y suma al destino. Si las monedas difieren, se convierte con la tasa vigente y se muestra la conversión. |
+| Gasto | Cuenta | Gasto general, tarjeta de crédito (pago) o deuda por pagar (abono) | Resta del origen. Un pago a tarjeta crea un abono en la tarjeta. Un abono a deuda baja su monto. |
+| Gasto con tarjeta | Tarjeta de crédito | — (se eligen las **cuotas**: 1 = contado) | Crea una **compra** en la tarjeta. No mueve dinero de las cuentas. |
+| Ingreso | Ingreso general o deuda a favor (cobro) | Cuenta o activo del portafolio | Suma al destino. Un cobro baja el monto de la deuda a favor. |
+| Transferencia | Cuenta o activo | Cuenta o activo | Resta del origen y suma al destino. Si las monedas difieren, se convierte con la tasa vigente. |
 
-- **Categoría automática:** el ícono se detecta del concepto escrito (`categoryPredictor`).
-  - Aprende de conceptos ya registrados.
-  - Puntúa por palabras clave.
-  - Un ingreso solo recibe categorías de ingreso.
-  - Tocar el ícono permite elegir la categoría a mano.
+- **Categoría automática:** se detecta del concepto (`categoryPredictor`): aprende de los conceptos ya registrados y puntúa por palabras clave. Un ingreso solo recibe categorías de ingreso. Tocar el ícono permite elegirla a mano.
+- **Dictar movimiento:** se dice el movimiento en voz alta y se llenan tipo, concepto, monto, cuenta y destino (`registroVoz`).
+  - En el teléfono transcribe dentro del dispositivo con Whisper (plugin nativo `Dictado`), sin internet. El modelo se descarga una vez.
+  - Si corriges un dictado antes de guardarlo, la app aprende cómo se transcriben tus cuentas (`aprendizajeDictado`).
 - **Saldo insuficiente:** si un gasto o una transferencia deja el origen en negativo, no se registra y aparece un aviso.
-- **Monto:** todos los campos de monto tienen una calculadora (+ / −).
+- **Monto:** todos los campos de monto tienen calculadora (+ / −).
 
-### 2.4 Registro (lista)
-Lista unificada de movimientos de Billetera y compras con tarjeta, del más reciente al más antiguo.
-- Se cargan 10 a la vez.
-- **Filtros:**
-  - Categoría: las presentes en el período, cada tarjeta por separado e ingresos.
-  - Tiempo: 1, 2 o 3 meses, o todo.
-- Cada registro muestra el concepto, la fecha, el origen ("De:") y el destino ("Hacia:").
-  - Las compras en cuotas muestran el avance de cuotas.
+### 2.3 Movimientos (lista)
+Lista unificada de movimientos de las cuentas y compras con tarjeta, del más reciente al más antiguo. Se cargan 10 a la vez.
+- **Filtros:** tiempo (1, 2 o 3 meses, o todo) y categoría (las presentes en el período, cada tarjeta por separado e ingresos).
+- Cada registro muestra concepto, fecha, origen ("De:") y destino ("Hacia:"). Las compras en cuotas muestran su avance.
 - **En modo edición:**
-  - **Editar registro:** solo cambia **Concepto**, **Categoría** y **Monto**.
-    - En un movimiento de Billetera, se revierte el registro original y se vuelve a aplicar con el monto nuevo. Así, si el monto sube se toma la diferencia del origen; si baja, se le devuelve. El destino (tarjeta, deuda o cuenta) se ajusta igual.
-    - Se conservan la fecha y la posición del registro.
-    - Si al subir el monto el origen quedaría negativo, aparece el aviso de **saldo disponible** y no se cambia nada.
-    - En una compra con tarjeta, se actualiza la compra. Si estaba antes de un corte, se recalcula el corte.
+  - **Editar:** cambia concepto, categoría y monto. Se revierte el registro original y se aplica de nuevo con el monto nuevo; origen y destino se ajustan. Se conservan fecha y posición.
   - **Eliminar:** revierte exactamente el efecto del registro sobre saldos, tarjetas, cuotas, cortes y deudas.
+
+### 2.4 Deudas
+- **Debo** (por pagar) y **Me deben** (por cobrar), con nombre, monto y moneda.
+- Se abona con un gasto que tenga la deuda como destino y se cobra con un ingreso que la tenga como origen. El monto baja solo.
 
 ---
 
 ## 3. Presupuesto
 
+Lo que hay que pagar cada mes, para conocerlo y controlarlo. Aquí no se registran movimientos.
+
 ### 3.1 Resumen
-Filas que se pueden tocar para abrir su detalle:
-- **Vivienda**
-- **Obligaciones**
-- **Tarjetas**
-- **Total** (suma de las tres)
-
-Debajo hay dos bloques, cada uno con su detalle en solo lectura:
-- **Mitad de Mes:** pagos con fecha límite del 16 al último día del mes. Se pagan con la quincena del 15.
-- **Fin de Mes:** pagos con fecha límite del 1 al 15. Se pagan con la quincena de fin de mes.
-
-Otros elementos:
-- **Suscripciones** se abre con el botón flotante de abajo a la derecha. **No suman** al total del presupuesto.
-- Al entrar a un detalle se oculta el menú Presupuesto | Portafolio. Se vuelve con "‹ Presupuesto".
+- Filas **Vivienda**, **Obligaciones** y **Tarjetas** (se tocan para abrir su detalle) y el **Total gastos**.
+- **Mitad de Mes:** pagos con día límite del 16 al último día del mes (se pagan con la quincena del 15).
+- **Fin de Mes:** pagos con día límite del 1 al 15 (se pagan con la quincena de fin de mes).
 
 ### 3.2 Vivienda
-Gastos del hogar: nombre, valor mensual, moneda y fecha límite de pago.
-- Con más de un aportante, cada gasto muestra cuánto le toca a cada persona.
-- Fuera del modo edición, un botón alterna el gasto entre **compartido** e **individual**.
-- En modo edición: editar, eliminar y reordenar.
+Gastos del hogar (arriendo, administración, servicios): nombre, valor mensual, moneda y día de pago.
+- Con más de un aportante, cada gasto muestra cuánto le toca a cada persona y se puede marcar como **compartido** o **individual**.
 
 ### 3.3 Obligaciones
-Créditos y préstamos: cuota mensual, moneda y día límite de pago. El total de la deuda ya no se pide en la ventana; si una obligación lo tenía, se conserva.
-- El reparto y el botón compartido/individual funcionan igual que en Vivienda.
-- Un abono a una obligación baja su total de deuda (solo en registros antiguos; ver §8).
+Cuotas fijas (créditos, préstamos, seguros, colegio): nombre, cuota mensual y día de pago. El saldo total de un crédito se lleva en Deudas.
+- El reparto compartido/individual funciona igual que en Vivienda.
 
-### 3.4 Tarjetas
-Cada tarjeta muestra:
-- **Pago del Mes** y **Deuda Total**.
-- **Cupo** y **Cupo disponible**.
-- Próximas fechas de **corte** y de **pago**.
+### 3.4 Asociación con los movimientos
+El análisis da por pagado un gasto de Vivienda u Obligaciones si en el mes hay un movimiento o compra con tarjeta con su **mismo nombre**:
+- No cuentan mayúsculas, tildes ni las palabras "pago", "cuota", "abono", "de", "del", "la", "el", "al", "mes" y "mensual".
+- Basta con que las palabras importantes de uno estén todas en el otro: "Internet" ↔ "Pago de internet".
+- Una obligación también se asocia con el abono a una deuda del mismo nombre: "Cuota carro" ↔ deuda "Carro". Vivienda no se asocia con deudas.
 
-Cómo se calcula:
-- **Pago del Mes:**
-  - Compras en cuotas: la cuota fija de cada compra pendiente.
-  - Compras de contado: el saldo facturado en el corte, o el saldo pendiente si no hay corte.
-- **Corte de facturación** (tijera): congela el saldo actual como "facturado". Las compras posteriores quedan para el siguiente corte. El corte se puede deshacer.
-  - Un pago que cubre el corte lo cierra. Si ese pago se elimina, el corte se restaura.
-- **Pago a tarjeta:** se registra desde Registro (Gasto → destino Tarjeta). El pago se reparte así:
-  1. Una cuota a cada compra en cuotas, de la más antigua a la más reciente.
-  2. La deuda de contado.
-  3. Si sobra, se abona al saldo de las compras en cuotas.
-- Las compras se registran y editan desde **Registro**, no desde esta pantalla.
-
-### 3.5 Suscripciones
-Campos: nombre, precio, número de miembros (el precio se divide entre ellos), frecuencia **mensual/anual** y moneda.
-- En modo edición: editar, eliminar y reordenar.
-
-### 3.6 Portafolio
-Activos de ahorro e inversión: nombre, moneda y saldo.
-- Si la moneda del activo difiere de la moneda base, se muestra la tasa (TRM) y se puede actualizar en vivo.
-- En modo edición: editar, eliminar y reordenar.
-- El Portafolio puede ser origen o destino de transferencias.
+### 3.5 Tarjetas
+Cada tarjeta muestra **Pago del Mes**, **Deuda Total**, **Cupo**, **Cupo disponible** y las próximas fechas de **corte** y **pago**.
+- **Pago del Mes:** la cuota fija de cada compra en cuotas pendiente, más el saldo de contado (el facturado en el corte o, si no hay corte, el pendiente).
+- **Corte** (tijera): congela el saldo actual como facturado; las compras siguientes pasan al próximo pago. Se puede deshacer. Un pago que lo cubre lo cierra; si ese pago se elimina, el corte se restaura.
+- **Pago a tarjeta** (gasto con la tarjeta como destino), repartido así: una cuota a cada compra en cuotas (de la más antigua a la más reciente), luego la deuda de contado y, si sobra, el saldo de las compras en cuotas.
 
 ---
 
-## 4. Análisis
+## 4. Portafolio
 
-Carrusel infinito de tres tarjetas, con puntos abajo para saltar entre ellas.
+Activos de ahorro e inversión: nombre, moneda, saldo y **tipo**:
+- **Ahorro** (por defecto), **Inversión** o **Fondo de emergencia**. El tipo se muestra como etiqueta y lo usa el análisis.
+- En un activo en otra moneda se muestra la tasa (TRM) y se puede actualizar en vivo.
+- Se lleva dinero con una transferencia desde una cuenta y se saca con una transferencia hacia una cuenta. Los rendimientos son ingresos con el activo como destino.
 
-### 4.1 Análisis de finanzas
-- Selector **mes anterior / mes actual**. El mes actual cuenta del día 1 a hoy.
-- Fila deslizable de 5 cuadros: Presupuesto, Ritmo, Ahorro, Deudas y Suscripciones.
-  - Siempre hay uno seleccionado.
-  - Debajo de la fila hay un **indicador de puntos** (uno por cuadro). El punto alargado marca el cuadro abierto; tocar un punto lo abre.
-- El cuadro abierto muestra su detalle:
+---
+
+## 5. Análisis
+
+Carrusel infinito de tres tarjetas, con puntos abajo para saltar entre ellas. Cada tarjeta crece con su contenido y como mínimo llena la pantalla; todo se desplaza con la pantalla principal.
+
+Debajo de cada gráfico hay un texto de análisis generado con reglas que cruzan varios datos del mes (`textosAnalisis`). Cada frase lleva un emoji según su tono (✅ bien, ⚠️ cuidado, 🔴 mal, 📊 dato, 💡 consejo) y las cifras en verde, ámbar o rojo.
+
+### 5.1 Análisis de finanzas
+Selector **mes anterior / mes actual** (el actual cuenta del día 1 a hoy) y cuatro cuadros:
 
 | Cuadro | Qué muestra | Regla |
 |---|---|---|
-| Presupuesto | Anillo con lo gastado en el mes en 3 grupos: Necesidades, Gastos fijos y Gastos variables | **Necesidades:** lo que coincide por nombre con un gasto de Vivienda.<br>**Gastos fijos:** abonos a deudas y obligaciones.<br>**Variables:** el resto, incluidas las compras con tarjeta por su valor total.<br>No cuentan los pagos a tarjetas ni las transferencias. |
-| Ritmo | Ingresos y gastos acumulados día a día | Bien hasta 80% del ingreso registrado; atención hasta 100%; alto por encima. En el mes actual muestra la proyección al cierre. |
-| Ahorro | Batería con lo neto que entró al Portafolio | Meta fija: **20%** del ingreso del Principal. |
-| Deudas | Cada deuda por pagar con **Deuda**, **Abono** del mes y **Terminarías** | La proyección es al ritmo del abono del mes. Sin abono se muestra "Sin abono". |
-| Suscripciones | Velocímetro y lista con el valor mensual de cada suscripción | Las anuales se dividen en 12. Sano ≤ **5%**, moderado ≤ **10%**, alto por encima. La escala llega a 15%. |
+| Presupuesto (50/30/20) | Anillo con lo del mes en tres grupos frente a los ingresos registrados | **Necesidades y gastos fijos** (hasta 50%): lo que se asocia con Vivienda u Obligaciones (§3.4) y los abonos a deudas. **Gastos variables** (hasta 30%): el resto, con las compras con tarjeta por su valor total. **Ahorro e inversión** (mínimo 20%): lo neto que entró al portafolio. No cuentan los pagos a tarjetas ni las transferencias. |
+| Ritmo | Ingresos y gastos acumulados día a día | Bien hasta 80% de lo ingresado; atención hasta 100%; alto por encima. En el mes actual proyecta el cierre. |
+| Ahorro | Batería con lo neto que entró al portafolio | Aportes, rendimientos y pérdidas (todo lo que sale de un activo). Meta: 20% de los ingresos. |
+| Deudas | Cada deuda por pagar con deuda, abono del mes y fecha en que terminarías | Proyección al ritmo del abono del mes, sin intereses. |
 
-Base de los porcentajes: el ingreso mensual del **Principal** (Ajustes → Perfil → Ingresos).
+El texto también usa: lo que traías en las cuentas de meses anteriores frente a lo que entró y salió en el mes, los pagos fijos pendientes, el ingreso de Perfil, el mes anterior, los gastos hormiga, las compras a cuotas y lo que te deben.
 
-### 4.2 Gastos del mes
-Las 5 categorías con más gasto del mes elegido, como barras horizontales. Las compras con tarjeta cuentan por su valor total; los pagos a tarjeta no cuentan.
+### 5.2 Gastos del mes
+Las 5 categorías con más gasto del mes elegido, como barras, con un consejo para cada una de las principales.
 
-### 4.3 Proporción del portafolio
-Torta isométrica con la parte de cada activo en el total, en moneda base.
+### 5.3 Portafolio
+Torta con la parte de cada activo y un análisis del mes actual:
+- **Dinero disponible:** el de las cuentas, separado en lo que traías de meses anteriores y lo que queda del mes. Ahorro y fondo de emergencia son el último recurso; la inversión es intocable.
+- **Fondo de emergencia:** meta de 6 meses del total del Presupuesto.
 
 ---
 
-## 5. Ajustes
+## 6. Menú (☰)
 
 | Opción | Detalle |
 |---|---|
-| **Perfil → Ingresos** | Hasta 4 aportantes: Principal y Persona 2 a 4. Un aportante cuenta si tiene ingreso. Con más de uno, la app pasa a modo compartido. |
-| **Perfil → Método de reparto** | **Proporcional (%)** (según ingresos) o **Partes iguales**. Define cuánto le toca al Principal de cada gasto compartido. |
-| **Perfil → Método de análisis** | Solo existe **Análisis básico** (siempre seleccionado). Son las reglas fijas de §4. |
-| **Perfil → Recordatorio** | Notificación diaria "Recuerda registrar tus gastos" a la hora elegida (por defecto 21:00). Solo llega si ese día no hubo cambios. Se programan 14 días por adelantado. |
-| **Perfil → Ocultar saldos** | Visible / Oculto. |
+| **Perfil → Ingresos** | Hasta 4 aportantes: Principal y Persona 2 a 4. Con más de uno con ingreso, la app pasa a modo compartido. |
+| **Perfil → Método de reparto** | **Proporcional (%)** según ingresos o **Partes iguales**. Define cuánto le toca al Principal de cada gasto compartido. |
+| **Perfil → Método de análisis** | **Método 50/30/20** (el único por ahora). |
+| **Perfil → Recordatorio** | Notificación diaria "Recuerda registrar tus gastos" a la hora elegida. Solo llega si ese día no hubo cambios. |
 | **Modo visual** | Claro / Oscuro. |
-| **Tema de colores** | Azul, Verde, Amarillo o Rosado. Funciona en claro y oscuro. |
-| **Moneda base** | COP o USD. Todos los totales se convierten a esta moneda. |
-| **Tutorial** | Guía paso a paso (pendiente de actualizar). |
-| **Respaldo de datos** | Exportar respaldo **JSON** (se puede restaurar), exportar resumen **Excel**, o **Importar** un respaldo (se valida y se pide confirmación antes de reemplazar). En Android abre el menú Compartir. |
-| **Restablecer** | Borra todos los datos, con confirmación. |
-| **Acerca de** | Menú con el nombre, la versión, el desarrollador y la nota de privacidad. |
+| **Tema de colores** | Azul, Verde, Amarillo o Rosado. |
+| **Ocultar saldos** | Visible / Oculto. |
+| **Moneda base** | COP o USD. |
+| **Tutorial** | Guía paso a paso con capturas, en 5 secciones. |
+| **Respaldo de datos** | Exportar respaldo **JSON** (se puede restaurar), **Importar** un respaldo (se valida y se pide confirmación), exportar resumen **Excel** y **Restablecer** (borra todo, con confirmación). En Android abre el menú Compartir. |
+| **Acerca de** | Nombre, versión, desarrollador y nota de privacidad. |
 
 ---
 
-## 6. Cálculos principales (`services/financeCalculations.ts`)
+## 7. Cálculos principales (`services/financeCalculations.ts`)
 
-- **Proporción del Principal** en gastos compartidos (`ratioPrincipal`):
-  - Proporcional: ingreso del Principal ÷ ingreso total.
-  - Partes iguales: 1 ÷ número de aportantes.
-  - Un gasto marcado como individual cuenta al 100%.
-- **Presupuesto:**
-  - Vivienda: parte del Principal de cada gasto.
-  - Obligaciones: parte del Principal de cada cuota (`obligationMonthlyAmount`).
-  - Tarjetas: pago del mes de cada una.
-  - El total es la suma de los tres.
-- **Suscripción mensual:** precio ÷ miembros. Las anuales se dividen en 12.
-- **Conversión:** `convertToBase` usa la tasa USD/COP vigente (3.600 por defecto).
-- **Fechas de compras:** `parsePurchaseDate` acepta ISO, dd/mm/aaaa, aaaa-mm-dd, fechas en español y marcas de tiempo del id.
+- **Proporción del Principal** en gastos compartidos (`ratioPrincipal`): proporcional = ingreso del Principal ÷ ingreso total; partes iguales = 1 ÷ número de aportantes. Un gasto individual cuenta al 100%.
+- **Presupuesto:** parte del Principal de cada gasto de Vivienda y de cada cuota de Obligaciones (`obligationMonthlyAmount`), más el pago del mes de cada tarjeta.
+- **Conversión:** `convertToBase` usa la tasa USD/COP vigente.
+- **Fechas:** `parsePurchaseDate` acepta ISO (con hora), dd/mm/aaaa, aaaa-mm-dd, fechas en español y marcas de tiempo del id.
 
 ---
 
-## 7. Arquitectura y datos
+## 8. Arquitectura y datos
 
-### 7.1 Estructura
+### 8.1 Estructura
 ```
 src/
-  App.tsx                     Pestañas, animación, teclado y bloqueo de scroll en ventanas
+  App.tsx                       Pantalla de inicio, ventanas de sección, menú y botón Atrás
   context/
-    FinanceContext.tsx        Estado global, operaciones y guardado automático
-    ThemeContext.tsx          Modo claro/oscuro y tema de colores
-  models/finance.ts           Tipos de datos
+    FinanceContext.tsx          Estado global, operaciones y guardado automático
+    ThemeContext.tsx            Modo claro/oscuro y tema de colores
+  models/finance.ts             Tipos de datos
   services/
-    movementService.ts        Registrar, revertir y editar movimientos (funciones puras, con pruebas)
-    financeCalculations.ts    Presupuesto, tarjetas, cuotas, conversión y fechas
-    financialAdvisorService.ts Reglas del Análisis de finanzas
-    analyticsService.ts       Gasto por categoría
-    categoryPredictor.ts      Detector de categorías
-    storageService.ts         Guardar/cargar, respaldo JSON y Excel
-    dataValidation.ts         Validación y migración de datos guardados o importados
-    reminderService.ts        Recordatorio diario (notificaciones locales)
-    currencyService.ts        Tasa del dólar en vivo
-    fileExportService.ts      Entrega de archivos (Compartir en Android / descarga en navegador)
-    defaultData.ts            Datos iniciales
-    idService.ts              Generador de ids
-  components/ui/              Componentes reutilizables (calculadora de monto, selector, íconos, ventanas)
+    movementService.ts          Registrar, revertir y editar movimientos (funciones puras, con pruebas)
+    financeCalculations.ts      Presupuesto, tarjetas, cuotas, conversión y fechas
+    financialAdvisorService.ts  Datos del análisis de finanzas
+    analyticsService.ts         Gasto por categoría
+    categoryPredictor.ts        Detector de categorías
+    registroVoz.ts              Interpretación de un movimiento dictado
+    dictadoService.ts           Dictado por voz (Whisper en el teléfono)
+    aprendizajeDictado.ts       Lo aprendido de las correcciones al dictado
+    textoDifuso.ts              Comparación tolerante de palabras
+    storageService.ts           Guardar/cargar, respaldo JSON y Excel
+    dataValidation.ts           Validación y migración de datos guardados o importados
+    reminderService.ts          Recordatorio diario (notificaciones locales)
+    currencyService.ts          Tasa del dólar en vivo
+    fileExportService.ts        Entrega de archivos (Compartir en Android / descarga en navegador)
+    defaultData.ts              Datos iniciales
+    idService.ts                Generador de ids
+  components/ui/                Componentes reutilizables (calculadora, selector, íconos, ventanas, menú, ayuda)
   features/
-    billetera/                Movimientos: Billetera, Registro y ventana de registro
-    deudas/                   Deudas (dentro de Movimientos)
-    presupuesto/              Resumen y navegación al detalle
-    gastos_fijos/             Vivienda y Obligaciones
-    tarjetas/                 Tarjetas de crédito
-    suscripciones/            Suscripciones
-    portafolio/               Portafolio
-    analisis/                 Pestaña Análisis y su carrusel
-    ajustes/                  Ajustes, Acerca de y Tutorial
+    inicio/                     Pantalla de inicio
+    cuentas/                    Cuentas
+    movimientos/                Lista de movimientos y ventana para registrar
+    deudas/                     Deudas
+    presupuesto/                Resumen del presupuesto
+    vivienda_obligaciones/      Vivienda y Obligaciones
+    tarjetas/                   Tarjetas de crédito
+    portafolio/                 Portafolio
+    analisis/                   Carrusel de análisis, torta y textos de análisis
+    ajustes/                    Perfil, tema, respaldo, Acerca de y Tutorial
+android/app/src/main/java/…/dictado/  Plugin nativo de dictado (Whisper)
+public/tutorial/                Capturas del tutorial
 ```
 
-### 7.2 Almacenamiento local
+### 8.2 Almacenamiento local
 
 | Clave | Contenido |
 |---|---|
@@ -247,79 +216,13 @@ src/
 | `app_hide_balances` | `true` / `false` |
 | `app_reminder` | `{ enabled, time }` |
 | `app_last_activity` | Último día con cambios (para el recordatorio) |
+| `app_aprendizaje_dictado_v1` | Lo aprendido de las correcciones al dictado |
 
-Cómo se manejan los datos:
 - Los datos se guardan en cada cambio. Si el guardado falla, aparece un aviso rojo que invita a exportar un respaldo.
-- Al cargar o importar, `validateFinanceData`:
-  - Comprueba la estructura y normaliza los números.
-  - Elimina campos retirados (`analysisMethod`, `customBudgetSplit`).
-  - Renombra al aportante "Yo" como "Principal".
+- Al cargar o importar, `validateFinanceData` comprueba la estructura, normaliza los números y quita los campos retirados en versiones anteriores.
 
-### 7.3 Trazabilidad de movimientos
-Cada movimiento guarda lo que realmente aplicó, para poder revertirlo con exactitud al eliminarlo o editarlo:
-- `sourceApplied` y `destApplied`.
-- `cardPaymentId`.
-- `installmentAllocations`.
-- `clearedCutoff`.
+### 8.3 Trazabilidad de movimientos
+Cada movimiento guarda lo que realmente aplicó (`sourceApplied`, `destApplied`, `cardPaymentId`, `installmentAllocations`, `clearedCutoff`) para revertirlo con exactitud al eliminarlo o editarlo. Los registros antiguos sin estos campos se revierten con la lógica heredada.
 
-Los registros antiguos sin estos campos se revierten con la lógica heredada.
-
----
-
-## 8. Limpieza realizada en esta revisión
-
-- **Nombres y ubicación:**
-  - `CreditosSuscripcionesView` → `features/tarjetas/TarjetasView`.
-  - El carrusel de análisis y la torta se movieron a `features/analisis/components/`.
-  - `AcercaDeModal` → `AcercaDe` (ahora es un menú).
-  - Pestaña `portafolio` → `analisis`.
-  - `ratioYo` → `ratioPrincipal`.
-- **Lógica duplicada:** la cuota de obligación se calculaba en tres lugares. Ahora usa una sola función (`obligationMonthlyAmount`).
-- **Código muerto eliminado:**
-  - Estado e ícono sin uso en Billetera.
-  - Ramas del selector de íconos que nunca se activaban.
-  - Encabezado "Gastos Fijos" y sección de suscripciones dentro de Gastos Fijos, que nunca se mostraban.
-  - Props sin uso de `CustomSelect`.
-  - `setTheme` del tema.
-  - Variable CSS `--keyboard-inset`, que se calculaba sin usarse.
-  - Caché de la tasa del dólar, que se escribía y nunca se leía.
-- **Corrección:** en Registro, un pago a una tarjeta cuyo nombre empieza por "Tarjeta" mostraba "Tarjeta Tarjeta …".
-- **Comentarios:** se tradujeron al español los que estaban en inglés.
-- **Verificación:**
-  - TypeScript sin errores, también con `noUnusedLocals`/`noUnusedParameters`.
-  - ESLint sin avisos.
-  - 76 pruebas pasando (5 nuevas para editar registros). Tras la segunda revisión: 78.
-  - Knip sin archivos, dependencias ni exportaciones sin uso.
-
----
-
-## 9. Segunda revisión (propuestas aprobadas)
-
-1. **Campos retirados del modelo** (nunca los llenaba ni los mostraba la interfaz). Al cargar o importar datos se quitan automáticamente:
-   - `davidAmount` y `danielaAmount` en obligaciones. Si una obligación antigua tenía la cuota en `davidAmount`, se pasa a `totalAmount` antes de quitarlo, para que el presupuesto no cambie.
-   - `minPaymentOverride` y `lastCutoffDate` en tarjetas.
-   - `billingMonth` en suscripciones.
-   - `referenceCode` en vivienda.
-   - `healthPensionRate` en aportantes.
-   - `portfolioExtras` en los datos generales.
-   - `icon` en cuentas, deudas, activos, vivienda, obligaciones y suscripciones, y `color` en activos.
-   - Por eso "Necesidades" en el Análisis ahora coincide solo por nombre con Vivienda.
-2. **Método de reparto `equal_remaining` retirado.** Si estaba guardado, pasa a Proporcional.
-3. **Destino `obligation`:** se quitó de la ventana de registro. El servicio lo conserva solo para editar o eliminar registros antiguos con ese destino.
-4. **Excel:**
-   - Registro: Tipo distingue Gasto, Ingreso y Transferencia. Las columnas Origen y Destino quedan como en la app (en un ingreso, la cuenta es el destino). La tarjeta aparece una sola vez como "Tarjeta …".
-   - Vivienda, Obligaciones y Tarjetas muestran el día de pago (y el de corte en tarjetas) en lugar de la quincena, que ya no se elige en la app.
-   - Suscripciones ya no tiene la columna Periodo.
-5. **`addSubscription`** ya no declara `paymentDay`.
-6. **`noUnusedLocals` y `noUnusedParameters`** activados en `tsconfig.json`.
-7. **Nombre de tarjeta:** una sola función (`cardLabel`) antepone "Tarjeta" una vez en Registro, en el filtro de categorías y en el Excel.
-8. **Textos ajustados a su función:**
-   - Estados vacíos: "Toca +" en lugar de "Haz clic en +".
-   - Ventana de registro: título "Registrar Movimiento" y pestaña "Transferencia".
-   - Método de reparto: "Partes iguales" en lugar de "50 / 50 Equitativo", porque reparte entre todos los aportantes.
-   - Deudas: el selector Me deben / Debo se llama "Tipo".
-   - Tarjetas: "Día de Corte" y un mensaje de corte que explica qué hace.
-   - Vivienda y Obligaciones: "Día Límite de Pago".
-   - Restablecer: dice qué datos se borran.
-   - Títulos emergentes: "Editar cuenta", "Editar deuda", "Editar tarjeta", "Eliminar Deuda" y "Toca para cambiar la categoría".
-9. **Pendiente:** el tutorial y las ventanas de ayuda (`?`) siguen sin actualizarse hasta que se indique. La ayuda del Análisis aún dice "por nombre o categoría".
+### 8.4 Versión
+Se usa MAJOR.MINOR.PATCH (`package.json` y `android/app/build.gradle`): PATCH para correcciones, MINOR para funciones o cambios visibles nuevos y MAJOR para rediseños grandes o cambios en los datos. Cada APK entregada sube la versión y el `versionCode`.

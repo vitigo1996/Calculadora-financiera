@@ -2,7 +2,7 @@ import React from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { BilleteraAccountItem } from '../../models/finance';
 import { formatCurrency, availableTrend } from '../../services/financeCalculations';
-import { RegistroView, RegistroEntry, ordenarEntradas } from '../billetera/RegistroView';
+import { MovimientosView, RegistroEntry, ordenarEntradas } from '../movimientos/MovimientosView';
 import { AnalisisView } from '../analisis/AnalisisView';
 import { getIconLabel } from '../../components/ui/IconPicker';
 import { Wallet, ArrowLeftRight, Receipt, Briefcase, Menu, ChevronRight } from 'lucide-react';
@@ -239,7 +239,7 @@ export const InicioView: React.FC<{ onOpen: (s: Seccion) => void; onMenu: () => 
       <AnalisisView />
 
       {/* Botón flotante para registrar un movimiento */}
-      <RegistroView soloBoton />
+      <MovimientosView soloBoton />
     </div>
   );
 };

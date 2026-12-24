@@ -35,7 +35,7 @@ const stripDebtPrefix = (id: string): string =>
  * Resuelve a qué tipo de cuenta pertenece un id:
  * 1. Prefijo explícito ('portfolio:' / 'billetera:').
  * 2. Pista del tipo de destino ('portfolio' / 'account').
- * 3. Búsqueda: primero Billetera, luego Portafolio.
+ * 3. Búsqueda: primero Cuentas, luego Portafolio.
  */
 function resolveAccountKind(
   data: AppFinanceData,
@@ -53,7 +53,7 @@ function resolveAccountKind(
   return undefined;
 }
 
-/** Busca la cuenta (Billetera o Portafolio) según su tipo e id. */
+/** Busca la cuenta (Cuentas o Portafolio) según su tipo e id. */
 function findAccount(data: AppFinanceData, kind: AccountKind | undefined, id: string | undefined) {
   if (!kind || !id) return undefined;
   const raw = stripPrefix(id);

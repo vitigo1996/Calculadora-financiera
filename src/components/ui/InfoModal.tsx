@@ -71,7 +71,7 @@ const INFO_CONTENT: Record<string, InfoContent> = {
       'Suma al presupuesto del mes y a "Necesidades y gastos fijos" (50%) del análisis.',
       'Si compartes gastos, marca cuáles son compartidos y ves cuánto le toca a cada persona.',
     ],
-    consejo: 'El saldo total de un crédito se lleva en Deudas. Registra el pago con el mismo nombre.',
+    consejo: 'El saldo total de un crédito se lleva en Deudas. Registra el pago con el mismo nombre, o abona a una deuda que se llame igual, para que el análisis lo reconozca.',
   },
   'Tarjetas': {
     resumen: 'El estado de tus tarjetas de crédito.',
@@ -86,6 +86,7 @@ const INFO_CONTENT: Record<string, InfoContent> = {
     resumen: 'Tus ahorros e inversiones.',
     puntos: [
       'Crea un activo por cada ahorro o inversión, en pesos o en dólares.',
+      'Elige su tipo: Ahorro, Inversión o Fondo de emergencia. El análisis usa el tipo para revisar tu fondo de emergencia y tus inversiones.',
       'Para llevar dinero aquí, haz una transferencia desde una cuenta. Para sacarlo, una transferencia hacia una cuenta.',
       'Los rendimientos se registran como ingreso con destino al activo.',
       'En los activos en dólares, "Actualizar" trae la tasa de cambio (TRM) del día.',

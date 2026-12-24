@@ -29,7 +29,7 @@ export type RegistroEntry =
   | { kind: 'mov'; mov: ExpenseMovement }
   | { kind: 'card'; card: CreditCardItem; purchase: CreditCardPurchase };
 
-/** Categoría (ícono normalizado) de una entrada del Registro. */
+/** Categoría (ícono normalizado) de una entrada de Movimientos. */
 function entryCategory(e: RegistroEntry): string {
   if (e.kind === 'card') return normalizeIconId(e.purchase.icon || 'compras');
   const isInc = e.mov.type === 'income';
@@ -52,7 +52,7 @@ export function ordenarEntradas(movements: ExpenseMovement[], cards: CreditCardI
   return items.sort((a, b) => b.t - a.t).map(i => i.entry);
 }
 
-/** Fecha (texto) de una entrada del Registro. */
+/** Fecha (texto) de una entrada de Movimientos. */
 const entryDateStr = (e: RegistroEntry) => (e.kind === 'card' ? e.purchase.date : e.mov.date);
 /** Movimientos: lista con el botón flotante para registrar.
  *  Con soloBoton muestra únicamente el botón flotante (pantalla de inicio). */
@@ -63,7 +63,7 @@ const TIPOS_FLOTANTES = [
   { tipo: 'expense' as const, label: 'Gasto', icono: ArrowUpRight, color: '#e11d48' },
 ];
 
-export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = false }) => {
+export const MovimientosView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = false }) => {
   const {
     data,
     hideBalances,
@@ -99,7 +99,7 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
     tipo: TipoRegistro;
   } | null>(null);
 
-  // Modo edición del Registro
+  // Modo edición de Movimientos
   const [isEditingMovements, setIsEditingMovements] = useState(false);
 
   // Paginación del registro (10 a la vez)
@@ -155,7 +155,7 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
   };
 
   // Guardar el movimiento de la ventana de registro
-  // Cuenta de origen de un registro (Billetera o Portafolio)
+  // Cuenta de origen de un registro (Cuentas o Portafolio)
   const findSourceAccount = (sourceId: string, kind?: 'billetera' | 'portfolio') => {
     const isPortfolio = kind ? kind === 'portfolio' : sourceId.startsWith('portfolio:');
     const rawId = sourceId.replace('portfolio:', '').replace('billetera:', '');
@@ -192,7 +192,7 @@ export const RegistroView: React.FC<{ soloBoton?: boolean }> = ({ soloBoton = fa
 
   const movements = React.useMemo(() => data.expenseMovements || [], [data.expenseMovements]);
 
-  // Registro unificado: movimientos de billetera + compras con tarjeta,
+  // Lista unificada: movimientos de las cuentas + compras con tarjeta,
   // ordenados por fecha (el más reciente primero)
   const allEntries = React.useMemo(() => ordenarEntradas(movements, data.creditCards), [movements, data.creditCards]);
 

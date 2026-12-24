@@ -66,7 +66,7 @@ export interface CreditCardPurchase {
   icon?: string;
   isAfterCutoff?: boolean;
   installments?: number; // Número de cuotas de la compra (1 o vacío = contado)
-  paidAmount?: number;   // Monto abonado a esta compra con pagos registrados desde "Registro"
+  paidAmount?: number;   // Monto abonado a esta compra con pagos registrados desde Movimientos
 }
 
 export interface CreditCardPayment {

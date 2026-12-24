@@ -58,7 +58,7 @@ export const TarjetasView: React.FC = () => {
   } = useFinance();
 
   // Modo edición e información
-  // (las compras se registran y gestionan desde Movimientos → Registro)
+  // (las compras se registran y gestionan desde Movimientos)
   const [isEditingCards, setIsEditingCards] = useState(false);
   const [infoModalTitle, setInfoModalTitle] = useState<string | null>(null);
 

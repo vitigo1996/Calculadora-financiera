@@ -240,10 +240,6 @@
   background: #334155;
 }
 
-.safe-area-pb {
-  padding-bottom: env(safe-area-inset-bottom, 1rem);
-}
-
 /* Soporte para desplazamiento fluido y contenido de ventanas de edición con teclado activo */
 .modal-backdrop-scroll {
   overflow-y: auto !important;

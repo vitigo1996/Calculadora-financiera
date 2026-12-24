@@ -8,8 +8,8 @@ import { BottomSheet } from './components/ui/BottomSheet';
 import { EncabezadoContext } from './components/ui/Encabezado';
 import { SideMenu, MenuItem } from './components/ui/SideMenu';
 import { InicioView, Seccion } from './features/inicio/InicioView';
-import { BilleteraView } from './features/billetera/BilleteraView';
-import { RegistroView } from './features/billetera/RegistroView';
+import { CuentasView } from './features/cuentas/CuentasView';
+import { MovimientosView } from './features/movimientos/MovimientosView';
 import { DeudasSection } from './features/deudas/DeudasView';
 import { PresupuestoView } from './features/presupuesto/PresupuestoView';
 import { PortafolioView } from './features/portafolio/PortafolioView';
@@ -148,9 +148,9 @@ const AppContent: React.FC = () => {
   const renderSheet = () => {
     switch (sheet) {
       case 'movimientos':
-        return <RegistroView />;
+        return <MovimientosView />;
       case 'billetera':
-        return <BilleteraView />;
+        return <CuentasView />;
       case 'deudas':
         return <DeudasSection />;
       case 'presupuesto':

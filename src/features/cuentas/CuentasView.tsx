@@ -9,8 +9,8 @@ import { Encabezado, BotonEditar, BotonAgregar } from '../../components/ui/Encab
 import { Wallet, Edit2, Trash2, X, GripVertical } from 'lucide-react';
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
-/** Pantalla Billetera: cuentas y su saldo. */
-export const BilleteraView: React.FC = () => {
+/** Pantalla Cuentas: cuentas y su saldo. */
+export const CuentasView: React.FC = () => {
   const {
     data,
     hideBalances,
@@ -33,11 +33,11 @@ export const BilleteraView: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
 
-  // Modo edición de Billetera
+  // Modo edición de Cuentas
   const [isEditingBilletera, setIsEditingBilletera] = useState(false);
   const [draggedBilleteraIdx, setDraggedBilleteraIdx] = useState<number | null>(null);
 
-  // Ventana de cuenta de Billetera
+  // Ventana de una cuenta
   const [showAddBilleteraModal, setShowAddBilleteraModal] = useState(false);
   const [editingBilleteraObj, setEditingBilleteraObj] = useState<BilleteraAccountItem | null>(null);
 
@@ -180,7 +180,7 @@ export const BilleteraView: React.FC = () => {
         )}
       </div>
 
-      {/* Modal: Crear / Editar Billetera */}
+      {/* Ventana: crear o editar una cuenta */}
       {showAddBilleteraModal && (
         <ModalPortal>
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm overflow-y-auto p-4 pb-8 sm:p-6 flex justify-center items-start sm:items-center modal-backdrop-scroll">

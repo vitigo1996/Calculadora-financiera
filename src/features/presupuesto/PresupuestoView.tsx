@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency as formatCurrencyRaw, calculateCardPaymentDue, toBaseCurrency, obligationMonthlyAmount } from '../../services/financeCalculations';
-import { GastosFijosView } from '../gastos_fijos/GastosFijosView';
+import { ViviendaObligacionesView } from '../vivienda_obligaciones/ViviendaObligacionesView';
 import { TarjetasView } from '../tarjetas/TarjetasView';
 import {
   Receipt,
@@ -116,8 +116,8 @@ export const PresupuestoView: React.FC = () => {
       {detail !== null ? (
         /* Sección abierta desde una fila del presupuesto */
         <>
-          {detail === 'vivienda' && <GastosFijosView only="vivienda" />}
-          {detail === 'obligaciones' && <GastosFijosView only="obligaciones" />}
+          {detail === 'vivienda' && <ViviendaObligacionesView only="vivienda" />}
+          {detail === 'obligaciones' && <ViviendaObligacionesView only="obligaciones" />}
           {detail === 'tarjetas' && <TarjetasView />}
         </>
       ) : (

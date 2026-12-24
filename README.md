@@ -1,94 +1,66 @@
-# Finanzas Personales & Hogar (Android & Web)
+# Mis Finanzas
 
-Aplicación moderna, modular y offline-first de finanzas personales, adaptada para control individual y en pareja, basada en modelos de presupuesto quincenal, distribución proporcional de gastos, optimizador de suscripciones, administración de tarjetas de crédito y seguimiento de portafolio patrimonial multi-divisa (USD / COP).
+Aplicación Android de finanzas personales, sin conexión y sin cuentas de usuario: todos los datos se quedan en el teléfono. Sirve para uso individual o con gastos compartidos entre hasta 4 personas.
 
----
-
-## Características Principales
-
-1. **Dashboard Financiero Integral**:
-   - Patrimonio total en tiempo real (conversión automática USD a COP con TRM).
-   - Ingresos brutos, deducciones de ley (8% salud/pensión), gastos totales y disponible libre mensual.
-   - Gráficos interactivos de distribución de gastos y composición patrimonial.
-
-2. **Presupuesto Quincenal (Mitad de Mes vs Fin de Mes)**:
-   - Separación inteligente de compromisos según fecha de cobro (1ra quincena vs 2da quincena).
-   - División de vivienda compartida (arriendo, servicios, internet) proporcional a los ingresos de cada miembro de la pareja.
-   - Códigos de referencia de pago integrados (ej. factura de servicios, internet).
-
-3. **Tarjetas de Crédito & Cupos**:
-   - Visualización de tarjetas bancarias (Nu, Falabella, Addi, etc.).
-   - Monitor de cupo utilizado vs disponible.
-   - Registro y desglose de compras por tarjeta.
-
-4. **Optimizador de Suscripciones Compartidas**:
-   - Cálculo del costo real mensual dividiendo planes familiares entre miembros y anualidades (Nintendo, Spotify, Netflix, Gemini AI, Gimnasio, Datos móviles).
-   - Interruptor para pausar/activar servicios.
-
-5. **Portafolio de Activos & Fondo de Emergencia**:
-   - Inversiones globales (eToro ETF, Plenti USDt).
-   - Ahorros locales (Nu Cajita, Comfama Ahorro Casa, Bancolombia, Efectivo).
-   - Termómetro de salud del fondo de emergencia (meses de gastos cubiertos).
-
-6. **Calculadoras & Simulador Financiero**:
-   - Simulador de crédito con tabla de amortización y costo total en intereses.
-   - Proyector de interés compuesto para metas de ahorro a 5, 10 o 20 años.
-   - Termómetro de capacidad de endeudamiento prudente.
-
-7. **Privacidad & Exportación**:
-   - 100% offline-first: tus datos financieros nunca salen de tu dispositivo.
-   - Exportación a Excel (`.xlsx`) y copias de seguridad en formato JSON.
+El funcionamiento detallado está en [`docs/FUNCIONAMIENTO.md`](docs/FUNCIONAMIENTO.md).
 
 ---
 
-## Cómo Probar la Aplicación en tu PC (Navegador)
+## Qué hace
+
+- **Cuentas:** el dinero disponible en efectivo, bancos y apps, con su saldo y la gráfica del saldo total.
+- **Movimientos:** gastos, ingresos y transferencias, con categoría automática y **dictado por voz** dentro del teléfono (Whisper, sin internet).
+- **Deudas:** lo que debes y lo que te deben; bajan solas con cada abono o cobro.
+- **Presupuesto:** Vivienda, Obligaciones y Tarjetas, con cuánto separar en cada quincena (Mitad y Fin de Mes).
+- **Tarjetas de crédito:** compras en cuotas, pago del mes, cupo y corte de facturación.
+- **Portafolio:** ahorros, inversiones y fondo de emergencia, en pesos o dólares.
+- **Análisis:** método 50/30/20, ritmo de gasto, ahorro, proyección de deudas, gastos por categoría y portafolio, con textos que explican cada resultado.
+- **Respaldo:** exportar e importar en JSON y resumen en Excel.
+
+---
+
+## Desarrollo
+
+Requisitos: Node 20.
 
 ```bash
-npm run dev
+npm install
+npm run dev      # Probar en el navegador
+npm test         # Pruebas (vitest)
+npm run lint     # ESLint
+npm run build    # TypeScript + compilación web
 ```
+
+## Compilar la APK
+
+### En GitHub Actions (recomendado)
+El flujo `.github/workflows/build-apk.yml` compila la APK firmada al subir cambios a `main` o al ejecutarlo a mano desde la pestaña **Actions** (*Run workflow*). La APK queda en el artefacto **MisFinanzas-APK**.
+
+### En el computador (Android Studio)
+```bash
+npm run build
+npx cap sync android
+npx cap open android
+```
+En Android Studio, **Run** con el celular conectado por USB o con un emulador.
+
+## Versión
+Se usa MAJOR.MINOR.PATCH en `package.json` y `android/app/build.gradle` (`versionName` y `versionCode`): PATCH para correcciones, MINOR para funciones o cambios visibles nuevos, MAJOR para rediseños grandes o cambios en los datos.
 
 ---
 
-## Cómo Probarla en tu Celular Android
-
-### Opción 1: Descarga Directa desde GitHub Actions (Recomendada)
-1. Sube tu código a tu repositorio de GitHub:
-   ```bash
-   git push origin main
-   ```
-2. En tu repositorio de GitHub, ve a la pestaña **Actions**.
-3. El flujo compilará automáticamente el archivo firmado **`app-release.apk`** (requiere los secretos de firma `MISFINANZAS_*` configurados en el repositorio).
-4. Descárgalo en tu celular e instálalo para probar la app inmediatamente.
-
-### Opción 2: Compilación Local con Android Studio
-1. Ejecuta:
-   ```bash
-   npm run build
-   npx cap sync android
-   npx cap open android
-   ```
-2. En Android Studio, haz clic en **Run** (ícono verde) conectando tu celular por USB o usando un emulador.
-
----
-
-## Estructura del Proyecto
+## Estructura
 
 ```
-d:/App Finanzas/
-├── .github/workflows/         # Automatización de compilación de APK en GitHub
-├── android/                   # Proyecto nativo Android (Capacitor / Gradle)
-├── src/
-│   ├── components/            # Barra de navegación, menús y componentes UI
-│   ├── context/               # Estado global reactivo (FinanceContext)
-│   ├── features/              # Vistas segmentadas por módulos funcionales
-│   │   ├── budget/            # Presupuesto quincenal y vivienda
-│   │   ├── calculator/        # Simulador de préstamos e interés compuesto
-│   │   ├── cards/             # Tarjetas de crédito y desglose
-│   │   ├── dashboard/         # Resumen y métricas principales
-│   │   ├── portfolio/         # Activos e inversiones USD/COP
-│   │   ├── settings/          # Ajustes de sueldos, TRM y exportación Excel
-│   │   └── subscriptions/     # Suscripciones inteligentes
-│   ├── models/                # Tipos TypeScript
-│   └── services/              # Motor de cálculo y exportador Excel
-└── package.json
+.github/workflows/   Compilación de la APK
+android/             Proyecto Android (Capacitor) y plugin nativo de dictado
+docs/                Funcionamiento de la aplicación
+public/              Ícono y capturas del tutorial
+src/
+  components/ui/     Componentes reutilizables
+  context/           Estado global y tema
+  features/          Pantallas: inicio, cuentas, movimientos, deudas, presupuesto,
+                     vivienda_obligaciones, tarjetas, portafolio, analisis, ajustes
+  models/            Tipos de datos
+  services/          Cálculos, movimientos, análisis, dictado, almacenamiento
 ```

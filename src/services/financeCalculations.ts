@@ -42,7 +42,7 @@ export function calculateCardPurchasesTotal(cc: CreditCardItem): number {
 interface PurchaseInstallmentInfo {
   installments: number;   // Total de cuotas (1 = contado)
   quota: number;          // Cuota mensual fija = monto / cuotas
-  paid: number;           // Monto abonado a la compra con pagos desde "Registro"
+  paid: number;           // Monto abonado a la compra con pagos desde Movimientos
   remaining: number;      // Saldo pendiente de la compra
   currentInstallment: number; // Cuota que se está pagando (1..installments)
   paidInstallments: number;   // Cuotas completas ya pagadas
@@ -56,7 +56,7 @@ export function isInstallmentPurchase(p: CreditCardPurchase): boolean {
 
 /**
  * Calcula el estado de cuotas de una compra. No depende de la fecha:
- * el avance solo cambia cuando se registra un pago a la tarjeta desde "Registro".
+ * el avance solo cambia cuando se registra un pago a la tarjeta desde Movimientos.
  */
 export function getPurchaseInstallmentInfo(p: CreditCardPurchase): PurchaseInstallmentInfo {
   const installments = Math.max(1, Math.floor(p.installments || 1));
@@ -351,9 +351,9 @@ export function isWithinMonths(dateStr?: string, months?: number): boolean {
 }
 
 /**
- * Tendencia aproximada del total disponible (suma de las cuentas de Billetera)
+ * Tendencia aproximada del total disponible (suma de las Cuentas)
  * en los últimos `days` días: parte del total actual y descuenta hacia atrás
- * los ingresos, gastos y transferencias del Registro. Devuelve un valor por día
+ * los ingresos, gastos y transferencias de Movimientos. Devuelve un valor por día
  * (el último es hoy), en la moneda base. Es solo una referencia visual.
  */
 export function availableTrend(data: AppFinanceData, now: Date = new Date(), days = 30): number[] {
@@ -362,7 +362,7 @@ export function availableTrend(data: AppFinanceData, now: Date = new Date(), day
   const isBilletera = (id: string | undefined, kind?: 'billetera' | 'portfolio') =>
     kind ? kind === 'billetera' : !(id || '').startsWith('portfolio:') && billetera.has(rawId(id));
 
-  // Cambio que cada movimiento produjo en el total de la Billetera
+  // Cambio que cada movimiento produjo en el total de las Cuentas
   const changes = (data.expenseMovements || []).map(m => {
     const amount = toBaseCurrency(m.amount || 0, m.moneda, data);
     const fromBilletera = isBilletera(m.sourceAccountId, m.sourceKind);

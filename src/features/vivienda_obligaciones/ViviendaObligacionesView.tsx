@@ -28,10 +28,10 @@ import {
 import { ModalPortal } from '../../components/ui/ModalPortal';
 
 /**
- * Gastos fijos: muestra la sección elegida desde una fila de Presupuesto
+ * Vivienda y Obligaciones: muestra la sección elegida desde una fila de Presupuesto
  * (Vivienda u Obligaciones).
  */
-export const GastosFijosView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = ({ only }) => {
+export const ViviendaObligacionesView: React.FC<{ only: 'vivienda' | 'obligaciones' }> = ({ only }) => {
   // Indica si una sección debe mostrarse
   const show = (section: 'vivienda' | 'obligaciones') => only === section;
   const {
